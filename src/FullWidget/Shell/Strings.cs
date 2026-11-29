@@ -107,6 +107,16 @@ static class Strings
     public static string BackupFailed => T("沒有備份成功：{0}", "没有备份成功：{0}", "The backup didn't work: {0}");
     public static string Restored(string file) => string.Format(T("已從備份「{0}」還原。還原前的樣子也備份了一份，在控制中心的設定裏。", "已从备份“{0}”还原。还原前的样子也备份了一份，在控制中心的设置里。", "Restored from \"{0}\". What you had before was backed up too: see Settings in the Control Center."), file);
     public static string RestoreFailed => T("沒有還原成功，設定和組件都沒有改變。", "没有还原成功，设置和组件都没有改变。", "The restore didn't work; nothing was changed.");
+    public static string ThemeNameEmpty => T("給主題取個名字吧", "给主题取个名字吧", "Give the theme a name");
+    public static string ThemePictureKind => T("紋理要用 PNG、JPG、WebP 或 GIF 圖片。", "纹理要用 PNG、JPG、WebP 或 GIF 图片。", "A texture is a PNG, JPG, WebP or GIF picture.");
+    public static string ThemeTooLarge => T("主題最大 10 MB，加上「{0}」就超過了。", "主题最大 10 MB，加上“{0}”就超过了。", "A theme can be 10 MB at most; \"{0}\" would take it over that.");
+    public static string ThemeFilter => T("FullWidget 主題 (*.fwtheme)|*.fwtheme", "FullWidget 主题 (*.fwtheme)|*.fwtheme", "FullWidget theme (*.fwtheme)|*.fwtheme");
+    public static string PictureFilter => T("圖片|*.png;*.jpg;*.jpeg;*.webp;*.gif", "图片|*.png;*.jpg;*.jpeg;*.webp;*.gif", "Pictures|*.png;*.jpg;*.jpeg;*.webp;*.gif");
+    public static string FwthemeTypeName => T("FullWidget 主題", "FullWidget 主题", "FullWidget theme");
+    public static string ThemeCopyName(string name) => string.Format(T("{0} 的副本", "{0} 的副本", "{0} copy"), name);
+    public static string PickThemeTitle => T("選擇要安裝的主題", "选择要安装的主题", "Choose a theme to install");
+    public static string ExportThemeTitle => T("匯出主題", "导出主题", "Export the theme");
+    public static string PickTextureTitle => T("選擇紋理圖片", "选择纹理图片", "Choose a texture picture");
     public static string BadTheme => T("這個主題的檔案有問題，沒有安裝。", "这个主题的文件有问题，没有安装。", "Something's wrong with this theme's files, so it wasn't installed.");
     public static string CopiedFromStable => T("已複製正式版的設定和組件。正式版那邊沒有改變。", "已复制正式版的设置和组件。正式版那边没有改变。", "The stable FullWidget's settings and widgets are copied over. The stable copy itself is unchanged.");
 

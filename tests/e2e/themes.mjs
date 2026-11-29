@@ -78,7 +78,7 @@ await until("the theme in use", () => cc.eval(`S.themeId === "hmgvibe.sakura"`))
 // ── a theme made from paper: the widgets get paper's look and the theme's own ──
 const look = (page) => page.eval(`(() => { const d = document.documentElement, cs = getComputedStyle(d);
   return { theme: d.dataset.theme, base: d.dataset.themeBase, id: d.dataset.themeId, sdk: widget.theme,
-    link: new URL(document.getElementById("__fw_theme_link").href).pathname, link2: document.getElementById("__fw_theme_link2").getAttribute("href").replace(/^https?:\\/\\/[^/]+/, ""),
+    link: new URL(document.getElementById("__fw_theme_link").href).pathname, link2: document.getElementById("__fw_theme_link2").getAttribute("href").replace(/^https?:\\/\\/[^/]+/, "").split("?")[0],
     bg: cs.getPropertyValue("--w-bg-solid").trim(), accent: cs.getPropertyValue("--w-accent").trim(),
     stamp: document.querySelector(".stamp") ? getComputedStyle(document.querySelector(".stamp")).display : null,
     petal: getComputedStyle(document.body, "::after").content }; })()`);

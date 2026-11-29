@@ -16,6 +16,7 @@ static class Program
     ///   --apply-update=DIR   (the new version, unpacked) replace the copy in DIR with this one, then start it
     ///   --cleanup         remove autostart and the .fwz file type, then quit (before deleting the app)
     ///   FILE.fwz          install a widget package
+    ///   FILE.fwtheme      install a theme
     [STAThread]
     static int Main(string[] args)
     {
@@ -25,6 +26,12 @@ static class Program
         string? applyTo = null;
         foreach (var arg in args)
         {
+            // A theme, e.g. from double-clicking a .fwtheme file.
+            if (!arg.StartsWith('-') && arg.EndsWith(ThemePackages.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                command = "install-theme " + Path.GetFullPath(arg);
+                continue;
+            }
             // A package path, e.g. from double-clicking a .fwz file.
             if (!arg.StartsWith('-') && (arg.EndsWith(".fwz", StringComparison.OrdinalIgnoreCase) || arg.EndsWith(".dwz", StringComparison.OrdinalIgnoreCase) || arg.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
             {

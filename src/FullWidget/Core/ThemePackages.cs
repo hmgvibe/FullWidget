@@ -55,6 +55,22 @@ static class ThemePackages
         }
     }
 
+    /// What a package holds, checked as Install checks it, without installing: for the sheet that
+    /// asks first (a .fwtheme opened from a file). Returns the theme and its picture, if it has one.
+    public static (ThemeInfo Theme, byte[]? Preview) Inspect(byte[] package)
+    {
+        string stage = Path.Combine(Path.GetTempPath(), $"FullWidget-theme-{Guid.NewGuid():N}");
+        try
+        {
+            Unpack(package, stage);
+            var t = Themes.ReadUserTheme(stage, out var why, folderName: ReadId(stage)) ?? throw new BadThemeException(why);
+            var pic = Path.Combine(stage, "preview.png");
+            return (t, File.Exists(pic) ? File.ReadAllBytes(pic) : null);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { throw new BadThemeException(ex.Message); }
+        finally { try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch (IOException) { } }
+    }
+
     /// Removes a theme of the user's to the Recycle Bin.
     public static void Remove(ThemeInfo t)
     {

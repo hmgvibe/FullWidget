@@ -22,12 +22,19 @@ sealed class ThemeInfo
     public string? Version { get; set; }
     public string? Author { get; set; }
     public Dictionary<string, JsonElement> Appearance { get; set; } = new();
+    /// What the theme editor set beyond the appearance values (fonts, texture, control shapes…);
+    /// it writes them into theme.css as well (Core/ThemeStudio.cs), so the theme works anywhere.
+    public Dictionary<string, JsonElement>? Editor { get; set; }
 
     /// Its folder.
     [JsonIgnore] public string Dir { get; set; } = "";
     [JsonIgnore] public bool Builtin { get; set; }
     [JsonIgnore] public string DisplayName => Text.Pick(Name, Id);
-    [JsonIgnore] public string CssHref => $"/__fw/themes/{Id}/theme.css";
+    /// With the file's time, so a page loads it again once it changed (the editor, or the user's own editor).
+    [JsonIgnore] public string CssHref => $"/__fw/themes/{Id}/theme.css?v={(File.Exists(CssFile) ? File.GetLastWriteTimeUtc(CssFile).Ticks : 0)}";
+    [JsonIgnore] public string CssFile => Path.Combine(Dir, "theme.css");
+    /// Made here (the theme editor works on these); the market's are copied first.
+    [JsonIgnore] public bool Mine => !Builtin && Id.StartsWith(ThemeStudio.MinePrefix, StringComparison.Ordinal);
     /// What data-theme and widget.theme say: the built-in theme it builds on, or its own id, so
     /// html[data-theme="paper"] keeps working in a theme made from paper.
     [JsonIgnore] public string PageTheme => Base ?? Id;

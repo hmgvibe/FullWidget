@@ -31,6 +31,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             {
                 id = l.Id,
                 name = l.Name,
+                theme = l.ThemeId,
                 // how many are on in it (the one in use: on the desktop now)
                 on = l.Id == cfg.ActiveLayout ? cfg.Instances.Count(i => !i.Off) : cfg.Instances.Count(i => l.Widgets.TryGetValue(i.Id, out var s) && !s.Off),
             }),
@@ -54,10 +55,12 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             themes = Themes.All.Select(t => new
             {
                 id = t.Id, name = t.DisplayName, description = Text.Pick(t.Description),
-                builtin = t.Builtin, version = t.Version, author = t.Author, @base = t.Base,
+                builtin = t.Builtin, mine = t.Mine, version = t.Version, author = t.Author, @base = t.Base,
+                // for the editor: what the theme sets itself (unset: its base's shows), and its size
+                own = t.Builtin ? null : t.Appearance, editor = t.Editor, bytes = t.Builtin ? 0 : ThemeStudio.FolderBytes(t.Dir),
                 preview = Previews.ThemeUrl(t),
                 // for a card drawn from its colours when there's no picture
-                look = Appearance.Effective(new AppConfig { ThemeId = t.Id }, null),
+                look = Appearance.Of(t),
             }),
             catalog = Each(Sorted(app.Catalog.All), m => m.Id, m => new
             {
@@ -338,6 +341,35 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "market.installPlugin": return app.Market.InstallPluginAsync(Req(p, "id"));
             case "market.installTheme": return app.Market.InstallThemeAsync(Req(p, "id"));
             case "theme.remove": app.RemoveTheme(Req(p, "id")); break;
+            // themes of the user's (Core/ThemeStudio.cs)
+            case "theme.saveAs": return Done(new { id = app.SaveThemeAs(Req(p, "name"), p.TryGetProperty("inherit", out var inh) && inh.ValueKind == JsonValueKind.True).Id });
+            case "theme.copy": return Done(new { id = app.CopyTheme(Req(p, "id"), Str(p, "name")).Id });
+            case "theme.rename": app.RenameTheme(Req(p, "id"), Req(p, "name")); break;
+            case "theme.edit": app.EditTheme(Req(p, "id"), Req(p, "key"), p.TryGetProperty("value", out var tv) ? tv : null); break;
+            case "theme.texture":
+            {
+                var file = window?.PickTexture();
+                if (file != null) app.SetThemeTexture(Req(p, "id"), file);
+                return Done(file != null);
+            }
+            case "theme.export":
+            {
+                if (Themes.Find(Req(p, "id")) is not { Builtin: false } th) throw new BridgeException(Strings.BadTheme);
+                var file = window?.PickThemeExport(ThemeStudio.FileName(th));
+                if (file == null) return Done(null);
+                app.ExportTheme(th.Id, file);
+                return Done(new { path = file, name = Path.GetFileName(file) });
+            }
+            case "theme.open": app.OpenTheme(Req(p, "id"), On() || Str(p, "what") == "css"); break;
+            case "theme.import":
+            {
+                var file = window?.PickThemePackage();
+                if (file != null) app.Post(() => app.OpenThemePackage(file));
+                break;
+            }
+            case "theme.installPending": return Done(app.InstallPendingTheme(Req(p, "token")));
+            case "theme.cancelPending": app.CancelPendingTheme(Req(p, "token")); break;
+            case "layout.theme": app.SetLayoutTheme(Req(p, "id"), Str(p, "theme")); break;
             case "market.open":
             {
                 // the market's website, or a widget's page on it

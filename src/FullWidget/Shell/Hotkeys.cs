@@ -18,7 +18,11 @@ sealed class Hotkeys : NativeWindow, IDisposable
     public const string NextLayout = "nextLayout";
     /// A layout's own shortcut is "layout:" + its id.
     public const string LayoutPrefix = "layout:";
-    public static readonly string[] Actions = { ToggleAll, Notes, Todo, NextLayout };
+    /// Switch to the next theme (the order of the Themes page).
+    public const string NextTheme = "nextTheme";
+    /// A theme's own shortcut is "theme:" + its id.
+    public const string ThemePrefix = "theme:";
+    public static readonly string[] Actions = { ToggleAll, Notes, Todo, NextLayout, NextTheme };
     public static Dictionary<string, string> Defaults() => new() { [ToggleAll] = "Ctrl+Alt+W", [Notes] = "Ctrl+Alt+N", [Todo] = "Ctrl+Alt+T" };
 
     const int WM_HOTKEY = 0x0312;
@@ -30,7 +34,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     readonly Action<string> run;
     readonly Dictionary<string, bool> taken = new();
     Dictionary<string, string> keys = new();
-    string[] actions = Actions; // and the layouts' own
+    string[] actions = Actions; // and the layouts' and themes' own
     int registered;             // ids 1…registered may be held
     bool paused;
 
@@ -41,7 +45,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
 
     /// Registers the given shortcuts, replacing the ones before; `more` are actions besides the
-    /// fixed ones (the layouts').
+    /// fixed ones (the layouts' and themes').
     public void Apply(Dictionary<string, string> map, IEnumerable<string>? more = null)
     {
         actions = Actions.Concat(more ?? Enumerable.Empty<string>()).ToArray();

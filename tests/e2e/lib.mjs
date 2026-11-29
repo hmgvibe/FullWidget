@@ -24,6 +24,12 @@ export function check(ok, what, detail) {
   if (!ok) fails++;
   return ok;
 }
+// a script that stops on an error closes the copies it started, so the next run can start them
+const started = new Set();
+const closeStarted = () => { for (const p of started) try { if (p.running()) p.cmd("exit"); } catch { /* gone */ } };
+for (const ev of ["uncaughtException", "unhandledRejection"])
+  process.on(ev, (e) => { console.error(e); closeStarted(); process.exit(1); });
+
 /** Ends the script: exit code 1 when a check failed. */
 export function finish() {
   console.log(fails ? `\n${fails} failed` : "\nall passed");
@@ -86,6 +92,7 @@ export class Profile {
   /** Starts it and waits until its widgets are up; returns the log written meanwhile. */
   async start(env = {}) {
     if (this.running()) throw new Error(`${this.name} is already running`);
+    started.add(this);
     const mark = this.log().length;
     spawn(this.exe, this.args, {
       env: {

@@ -62,6 +62,8 @@ sealed class LayoutConfig
 {
     public string Id { get; set; } = InstanceConfig.NewId();
     public string Name { get; set; } = "";
+    /// The theme switching to this layout brings along; null leaves the theme as it is.
+    public string? ThemeId { get; set; }
     /// By instance id. A widget added after the layout was last used isn't here: it's off in it.
     public Dictionary<string, LayoutSpot> Widgets { get; set; } = new();
 }

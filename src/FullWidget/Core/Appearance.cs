@@ -54,6 +54,16 @@ static class Appearance
         return Resolve(d);
     }
 
+    /// A theme's own look, without anyone's tweaks: defaults ← its base ← its values. For pictures of
+    /// it drawn from its colours, and themes not installed yet.
+    public static Dictionary<string, JsonElement> Of(ThemeInfo theme)
+    {
+        var d = new Dictionary<string, JsonElement>(Defaults);
+        if (Themes.Find(theme.Base) is { } basis) foreach (var (k, v) in basis.Appearance) if (Defaults.ContainsKey(k)) d[k] = v;
+        foreach (var (k, v) in theme.Appearance) if (Defaults.ContainsKey(k)) d[k] = v;
+        return Resolve(d);
+    }
+
     /// "system" as a colour means the Windows accent colour.
     static Dictionary<string, JsonElement> Resolve(Dictionary<string, JsonElement> d)
     {

@@ -347,8 +347,26 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .theme-slot > .theme { flex: 1; min-width: 0; }
 .theme .t-meta { padding: 0 4px; font-size: 12px; color: var(--faint); }
 .theme .t-note { margin: 2px 4px 0; padding: 6px 8px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-size: 12px; line-height: 1.5; }
-.t-remove { position: absolute; top: 16px; right: 16px; background: rgba(12, 14, 18, 0.72); color: #e9ecef; opacity: 0; transition: opacity 0.15s; }
-.theme-slot:hover .t-remove, .t-remove:focus-visible, .t-remove.confirm { opacity: 1; }
+.theme-slot { flex-direction: column; }
+.theme-slot > .theme { flex: 1; }
+.t-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 2px 0; }
+.t-actions .t-remove { margin-left: auto; }
+.panel-tools { display: flex; gap: 6px; }
+/* the theme editor */
+.btn.back { width: 30px; height: 30px; padding: 0; margin-right: 6px; font-size: 22px; line-height: 1; vertical-align: 3px; }
+.te-code { font-family: var(--num); font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--hover); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.num.over { color: var(--danger); font-weight: 600; }
+/* saving a theme: build on the base, or stand alone */
+.choice { display: grid; gap: 8px; margin: 14px 0 4px; }
+.choice label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.choice label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { margin-top: 3px; accent-color: var(--accent); }
+.choice b { display: block; font-size: 13.5px; font-weight: 600; }
+.choice small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+/* a theme file to install: its picture */
+.sheet-art { margin-bottom: 10px; }
+.sheet-art img { width: 100%; aspect-ratio: 624 / 200; object-fit: cover; border-radius: 10px; display: block; }
+.sheet-art .t-swatch { width: 100%; }
 /* a theme without a picture: two cards in its own colours */
 .t-swatch {
   display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: center; aspect-ratio: 624 / 200; padding: 14px 18px; border-radius: 9px;

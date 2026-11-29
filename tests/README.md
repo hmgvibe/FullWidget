@@ -17,13 +17,16 @@ dotnet build src/FullWidget          # e2e 用的是 Debug 版
 node tests/e2e/upgrade-16.mjs        # 1.6 的設定和備份在這一版打開，和原來一樣，升級前自動備份
 node tests/e2e/preview.mjs           # 預覽版和正式版並存：複製設定、同時運行、從正式版裝預覽版
 node tests/e2e/themes.mjs            # 主題市場：安裝、套用、更新、備份、移除
+node tests/e2e/theme-studio.mjs      # 自己的主題：另存、編輯器、手寫 theme.css、匯出匯入、佈局方案、快捷鍵
+node tests/e2e/theme-widgets.mjs     # 市場上 7 個有主題專屬樣式的組件，在自訂主題下照樣套用
 ```
 
 - e2e 要 Node 22 以上。跑的時候組件會出現在桌面上，跑完自己關掉。
 - `upgrade-16.mjs` 要 1.6.0 的程式：在 `v1.6.0` 上跑 `build/publish.ps1` 會放到 `dist/FullWidget-1.6.0-win-x64`，或者用 `FW16` 指到它的 `FullWidget.exe`。
 - `preview.mjs` 會把這份原始碼編成 `2.0.0-preview.0` 放在 `.tools/qa/e2e-build`，用本機的小伺服器假裝 GitHub 的版本清單。
 - `themes.mjs` 要一份有 `themes/` 的組件市場：預設是 `market-test/`（私人的測試倉庫 hmgvibe/fullwidget-market-test），也可以把資料夾當參數傳進去。它會建置那份市場（用這份原始碼畫主題的預覽圖），在本機架起來給程式讀。移除主題的那一步會把主題資料夾丟進資源回收筒，和用戶按「移除」一樣。
-- 中途失敗留下還開着的測試副本時：`FullWidget.exe --data-dir=<那個設定檔> --exit`。
+- `theme-widgets.mjs` 也用 `market-test/`：從那裏把有主題專屬樣式的組件裝上（走安裝畫面）。`theme-studio.mjs` 會把一個 Windows 字體換個名字放進測試主題，只在測試設定檔裏用。
+- 腳本出錯停下時會關掉自己開的測試副本。還有沒關的話：`FullWidget.exe --data-dir=<那個設定檔> --exit`。
 
 ## 寫新的 e2e
 

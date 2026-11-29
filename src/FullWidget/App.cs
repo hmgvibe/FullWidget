@@ -201,6 +201,7 @@ sealed class App : ApplicationContext
             else if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
             else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
             Themes.Load();
+            WatchThemes();
             Packages.CleanStaging();
             AutoStart.Repair();
             Catalog.Scan();
@@ -635,13 +636,119 @@ sealed class App : ApplicationContext
         Config.SaveSoon();
     }
 
-    /// Reads the themes again (one was installed, updated or removed) and redraws the widgets.
+    /// Reads the themes again (one was installed, updated, edited or removed) and redraws the
+    /// widgets; each theme's shortcut comes and goes with it.
     void ReloadThemes()
     {
         Themes.Load();
+        if (!Themes.All.Any(t => t.Id == Config.Data.ThemeId)) { Config.Data.ThemeId = Themes.DefaultId; Config.Data.Theme.Clear(); Config.SaveSoon(); }
         foreach (var w in Windows) w.ApplyAppearance();
+        ApplyKeys();
         Config.Notify();
     }
+
+    /// The user's themes folder: a theme.css saved in an editor shows at once (the theme's href
+    /// carries the file's time, so pages load it again). The app's own changes come through it
+    /// too, a moment later: reading them again changes nothing.
+    HotReload? themeWatch;
+    void WatchThemes()
+    {
+        Directory.CreateDirectory(Paths.UserThemesDir);
+        themeWatch = new HotReload(new[] { Paths.UserThemesDir }, _ => ReloadThemes());
+    }
+
+    /// A change the app makes to a theme of the user's: done, then shown at once.
+    T ChangeTheme<T>(string? id, Func<ThemeInfo, T> change)
+    {
+        if (Themes.Find(id) is not { Builtin: false } t) throw new BridgeException(Strings.BadTheme);
+        try { var r = change(t); ReloadThemes(); return r; }
+        catch (ThemeStudio.StudioException ex) { throw new BridgeException(ex.Message); }
+        catch (IOException ex) { throw new BridgeException(ex.Message); }
+    }
+
+    /// Saves the global theme with the user's tweaks as a new theme of theirs, and uses it: the
+    /// tweaks are in it now, so they're cleared (switching away and back keeps the look).
+    public ThemeInfo SaveThemeAs(string name, bool inherit)
+    {
+        ThemeInfo t;
+        try { t = ThemeStudio.SaveAs(Themes.Get(Config.Data.ThemeId), Config.Data.Theme, name, inherit); }
+        catch (ThemeStudio.StudioException ex) { throw new BridgeException(ex.Message); }
+        Log.Info($"Theme {t.Id} saved from {Config.Data.ThemeId} ({(t.Base != null ? "built on " + t.Base : "on its own")})");
+        Config.Data.ThemeId = t.Id;
+        Config.Data.Theme.Clear();
+        Config.SaveSoon();
+        ReloadThemes();
+        return t;
+    }
+
+    public ThemeInfo CopyTheme(string id, string? name) =>
+        ChangeTheme(id, t => ThemeStudio.Copy(t, string.IsNullOrWhiteSpace(name) ? Strings.ThemeCopyName(t.DisplayName) : name));
+
+    public void RenameTheme(string id, string name) => ChangeTheme(id, t => { ThemeStudio.Rename(t, name); return 0; });
+
+    /// One change from the theme editor (Core/ThemeStudio.Edit); the widgets show it at once.
+    public void EditTheme(string id, string key, JsonElement? value) => ChangeTheme(id, t => { ThemeStudio.Edit(t, key, value); return 0; });
+
+    public void SetThemeTexture(string id, string file) => ChangeTheme(id, t => { ThemeStudio.SetTexture(t, file); return 0; });
+
+    public void ExportTheme(string id, string file)
+    {
+        if (Themes.Find(id) is not { Builtin: false } t) throw new BridgeException(Strings.BadTheme);
+        try { ThemeStudio.Export(t, file); }
+        catch (Exception ex) when (ex is ThemeStudio.StudioException or IOException or UnauthorizedAccessException) { throw new BridgeException(ex.Message); }
+    }
+
+    /// The theme's folder in File Explorer, or its theme.css in Notepad ("進階" in the editor);
+    /// saving it there shows at once (WatchThemes).
+    public void OpenTheme(string id, bool css)
+    {
+        if (Themes.Find(id) is not { Builtin: false } t) throw new BridgeException(Strings.BadTheme);
+        if (!css) { Process.Start("explorer.exe", $"\"{t.Dir}\""); return; }
+        if (!File.Exists(t.CssFile)) File.WriteAllText(t.CssFile, "");
+        Process.Start(new ProcessStartInfo("notepad.exe", $"\"{t.CssFile}\"") { UseShellExecute = false });
+    }
+
+    // ── .fwtheme files: shown first, installed when the user says so ──
+
+    readonly Dictionary<string, (byte[] Bytes, string Id)> pendingThemes = new();
+
+    /// A .fwtheme opened from a file (double-click, drop, the Themes page's button): what it is,
+    /// in the control center, to install or not.
+    public void OpenThemePackage(string file)
+    {
+        OpenControlCenter(page: "themes");
+        try
+        {
+            var bytes = new FileInfo(file).Length > ThemePackages.MaxBytes * 2 ? throw new ThemePackages.BadThemeException("too large") : File.ReadAllBytes(file);
+            var (t, preview) = ThemePackages.Inspect(bytes);
+            string token = Guid.NewGuid().ToString("N");
+            pendingThemes.Clear();
+            pendingThemes[token] = (bytes, t.Id);
+            var have = Themes.Find(t.Id);
+            controlCenter?.Post("themeInstall", new
+            {
+                token, file = Path.GetFileName(file), id = t.Id, name = t.DisplayName, description = Text.Pick(t.Description),
+                version = t.Version, author = t.Author, @base = t.Base,
+                preview = preview != null ? "data:image/png;base64," + Convert.ToBase64String(preview) : null,
+                look = Appearance.Of(t),
+                update = have is { Builtin: false } ? new { from = have.Version, kind = Packages.CompareVersions(t.Version ?? "0", have.Version ?? "0") switch { > 0 => "newer", 0 => "same", _ => "older" } } : null,
+            });
+        }
+        catch (Exception ex) when (ex is ThemePackages.BadThemeException or IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Theme package {file} refused: {ex.Message}");
+            controlCenter?.Post("installError", new { file = Path.GetFileName(file), message = Strings.BadTheme });
+        }
+    }
+
+    public object InstallPendingTheme(string token)
+    {
+        if (!pendingThemes.Remove(token, out var p)) throw new BridgeException(Strings.BadTheme);
+        var t = InstallTheme(p.Bytes, p.Id, null);
+        return new { id = t.Id, name = t.DisplayName, version = t.Version };
+    }
+
+    public void CancelPendingTheme(string token) => pendingThemes.Remove(token);
 
     /// Installs or updates a theme from a package (the market's, checked against its list).
     public ThemeInfo InstallTheme(byte[] package, string id, byte[]? preview)
@@ -666,6 +773,8 @@ sealed class App : ApplicationContext
         foreach (var i in Config.Data.Instances.Where(i => i.ThemeId == id)) i.ThemeId = null;
         ThemePackages.Remove(t);
         Config.Data.WidgetUpdatesNotified.Remove("theme:" + id);
+        Config.Data.Hotkeys.Remove(Hotkeys.ThemePrefix + id);
+        foreach (var l in Config.Data.Layouts.Where(l => l.ThemeId == id)) l.ThemeId = null;
         Config.SaveSoon();
         ReloadThemes();
     }
@@ -704,10 +813,22 @@ sealed class App : ApplicationContext
         else if (action == Hotkeys.Todo) Summon("fullwidget.todo");
         else if (action == Hotkeys.NextLayout) NextLayout();
         else if (action.StartsWith(Hotkeys.LayoutPrefix)) SwitchLayout(action[Hotkeys.LayoutPrefix.Length..]);
+        else if (action == Hotkeys.NextTheme) NextTheme();
+        else if (action.StartsWith(Hotkeys.ThemePrefix) && Themes.Find(action[Hotkeys.ThemePrefix.Length..]) is { } t) SetGlobalTheme(t.Id);
     }
 
-    /// The shortcuts from the settings, with each layout's own.
-    void ApplyKeys() => Keys?.Apply(Config.Data.Hotkeys, Config.Data.Layouts.Select(l => Hotkeys.LayoutPrefix + l.Id));
+    /// The theme after the global one, in the Themes page's order.
+    void NextTheme()
+    {
+        var all = Themes.All;
+        if (all.Count < 2) return;
+        int i = all.ToList().FindIndex(t => t.Id == Config.Data.ThemeId);
+        SetGlobalTheme(all[(i + 1) % all.Count].Id);
+    }
+
+    /// The shortcuts from the settings, with each layout's and each theme's own.
+    void ApplyKeys() => Keys?.Apply(Config.Data.Hotkeys,
+        Config.Data.Layouts.Select(l => Hotkeys.LayoutPrefix + l.Id).Concat(Themes.All.Select(t => Hotkeys.ThemePrefix + t.Id)));
 
     /// The notes and to-do shortcuts: the copy of the widget used last comes above everything,
     /// ready to type in; pressed again it goes back. With none on the desktop yet, one is added.
@@ -810,8 +931,10 @@ sealed class App : ApplicationContext
             }
         }
         if (Config.Data.HideAll && on > 0) SetHideAll(false);
+        // a layout that comes with a theme brings it along
+        if (to.ThemeId != null && Themes.Find(to.ThemeId) != null && to.ThemeId != Config.Data.ThemeId) SetGlobalTheme(to.ThemeId);
         Config.SaveSoon();
-        Log.Info($"Layout: switched to {to.Id} '{to.Name}' ({on} on)");
+        Log.Info($"Layout: switched to {to.Id} '{to.Name}' ({on} on{(to.ThemeId != null ? ", theme " + to.ThemeId : "")})");
     }
 
     /// The layout after the one in use (the first one, when none is).
@@ -821,6 +944,15 @@ sealed class App : ApplicationContext
         if (all.Count == 0) return;
         int i = all.FindIndex(l => l.Id == Config.Data.ActiveLayout);
         SwitchLayout(all[(i + 1) % all.Count].Id);
+    }
+
+    /// The theme a layout switches to (null: it leaves the theme alone).
+    public void SetLayoutTheme(string id, string? themeId)
+    {
+        if (Layout(id) is not { } l) throw new BridgeException($"no layout '{id}'");
+        l.ThemeId = string.IsNullOrEmpty(themeId) ? null : Themes.Find(themeId)?.Id ?? throw new BridgeException(Strings.BadTheme);
+        if (l.ThemeId != null && l.Id == Config.Data.ActiveLayout && l.ThemeId != Config.Data.ThemeId) SetGlobalTheme(l.ThemeId);
+        Config.SaveSoon();
     }
 
     public void RenameLayout(string id, string name)
@@ -1240,6 +1372,12 @@ sealed class App : ApplicationContext
     void Execute(string line)
     {
         // A file path may contain spaces and ';', so "install" takes the whole rest of the line.
+        if (line.StartsWith("install-theme ", StringComparison.Ordinal))
+        {
+            Log.Info($"Command: {line}");
+            OpenThemePackage(line["install-theme ".Length..].Trim().Trim('"'));
+            return;
+        }
         if (line.StartsWith("install ", StringComparison.Ordinal))
         {
             Log.Info($"Command: {line}");
@@ -1324,6 +1462,7 @@ sealed class App : ApplicationContext
                 case "guide": OpenDeveloperGuide(a.Length > 1 ? a[1] : "widget"); break;
                 case "new-widget": CreateWidget(string.Join(' ', a.Skip(1))); break;
                 case "export": Packages.Export(Widget(), string.Join(' ', a.Skip(2)).Trim('"')); break;
+                case "theme-export": ExportTheme(Arg(1), string.Join(' ', a.Skip(2)).Trim('"')); break; // for testing: "theme-export <id> <file>"
                 case "uninstall": Uninstall(Widget()); break;
                 default: Log.Warn($"Unknown command '{a[0]}'"); break;
             }

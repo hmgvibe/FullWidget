@@ -168,6 +168,44 @@ sealed class ControlCenter : Form
         return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
     }
 
+    /// A .fwtheme to install.
+    public string? PickThemePackage()
+    {
+        using var d = new OpenFileDialog
+        {
+            Title = Strings.PickThemeTitle,
+            Filter = Strings.ThemeFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + @"\Downloads",
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    /// Where to save a theme as a .fwtheme.
+    public string? PickThemeExport(string fileName)
+    {
+        using var d = new SaveFileDialog
+        {
+            Title = Strings.ExportThemeTitle,
+            Filter = Strings.ThemeFilter,
+            FileName = fileName,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            OverwritePrompt = true,
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    /// A picture to tile on a theme's cards.
+    public string? PickTexture()
+    {
+        using var d = new OpenFileDialog
+        {
+            Title = Strings.PickTextureTitle,
+            Filter = Strings.PictureFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
     void OnConfigChanged()
     {
         if (!ready) return;
@@ -218,7 +256,8 @@ sealed class ControlCenter : Form
         {
             // Files dropped on the page arrive as objects that carry their path.
             foreach (var f in e.AdditionalObjects?.OfType<CoreWebView2File>() ?? Enumerable.Empty<CoreWebView2File>())
-                app.Post(() => app.OpenPackage(f.Path));
+                if (f.Path.EndsWith(ThemePackages.Extension, StringComparison.OrdinalIgnoreCase)) app.Post(() => app.OpenThemePackage(f.Path));
+                else app.Post(() => app.OpenPackage(f.Path));
             return;
         }
         try

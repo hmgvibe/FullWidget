@@ -81,6 +81,9 @@ if (host) {
     } else if (msg.ev === "install") {
       if (sheet && sheet.kind === "install" && sheet.data.token !== msg.d.token) api("package.cancel", { token: sheet.data.token });
       openSheet("install", msg.d);
+    } else if (msg.ev === "themeInstall") {
+      if (sheet && sheet.kind === "themeInstall" && sheet.data.token !== msg.d.token) call("theme.cancelPending", { token: sheet.data.token }).catch(() => {});
+      openSheet("themeInstall", msg.d);
     } else if (msg.ev === "installError") {
       openSheet("error", msg.d);
     } else if (msg.ev === "consent") {
@@ -318,13 +321,14 @@ function sheetLayoutManage() {
   const rows = list.map((l) => `<div class="lay-row" data-key="lay-${l.id}">
       <input class="field lay-name" data-id="${l.id}" maxlength="24" value="${esc(l.name)}" aria-label="${esc(t("名稱"))}" autocomplete="off" spellcheck="false">
       <span class="lay-meta">${l.id === S.activeLayout ? t("使用中") + " · " : ""}${t("{n} 個組件", { n: l.on })}</span>
+      ${control({ key: l.id, type: "select", options: [["", "不換主題"], ...S.themes.map((th) => [th.id, t("主題：{name}", { name: th.name })])] }, l.theme || "", "laytheme")}
       <button class="btn small quiet danger" data-action="sheetLayoutDelete" data-id="${l.id}">${t("刪除")}</button>
     </div>`).join("");
   return `<div class="sheet-head"><div><h2 id="sheet-title">${t("管理佈局方案")}</h2></div></div>
     <div class="sheet-body">
       <div class="lay-list">${rows}</div>
       <p class="sheet-error" id="new-error" hidden></p>
-      <p class="fine">${t("刪除方案不會動到桌面上的組件。每個方案的快捷鍵在「設定 → 快捷鍵」。")}</p>
+      <p class="fine">${t("選了主題的方案，切換過去時會一起換主題（全局微調會清空，想留著就先另存成新主題）。刪除方案不會動到桌面上的組件。每個方案的快捷鍵在「設定 → 快捷鍵」。")}</p>
     </div>
     <div class="sheet-foot"><span class="file"></span>
       <button class="btn quiet" data-action="sheetShortcuts">${t("設定快捷鍵")}</button>
@@ -714,7 +718,84 @@ function themeMeta(th) {
   return `<div class="t-meta">${kind}${th.version ? ` · <span class="num">v${esc(th.version)}</span>` : ""}${th.author ? ` · ${esc(th.author)}` : ""}</div>`;
 }
 
+/** The fields of the theme editor (Core/ThemeStudio.cs): the appearance values, then its own. */
+const THEME_FIELDS = [
+  { group: "顏色" },
+  { key: "background", label: "底色", type: "color" },
+  { key: "backgroundOpacity", label: "底色不透明度", type: "range", min: 0, max: 1, step: 0.01, pct: true },
+  { key: "textColor", label: "文字色", type: "color" },
+  { key: "muted", label: "次要文字色", type: "color", desc: "日期、單位、說明這些淡一點的字。", editor: true },
+  { key: "accentColor", label: "強調色", type: "color", desc: "進度、圓環、選中的項目用這個顏色。" },
+  { group: "字型" },
+  { key: "fontFamily", label: "內文", type: "font" },
+  { key: "fontTitle", label: "標題", type: "font", editor: true },
+  { key: "fontNum", label: "數字", type: "font", editor: true },
+  { key: "fontScale", label: "字號", type: "range", min: 0.7, max: 1.6, step: 0.05, pct: true },
+  { group: "形狀" },
+  { key: "style", label: "卡片", type: "seg", options: [["transparent", "透明"], ["frosted", "毛玻璃"], ["snapshot", "快照"]] },
+  { key: "radius", label: "圓角", type: "range", min: 0, max: 32, step: 1, unit: "px" },
+  { key: "padding", label: "內距", type: "range", min: 0, max: 40, step: 1, unit: "px" },
+  { key: "border", label: "邊框顏色", type: "color", editor: true },
+  { key: "shadow", label: "陰影", type: "toggle" },
+  { key: "shadowSize", label: "陰影大小", type: "seg", options: [["soft", "柔和"], ["strong", "明顯"]], editor: true },
+  { key: "opacity", label: "整體不透明度", type: "range", min: 0.3, max: 1, step: 0.01, pct: true },
+  { group: "紋理" },
+  { key: "texture", label: "卡片紋理", type: "seg", options: [["none", "無"], ["paper", "紙紋"], ["image", "圖片"]], editor: true },
+  { group: "元件" },
+  { key: "check", label: "勾選框", type: "seg", options: [["round", "圓"], ["square", "方"]], editor: true },
+  { key: "button", label: "按鈕", type: "seg", options: [["rounded", "圓角"], ["pill", "膠囊"], ["square", "方角"]], editor: true },
+];
+
+/** Editing a theme of the user's: every change shows on the desktop at once. */
+function themeEditor(th) {
+  const own = th.own || {}, ed = th.editor || {}, look = th.look || {};
+  const value = (f) => {
+    if (!f.editor) return look[f.key];
+    if (f.key in ed && !(f.type === "color" && !/^#/.test(ed[f.key]))) return ed[f.key];
+    return f.type === "color" ? (f.key === "muted" ? look.textColor : "#ffffff") : f.type === "seg" ? null : "";
+  };
+  let form = row("名稱", "", `<input class="field wide" maxlength="32" value="${esc(th.name)}" ${at("tedit", "name")} autocomplete="off" spellcheck="false">`, { key: "te-name" })
+    + row("基礎", th.base ? "組件為這套內建主題做的專屬設計照樣套用。" : "獨立主題：組件顯示基本的樣子。",
+      control({ key: "base", type: "select", options: [["", "獨立（不基於內建主題）"], ...S.themes.filter((x) => x.builtin).map((x) => [x.id, x.name])] }, th.base || "", "tedit"), { key: "te-base" });
+  for (const f of THEME_FIELDS) {
+    if (f.group) { form += `<div class="group-title">${t(f.group)}</div>`; continue; }
+    const set = f.editor ? f.key in ed : f.key in own;
+    let ctl = control(f, value(f), "tedit");
+    if (f.key === "accentColor") ctl += `<button class="btn small quiet" data-action="teSystemAccent">${t("跟著 Windows")}</button>`;
+    if (f.key === "border") ctl += `<button class="btn small quiet" data-action="teNoBorder">${t("不要邊框")}</button>`;
+    if (f.key === "texture" && ed.texture === "image") ctl += `<button class="btn small" data-action="teTexture">${t("換一張圖片…")}</button>`;
+    const desc = f.key === "accentColor" && own.accentColor === "system" ? "跟著 Windows 的強調色。"
+      : f.key === "border" && ed.border === "none" ? "沒有邊框。" : f.desc;
+    form += row(f.label, desc, ctl, { key: "te-" + f.key, mark: set, reset: set ? at("tedit", f.key) : "" });
+  }
+  const size = th.bytes || 0, over = size > 10 * 1048576;
+  return `<div class="page-head" data-key="h-themes"><h1><button class="btn quiet back" data-action="teDone" aria-label="${esc(t("返回"))}">‹</button>${esc(th.name)}<span class="sub">${t("編輯主題")}</span></h1>
+      <div class="head-tools">
+        ${th.id === S.themeId ? `<span class="tag">${t("使用中")}</span>` : `<button class="btn" data-action="theme" data-id="${esc(th.id)}">${t("用這個主題看效果")}</button>`}
+        <button class="btn primary" data-action="teDone">${t("完成")}</button>
+      </div></div>
+    <div class="scroll stagger" data-key="te-body">
+      <section class="panel" style="--i:0">
+        <div class="panel-head"><div><h2>${t("外觀")}</h2><p>${th.id === S.themeId ? t("改的時候桌面上的組件跟著變。標了點的是這個主題自己設的，按「重設」就回到基礎主題的樣子。")
+          : t("先按上面的「用這個主題看效果」，改的時候就能在桌面上看到。")}</p></div></div>
+        <div class="form">${form}</div>
+      </section>
+      <section class="panel" style="--i:1">
+        <div class="panel-head"><div><h2>${t("進階")}</h2><p>${t("theme.css 會放進每個組件頁面。存檔後桌面上的組件馬上跟著變。")}</p></div></div>
+        <div class="form">
+          ${row("theme.css", "編輯器改的值寫在它最前面那一段，你寫的放在後面。", `<button class="btn small" data-action="teCss">${t("用記事本打開")}</button><button class="btn small quiet" data-action="teFolder">${t("打開資料夾")}</button>`, { key: "te-css" })}
+          ${row("只改一個組件", "", `<code class="te-code">:root[data-widget="fullwidget.clock"] .time { … }</code><button class="btn small quiet" data-action="teCopyCode">${t("複製")}</button>`, { key: "te-one" })}
+          ${row("大小", over ? "超過 10 MB 了：主題最大 10 MB，匯出和上市場都不行。把太大的字體或圖片換掉吧。" : "主題最大 10 MB。",
+            `<span class="num${over ? " over" : ""}">${esc(kb(size))}</span>`, { key: "te-size" })}
+        </div>
+      </section>
+    </div>`;
+}
+
 function pageThemes() {
+  const editing = ui.themeEdit && S.themes.find((x) => x.id === ui.themeEdit && x.mine);
+  if (editing) return themeEditor(editing);
+  ui.themeEdit = null;
   const cards = S.themes.map((th, n) => `<div class="theme-slot" data-key="ts-${esc(th.id)}" style="--i:${n}">
       <button class="theme${th.id === S.themeId ? " on" : ""}" data-action="theme" data-id="${esc(th.id)}" data-key="t-${esc(th.id)}">
         ${themeArt(th)}
@@ -722,18 +803,70 @@ function pageThemes() {
         <div class="t-desc">${esc(th.description || "")}</div>${themeMeta(th)}
         ${!th.builtin && !th.base && th.id === S.themeId ? `<div class="t-note">${t("獨立主題不套用組件為內建主題做的專屬設計，組件顯示基本的樣子。")}</div>` : ""}
       </button>
-      ${th.builtin ? "" : `<button class="btn quiet small t-remove" data-action="themeRemove" data-id="${esc(th.id)}">${t("移除")}</button>`}
+      ${th.builtin ? "" : `<div class="t-actions">
+        ${th.mine ? `<button class="btn small" data-action="themeEdit" data-id="${esc(th.id)}">${t("編輯")}</button>`
+          : `<button class="btn small" data-action="themeCopy" data-id="${esc(th.id)}" title="${esc(t("市場上的主題更新時會蓋掉改動，複製一份再改"))}">${t("複製來改")}</button>`}
+        ${th.mine ? `<button class="btn small quiet" data-action="themeCopy" data-id="${esc(th.id)}">${t("複製")}</button>` : ""}
+        <button class="btn small quiet" data-action="themeExport" data-id="${esc(th.id)}">${t("匯出")}</button>
+        <button class="btn small quiet" data-action="themeFolder" data-id="${esc(th.id)}">${t("資料夾")}</button>
+        <button class="btn small quiet t-remove" data-action="themeRemove" data-id="${esc(th.id)}">${t("移除")}</button>
+      </div>`}
     </div>`).join("");
   const n = Object.keys(S.themeOverrides || {}).length;
-  return `<div class="page-head" data-key="h-themes"><h1>${t("主題")}<span class="sub">${t("所有組件預設的外觀")}</span></h1></div>
+  return `<div class="page-head" data-key="h-themes"><h1>${t("主題")}<span class="sub">${t("所有組件預設的外觀")}</span></h1>
+      <div class="head-tools">
+        <button class="btn tool" data-action="themeImport" title="${esc(t("也可以把 .fwtheme 檔案拖到這個視窗"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></svg><span>${t("安裝 .fwtheme 檔案…")}</span></button>
+        <button class="btn tool" data-action="themeSaveAs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${t("另存成新主題…")}</span></button>
+      </div></div>
     <div class="scroll stagger" data-key="themes-body">
       <div class="themes" style="--i:0">${cards}</div>
       <section class="panel" style="--i:1">
         <div class="panel-head"><div><h2>${t("全局微調")}</h2><p>${t("在「{name}」上調整，套用到所有組件；換主題時會清空。", { name: esc(themeName(S.themeId)) })}</p></div>
-          ${n ? `<button class="btn small" data-action="resetTheme">${t("全部重設（{n}）", { n })}</button>` : ""}</div>
+          <div class="panel-tools">${n ? `<button class="btn small" data-action="themeSaveAs">${t("存成新主題…")}</button><button class="btn small" data-action="resetTheme">${t("全部重設（{n}）", { n })}</button>` : ""}</div></div>
         <div class="form">${lookForm(S.globalLook, S.themeOverrides, "glook")}</div>
       </section>
     </div>`;
+}
+
+/** Saving the global theme, with the tweaks, as a new theme of the user's. */
+function sheetThemeSaveAs() {
+  const cur = S.themes.find((x) => x.id === S.themeId) || {};
+  const base = cur.builtin ? cur.id : cur.base;
+  const tweaks = Object.keys(S.themeOverrides || {}).length;
+  return `<div class="sheet-head"><div><h2 id="sheet-title">${t("另存成新主題")}</h2>
+      <div class="meta">${t("從「{name}」開始", { name: esc(cur.name || "") })}${tweaks ? t("，帶上 {n} 項全局微調", { n: tweaks }) : ""}</div></div></div>
+    <div class="sheet-body">
+      <label class="field-label" for="new-name">${t("名稱")}</label>
+      <input class="field wide" id="new-name" maxlength="32" placeholder="${esc(t("例如：櫻花"))}" autocomplete="off" spellcheck="false" autofocus>
+      ${base ? `<div class="choice" role="radiogroup">
+        <label><input type="radio" name="inherit" value="1" checked><span><b>${t("在「{name}」的基礎上改", { name: esc(themeName(base)) })}</b><small>${t("組件為「{name}」做的專屬設計照樣有。", { name: esc(themeName(base)) })}</small></span></label>
+        <label><input type="radio" name="inherit" value="0"><span><b>${t("做成獨立主題")}</b><small>${t("和內建主題完全分開，組件顯示基本的樣子，適合從頭做一套完全不一樣的。")}</small></span></label>
+      </div>` : ""}
+      <p class="fine">${t("存好後就用新主題。全局微調已經存進去，所以會清空；切走再切回來樣子不變。")}</p>
+      <p class="sheet-error" id="new-error" hidden></p>
+    </div>
+    <div class="sheet-foot"><span class="file"></span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn primary" data-action="sheetThemeSave">${t("另存")}</button></div>`;
+}
+
+/** A .fwtheme opened from a file: what it is, before it's installed. */
+function sheetThemeInstall(d) {
+  const up = d.update;
+  const title = !up ? t("安裝主題「{name}」？", { name: esc(d.name) }) : up.kind === "newer" ? t("更新主題「{name}」？", { name: esc(d.name) })
+    : up.kind === "same" ? t("重新安裝主題「{name}」？", { name: esc(d.name) }) : t("換回主題「{name}」的舊版本？", { name: esc(d.name) });
+  const art = d.preview ? `<img class="sheet-pic" src="${esc(d.preview)}" alt="">` : themeArt({ look: d.look });
+  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${title}</h2>
+      <div class="meta">${d.author ? `${esc(d.author)} · ` : ""}<span class="num">v${esc(d.version || "1.0.0")}</span>${up ? `<span class="was">　${t("目前是")} <span class="num">v${esc(up.from || "?")}</span></span>` : ""}</div></div></div>
+    <div class="sheet-body">
+      <div class="sheet-art">${art}</div>
+      ${d.description ? `<p class="desc">${esc(d.description)}</p>` : ""}
+      <p class="fine">${d.base ? t("基於「{name}」，組件為它做的專屬設計照樣有。", { name: esc(themeName(d.base)) }) : t("獨立主題：組件顯示基本的樣子。")}
+        ${t("主題只改組件的外觀，不能連網，也讀不到你電腦上的資訊。")}${up ? t("現在的版本會移到資源回收筒。") : ""}</p>
+    </div>
+    <div class="sheet-foot"><span class="file num" title="${esc(d.file)}">${esc(d.file)}</span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn primary" data-action="sheetThemeInstall">${up ? (up.kind === "newer" ? t("更新") : up.kind === "same" ? t("重新安裝") : t("換成這個版本")) : t("安裝")}</button></div>`;
 }
 
 function pageSettings() {
@@ -758,6 +891,8 @@ function pageSettings() {
         ${row("叫出待辦清單", "待辦清單會來到最前面，直接輸入新的一項；再按一次或點別處就回去。桌面上沒有待辦清單時會新增一個。", hotkeyCtl("todo"), { key: "hk-todo", stack: true })}
         ${(S.layouts || []).length ? row("切換到下一個佈局方案", "依次換到下一個方案。", hotkeyCtl("nextLayout"), { key: "hk-next", stack: true }) : ""}
         ${(S.layouts || []).map((l) => row(t("切換到「{name}」", { name: l.name }), "", hotkeyCtl("layout:" + l.id), { key: "hk-" + l.id, stack: true })).join("")}
+        ${row("切換到下一個主題", "依次換到「主題」頁的下一個。", hotkeyCtl("nextTheme"), { key: "hk-nexttheme", stack: true })}
+        ${S.themes.map((th) => row(t("換成主題「{name}」", { name: th.name }), "", hotkeyCtl("theme:" + th.id), { key: "hk-t-" + th.id, stack: true })).join("")}
         <div class="group-title">${t("備份與還原")}</div>
         ${row("備份", S.store
           ? "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。Microsoft Store 版解除安裝時資料會一起刪掉，換電腦或重裝前先備份。"
@@ -1148,6 +1283,8 @@ function commit(scope, key, value, id = ui.sel) {
     case "setting": return api("instance.setting", { id, key, value });
     case "look": return api("instance.appearance", { id, key, value });
     case "glook": return api("theme.override", { key, value });
+    case "tedit": return api("theme.edit", { id: ui.themeEdit, key, value });
+    case "laytheme": return api("layout.theme", { id: key, theme: value || null });
     case "css": return api("instance.css", { id, css: value });
     case "size": {
       const inst = S.instances.find((i) => i.id === id);
@@ -1377,6 +1514,25 @@ function onAction(a) {
       break;
     }
     case "theme": api("theme.global", { id: a.dataset.id }); break;
+    case "themeEdit": ui.themeEdit = a.dataset.id; render(); document.querySelector(".main .scroll")?.scrollTo(0, 0); break;
+    case "teDone": ui.themeEdit = null; render(); break;
+    case "themeCopy":
+      api("theme.copy", { id: a.dataset.id }).then((r) => { ui.themeEdit = r.id; render(); toast(t("已複製一份，現在編輯的是副本")); });
+      break;
+    case "themeExport":
+      api("theme.export", { id: a.dataset.id }).then((r) => { if (r) toast(t("已匯出到「{name}」", { name: r.name }), t("打開資料夾"), () => api("app.reveal", { path: r.path })); });
+      break;
+    case "themeFolder": api("theme.open", { id: a.dataset.id }); break;
+    case "themeImport": api("theme.import"); break;
+    case "themeSaveAs": openSheet("themeSaveAs", {}); break;
+    case "teSystemAccent": api("theme.edit", { id: ui.themeEdit, key: "accentColor", value: "system" }); break;
+    case "teNoBorder": api("theme.edit", { id: ui.themeEdit, key: "border", value: "none" }); break;
+    case "teTexture": api("theme.texture", { id: ui.themeEdit }); break;
+    case "teCss": api("theme.open", { id: ui.themeEdit, what: "css" }); break;
+    case "teFolder": api("theme.open", { id: ui.themeEdit }); break;
+    case "teCopyCode":
+      navigator.clipboard.writeText(':root[data-widget="fullwidget.clock"] .time { }').then(() => toast(t("已複製")), () => {});
+      break;
     case "themeRemove": {
       const name = themeName(a.dataset.id);
       if (armed(a, t("再按一次移除"), "theme:" + a.dataset.id))
@@ -1450,6 +1606,7 @@ function openSheet(kind, data) {
 /** Closing an install without saying yes cancels it, so its unpacked files are removed. */
 function closeSheet() {
   if (sheet && sheet.kind === "install") api("package.cancel", { token: sheet.data.token }).catch(() => {});
+  if (sheet && sheet.kind === "themeInstall") call("theme.cancelPending", { token: sheet.data.token }).catch(() => {});
   // a preview starting empty: asked once, the button in Settings stays
   if (sheet && sheet.kind === "restore" && sheet.data.fromStable) call("preview.answered").catch(() => {});
   sheet = null;
@@ -1457,7 +1614,7 @@ function closeSheet() {
 }
 
 const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet,
-  layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore };
+  layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore, themeSaveAs: sheetThemeSaveAs, themeInstall: sheetThemeInstall };
 
 /** Restoring a backup: what it holds, and that it replaces what's here. A preview copying the
     stable FullWidget's data (fromStable) gets the same facts with its own words. */
@@ -1568,6 +1725,26 @@ function onSheetAction(a) {
   const d = sheet.data;
   switch (a.dataset.action) {
     case "sheetCancel": closeSheet(); break;
+    case "sheetThemeSave": {
+      const input = $("new-name");
+      const name = input.value.trim();
+      const err = $("new-error");
+      if (!name) { input.focus(); return; }
+      const inherit = !document.querySelector('input[name="inherit"][value="0"]:checked');
+      a.disabled = true;
+      call("theme.saveAs", { name, inherit })
+        .then((r) => { sheet = null; renderSheet(); toast(t("已存成「{name}」，現在用的就是它", { name }), t("編輯"), () => { ui.themeEdit = r.id; go("themes"); }); })
+        .catch((e) => { a.disabled = false; err.textContent = e.message; err.hidden = false; input.focus(); });
+      break;
+    }
+    case "sheetThemeInstall":
+      a.disabled = true;
+      sheet = null; // answered: closing must not cancel it
+      renderSheet();
+      api("theme.installPending", { token: d.token })
+        .then((r) => toast(t("已安裝主題「{name}」", { name: r.name }), r.id === S.themeId ? "" : t("使用"), r.id === S.themeId ? null : () => api("theme.global", { id: r.id })))
+        .catch(() => {});
+      break;
     case "sheetInstall": {
       a.disabled = true;
       sheet = null; // answered: closing must not cancel it
@@ -1718,8 +1895,8 @@ document.addEventListener("drop", (e) => {
   e.preventDefault();
   dragDepth = 0;
   document.body.classList.remove("dropping");
-  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => /\.(fwz|zip)$/i.test(f.name));
-  if (!files.length) return toast(t("只能安裝 .fwz 組件檔案"));
+  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => /\.(fwz|zip|fwtheme)$/i.test(f.name));
+  if (!files.length) return toast(t("只能安裝 .fwz 組件或 .fwtheme 主題檔案"));
   host.postMessageWithAdditionalObjects({ m: "package.drop" }, files);
 });
 

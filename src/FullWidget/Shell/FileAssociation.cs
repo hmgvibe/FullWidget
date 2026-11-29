@@ -4,33 +4,49 @@ using Microsoft.Win32;
 
 namespace FullWidget.Shell;
 
-/// Double-clicking a .fwz file opens it with FullWidget. Per-user (HKCU), no admin rights needed.
-/// .dwz files (from before the rename) open the same way.
+/// Double-clicking a .fwz (widget) or .fwtheme (theme) file opens it with FullWidget. Per-user
+/// (HKCU), no admin rights needed. .dwz files (from before the rename) open like .fwz.
 ///
-/// A preview copy (Core/Channel.cs) has a file type of its own (FullWidget.Preview.Package) and
-/// takes .fwz only when the user turns that on in it. The stable copy's start-up check, which puts
-/// the file type back when something else took it, leaves it to a preview that still exists.
+/// A preview copy (Core/Channel.cs) has file types of its own (FullWidget.Preview.*) and takes
+/// the extensions only when the user turns that on in it. The stable copy's start-up check, which
+/// puts the file types back when something else took them, leaves them to a preview that still
+/// exists.
 static class FileAssociation
 {
     const string StableProgId = "FullWidget.Package";
     const string PreviewProgId = "FullWidget.Preview.Package";
+    const string StableThemeProgId = "FullWidget.Theme";
+    const string PreviewThemeProgId = "FullWidget.Preview.Theme";
     const string LegacyProgId = "DeskWidgets.Package";
     static string ProgId => ProgIdFor(Channel.IsPreview);
     public static string ProgIdFor(bool preview) => preview ? PreviewProgId : StableProgId;
-    /// .dwz belongs to the stable copy only.
-    static string[] Extensions => Channel.IsPreview ? [Packages.Extension] : [Packages.Extension, Packages.LegacyExtension];
+    static string ThemeProgId => Channel.IsPreview ? PreviewThemeProgId : StableThemeProgId;
     const string Classes = @"Software\Classes\";
+
+    /// Each extension this copy opens, the file type it goes to, and that type's name.
+    static (string Ext, string ProgId, string Name)[] Types =>
+    [
+        (Packages.Extension, ProgId, Strings.FwzTypeName),
+        (ThemePackages.Extension, ThemeProgId, Strings.FwthemeTypeName),
+        // .dwz belongs to the stable copy only
+        .. Channel.IsPreview ? Array.Empty<(string, string, string)>() : [(Packages.LegacyExtension, ProgId, Strings.FwzTypeName)],
+    ];
+    static string[] Mine => Channel.IsPreview ? [PreviewProgId, PreviewThemeProgId] : [StableProgId, StableThemeProgId, LegacyProgId];
 
     static string Command(string? dataDirArg) =>
         $"\"{Environment.ProcessPath}\"" + (dataDirArg != null ? $" \"--data-dir={dataDirArg}\"" : "") + " \"%1\"";
 
-    /// Whether .fwz files currently open with this copy of FullWidget (and this data folder).
+    /// Whether .fwz and .fwtheme files currently open with this copy of FullWidget (and this data folder).
     public static bool IsRegistered(string? dataDirArg)
     {
-        if (StorePackage.IsPackaged) return true; // the package declares the file type
-        using var ext = Registry.CurrentUser.OpenSubKey(Classes + Packages.Extension);
-        using var cmd = Registry.CurrentUser.OpenSubKey(Classes + ProgId + @"\shell\open\command");
-        return ext?.GetValue(null) as string == ProgId && cmd?.GetValue(null) as string == Command(dataDirArg);
+        if (StorePackage.IsPackaged) return true; // the package declares the file types
+        foreach (var (ext, progId, _) in Types.Where(t => t.Ext != Packages.LegacyExtension))
+        {
+            using var e = Registry.CurrentUser.OpenSubKey(Classes + ext);
+            using var cmd = Registry.CurrentUser.OpenSubKey(Classes + progId + @"\shell\open\command");
+            if (e?.GetValue(null) as string != progId || cmd?.GetValue(null) as string != Command(dataDirArg)) return false;
+        }
+        return true;
     }
 
     /// .fwz opens with the other kind of copy (stable or preview), which is still there.
@@ -43,8 +59,8 @@ static class FileAssociation
         return cmd?.GetValue(null) is string c && c.StartsWith('"') && c.IndexOf('"', 1) is int end and > 1 && File.Exists(c[1..end]);
     }
 
-    /// takeOver: the user asked for it (the switch). Without it (the check at start-up), a file
-    /// type the other kind of copy has is left alone.
+    /// takeOver: the user asked for it (the switch). Without it (the check at start-up), file
+    /// types the other kind of copy has are left alone.
     public static void Register(string? dataDirArg, bool takeOver = true)
     {
         if (StorePackage.IsPackaged) return;
@@ -52,28 +68,28 @@ static class FileAssociation
         if (!takeOver && OtherCopyHasIt()) return;
         try
         {
-            foreach (var e in Extensions)
+            foreach (var (e, progId, name) in Types)
+            {
                 using (var ext = Registry.CurrentUser.CreateSubKey(Classes + e))
                 {
                     // .dwz only if nothing else has it, or the old DeskWidgets did
-                    if (e == Packages.LegacyExtension && ext.GetValue(null) is string other && other != LegacyProgId && other != ProgId) continue;
-                    ext.SetValue(null, ProgId);
+                    if (e == Packages.LegacyExtension && ext.GetValue(null) is string other && other != LegacyProgId && other != progId) continue;
+                    ext.SetValue(null, progId);
                     ext.SetValue("Content Type", "application/zip");
                 }
-            if (!Channel.IsPreview) Registry.CurrentUser.DeleteSubKeyTree(Classes + LegacyProgId, throwOnMissingSubKey: false);
-            using (var prog = Registry.CurrentUser.CreateSubKey(Classes + ProgId))
-            {
-                prog.SetValue(null, Strings.FwzTypeName);
+                using var prog = Registry.CurrentUser.CreateSubKey(Classes + progId);
+                prog.SetValue(null, name);
                 using (var icon = prog.CreateSubKey("DefaultIcon")) icon.SetValue(null, $"\"{Environment.ProcessPath}\",0");
                 using (var cmd = prog.CreateSubKey(@"shell\open\command")) cmd.SetValue(null, Command(dataDirArg));
             }
+            if (!Channel.IsPreview) Registry.CurrentUser.DeleteSubKeyTree(Classes + LegacyProgId, throwOnMissingSubKey: false);
             Changed();
-            Log.Info($"Registered .fwz file type ({ProgId})");
+            Log.Info($"Registered the .fwz and .fwtheme file types ({ProgId}, {ThemeProgId})");
         }
-        catch (Exception ex) { Log.Warn($"Could not register .fwz: {ex.Message}"); }
+        catch (Exception ex) { Log.Warn($"Could not register the file types: {ex.Message}"); }
     }
 
-    /// Removes the association, but only if it still points to this copy of FullWidget.
+    /// Removes the associations, but only if they still point to this copy of FullWidget.
     public static void Unregister()
     {
         if (StorePackage.IsPackaged) return;
@@ -83,21 +99,20 @@ static class FileAssociation
             using (var cmd = Registry.CurrentUser.OpenSubKey(Classes + ProgId + @"\shell\open\command"))
                 if (cmd?.GetValue(null) is string c && Environment.ProcessPath is string exe
                     && !c.StartsWith($"\"{exe}\"", StringComparison.OrdinalIgnoreCase)) return;
-            var mine = Channel.IsPreview ? new[] { PreviewProgId } : new[] { StableProgId, LegacyProgId };
             bool any = false;
-            foreach (var e in Extensions)
+            foreach (var (e, _, _) in Types)
             {
                 using (var ext = Registry.CurrentUser.OpenSubKey(Classes + e))
-                    if (ext?.GetValue(null) is not string p || !mine.Contains(p)) continue;
+                    if (ext?.GetValue(null) is not string p || !Mine.Contains(p)) continue;
                 Registry.CurrentUser.DeleteSubKeyTree(Classes + e, throwOnMissingSubKey: false);
                 any = true;
             }
             if (!any) return;
-            foreach (var p in mine) Registry.CurrentUser.DeleteSubKeyTree(Classes + p, throwOnMissingSubKey: false);
+            foreach (var p in Mine) Registry.CurrentUser.DeleteSubKeyTree(Classes + p, throwOnMissingSubKey: false);
             Changed();
-            Log.Info($"Removed .fwz file type ({ProgId})");
+            Log.Info($"Removed the .fwz and .fwtheme file types ({ProgId})");
         }
-        catch (Exception ex) { Log.Warn($"Could not remove .fwz association: {ex.Message}"); }
+        catch (Exception ex) { Log.Warn($"Could not remove the file types: {ex.Message}"); }
     }
 
     const int SHCNE_ASSOCCHANGED = 0x08000000;
