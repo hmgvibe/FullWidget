@@ -6,6 +6,8 @@ dist/
 
 # separate repository (hmgvibe/fullwidget-market)
 /market/
+# the private test copy of it (hmgvibe/fullwidget-market-test)
+/market-test/
 # design drafts and screenshots
 .oil-ui/
 _site/

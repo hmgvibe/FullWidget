@@ -461,7 +461,29 @@ function marketState(w) {
 const marketList = () => (market ? market.widgets.filter((w) => marketState(w) !== "builtin") : []);
 const marketPlugins = () => (market && market.plugins) || [];
 const pluginState = (p) => (!p.installed ? "new" : cmpVer(p.version, p.installed) > 0 ? "update" : "installed");
-const updatesCount = () => marketList().filter((w) => marketState(w) === "update").length + marketPlugins().filter((p) => pluginState(p) === "update").length;
+const marketThemes = () => (market && market.themes) || [];
+const updatesCount = () => marketList().filter((w) => marketState(w) === "update").length + marketPlugins().filter((p) => pluginState(p) === "update").length
+  + marketThemes().filter((th) => pluginState(th) === "update").length;
+
+/** A theme in the market: its picture, what it builds on, install, update or use. */
+function themeMarketCard(th, n) {
+  const st = pluginState(th);
+  const busy = installing === "theme:" + th.id;
+  const btn = st === "new" || st === "update"
+    ? `<button class="btn primary small" data-action="mTheme" data-id="${esc(th.id)}"${busy ? " disabled" : ""}>${busy ? t("下載中…") : st === "update" ? t("更新到 v{v}", { v: esc(th.version) }) : t("安裝")}</button>`
+    : th.id === S.themeId ? `<span class="have">${t("使用中")}</span>`
+    : `<button class="btn small" data-action="mThemeUse" data-id="${esc(th.id)}">${t("使用")}</button>`;
+  const left = st === "new" ? `<span class="num">${esc(kb(th.bytes))}</span>` : t("已安裝 v{v}", { v: esc(th.installed) });
+  return `<article class="card${th.preview ? " has-thumb theme-thumb" : ""}" data-key="mt-${esc(th.id)}" style="--i:${n}">
+    ${th.preview ? `<div class="thumb"><img src="${esc(th.preview)}" alt="" loading="lazy" draggable="false"></div>` : ""}
+    <div class="card-top"><div style="min-width:0"><h3>${esc(th.name)}</h3>
+      <div class="by">${esc(th.author || t("第三方"))} · <span class="num">v${esc(th.version)}</span></div></div></div>
+    <p>${esc(th.description || "")}</p>
+    <div class="perm quiet">${th.base ? t("基於「{name}」，組件為它做的專屬設計照樣有", { name: esc(themeName(th.base)) }) : t("獨立主題：組件顯示基本的樣子")}</div>
+    <div class="card-tools"><button class="link" data-action="mPage" data-url="${esc(th.page)}">${t("在網站上看")}</button></div>
+    <div class="card-foot"><span class="have">${left}</span>${btn}</div>
+  </article>`;
+}
 const PLUG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 17v4"/></svg>';
 
 /** An official plugin in the market: what it is, what it runs, install or update. */
@@ -523,7 +545,7 @@ function pageOnline() {
   const all = marketList();
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const cats = CATS.filter(([c]) => all.some((w) => w.category === c));
-  if (ui.cat && ui.cat !== "plugins" && !cats.some(([c]) => c === ui.cat)) ui.cat = null;
+  if (ui.cat && ui.cat !== "plugins" && ui.cat !== "themes" && !cats.some(([c]) => c === ui.cat)) ui.cat = null;
   const found = all.filter((w) => (!ui.cat || w.category === ui.cat)
     && words.every((x) => `${w.id} ${w.name} ${w.description} ${w.author}`.toLowerCase().includes(x)));
   let body;
@@ -543,11 +565,17 @@ function pageOnline() {
     const plugins = ui.cat && ui.cat !== "plugins" ? [] : marketPlugins().filter((p) => words.every((x) => `${p.id} ${p.name} ${p.description}`.toLowerCase().includes(x)));
     const pluginPart = plugins.length ? `<div class="gallery-head" data-key="mh-plugins"><h2>${t("官方插件")}</h2><span>${t("FullWidget 自己做的插件，讓組件拿到更多資料。只收官方的，原始碼都公開。")}</span></div>`
       + plugins.map((p) => pluginCard(p, n++)).join("") : "";
-    const widgetsPart = ui.cat === "plugins" ? "" : ([...ups, ...rest].map((w) => marketCard(w, n++)).join("")
+    // themes: updates first, then the newest
+    const themes = (ui.cat && ui.cat !== "themes" ? [] : marketThemes().filter((th) => words.every((x) => `${th.id} ${th.name} ${th.description} ${th.author}`.toLowerCase().includes(x))))
+      .sort((a, b) => (pluginState(b) === "update") - (pluginState(a) === "update") || String(b.updated).localeCompare(String(a.updated)));
+    const themePart = themes.length ? `<div class="gallery-head" data-key="mh-themes"><h2>${t("主題")}</h2><span>${t("換掉所有組件的外觀。裝好後在「主題」頁切換。")}</span></div>`
+      + themes.map((th) => themeMarketCard(th, n++)).join("") : "";
+    const widgetsPart = ui.cat === "plugins" || ui.cat === "themes" ? "" : ([...ups, ...rest].map((w) => marketCard(w, n++)).join("")
       || `<div class="none" data-key="m-none">${all.length ? t("沒有名稱或說明含「{q}」的組件", { q: esc(query.trim()) }) : t("市場裏還沒有組件。")}</div>`);
-    body = note + dev + pluginPart + (pluginPart && widgetsPart ? `<div class="gallery-head" data-key="mh-widgets"><h2>${t("組件")}</h2></div>` : "") + widgetsPart;
+    body = note + dev + pluginPart + themePart + ((pluginPart || themePart) && widgetsPart ? `<div class="gallery-head" data-key="mh-widgets"><h2>${t("組件")}</h2></div>` : "") + widgetsPart;
   }
   const chips = market && all.length ? [[null, "全部", all.length], ...cats.map(([c, l]) => [c, l, all.filter((w) => w.category === c).length]),
+    ...(marketThemes().length ? [["themes", "主題", marketThemes().length]] : []),
     ...(marketPlugins().length ? [["plugins", "官方插件", marketPlugins().length]] : [])]
     .map(([c, l, k]) => `<button class="chip${(ui.cat || null) === c ? " on" : ""}" data-action="cat" data-cat="${c || ""}">${t(l)}<span class="num">${k}</span></button>`).join("") : "";
   return `<div class="page-head" data-key="h-add"><h1>${t("添加組件")}</h1>${sourceSwitch(true)}
@@ -669,12 +697,33 @@ function permList(list, fresh = [], unknown = []) {
   return `<div class="perm-title">${t("它可以：")}</div><ul class="perms">${items}</ul>`;
 }
 
+/** A theme's picture: the built-in ones ship with the app, the user's have one from the market,
+    and one without a picture gets a card drawn in its colours. */
+function themeArt(th) {
+  if (th.builtin) return `<img src="img/theme-${esc(th.id)}.png" alt="">`;
+  if (th.preview) return `<img src="${esc(th.preview)}" alt="">`;
+  const l = th.look || {};
+  const style = `--sw-bg:${esc(l.background || "#161822")};--sw-fg:${esc(l.textColor || "#fff")};--sw-ac:${esc(l.accentColor || "#4cc9f0")};--sw-r:${Number(l.radius) || 0}px`;
+  return `<div class="t-swatch" style="${style}" aria-hidden="true"><div><b class="num">12:34</b><i></i><i></i></div><div><i></i><i></i><i></i></div></div>`;
+}
+
+/** Under a theme of the user's: what it builds on (or that it stands alone), version and author. */
+function themeMeta(th) {
+  if (th.builtin) return "";
+  const kind = th.base ? t("基於「{name}」", { name: esc(themeName(th.base)) }) : t("獨立主題");
+  return `<div class="t-meta">${kind}${th.version ? ` · <span class="num">v${esc(th.version)}</span>` : ""}${th.author ? ` · ${esc(th.author)}` : ""}</div>`;
+}
+
 function pageThemes() {
-  const cards = S.themes.map((th, n) => `<button class="theme${th.id === S.themeId ? " on" : ""}" data-action="theme" data-id="${th.id}" data-key="t-${th.id}" style="--i:${n}">
-      <img src="img/theme-${th.id}.png" alt="">
-      <div class="t-name">${esc(th.name)}${th.id === S.themeId ? `<span class="tag">${t("使用中")}</span>` : ""}</div>
-      <div class="t-desc">${esc(th.description || "")}</div>
-    </button>`).join("");
+  const cards = S.themes.map((th, n) => `<div class="theme-slot" data-key="ts-${esc(th.id)}" style="--i:${n}">
+      <button class="theme${th.id === S.themeId ? " on" : ""}" data-action="theme" data-id="${esc(th.id)}" data-key="t-${esc(th.id)}">
+        ${themeArt(th)}
+        <div class="t-name">${esc(th.name)}${th.id === S.themeId ? `<span class="tag">${t("使用中")}</span>` : ""}</div>
+        <div class="t-desc">${esc(th.description || "")}</div>${themeMeta(th)}
+        ${!th.builtin && !th.base && th.id === S.themeId ? `<div class="t-note">${t("獨立主題不套用組件為內建主題做的專屬設計，組件顯示基本的樣子。")}</div>` : ""}
+      </button>
+      ${th.builtin ? "" : `<button class="btn quiet small t-remove" data-action="themeRemove" data-id="${esc(th.id)}">${t("移除")}</button>`}
+    </div>`).join("");
   const n = Object.keys(S.themeOverrides || {}).length;
   return `<div class="page-head" data-key="h-themes"><h1>${t("主題")}<span class="sub">${t("所有組件預設的外觀")}</span></h1></div>
     <div class="scroll stagger" data-key="themes-body">
@@ -1328,6 +1377,25 @@ function onAction(a) {
       break;
     }
     case "theme": api("theme.global", { id: a.dataset.id }); break;
+    case "themeRemove": {
+      const name = themeName(a.dataset.id);
+      if (armed(a, t("再按一次移除"), "theme:" + a.dataset.id))
+        api("theme.remove", { id: a.dataset.id }).then(() => toast(t("已移除主題「{name}」，資料夾已移到資源回收筒", { name })));
+      break;
+    }
+    case "mTheme": {
+      if (installing) break;
+      const th = marketThemes().find((x) => x.id === a.dataset.id);
+      installing = "theme:" + a.dataset.id;
+      render();
+      call("market.installTheme", { id: a.dataset.id })
+        .then((r) => toast(th && th.installed ? t("「{name}」現在是 v{v}", { name: r.name, v: r.version }) : t("已安裝主題「{name}」", { name: r.name }),
+          th && th.installed ? "" : t("使用"), th && th.installed ? null : () => api("theme.global", { id: r.id })))
+        .catch((e) => toast(t("沒有成功：{msg}", { msg: e.message })))
+        .finally(() => { installing = null; loadMarket(false); });
+      break;
+    }
+    case "mThemeUse": api("theme.global", { id: a.dataset.id }); break;
     case "resetTheme": api("theme.reset"); break;
     case "hotkeyRecord": recording === a.dataset.hk ? stopRecording() : startRecording(a.dataset.hk); break;
     case "hotkeyClear": saveHotkey(a.dataset.hk, ""); break;

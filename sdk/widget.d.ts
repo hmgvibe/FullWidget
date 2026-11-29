@@ -219,6 +219,8 @@ declare namespace FullWidget {
     /** The theme itself: a built-in id, or a custom theme's. Since FullWidget 2.0.0. */
     themeId?: string;
     themeHref: string;
+    /** A custom theme built on a built-in one: its own theme.css, loaded after the base's (themeHref). Since FullWidget 2.0.0. */
+    themeHref2?: string;
     /** Card style chosen by the user. */
     style: "transparent" | "frosted";
     shadow: boolean;

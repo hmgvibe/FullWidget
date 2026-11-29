@@ -51,7 +51,14 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             themeId = cfg.ThemeId,
             themeOverrides = cfg.Theme,
             globalLook = Appearance.Effective(cfg, null),
-            themes = Themes.All.Select(t => new { id = t.Id, name = t.DisplayName, description = Text.Pick(t.Description) }),
+            themes = Themes.All.Select(t => new
+            {
+                id = t.Id, name = t.DisplayName, description = Text.Pick(t.Description),
+                builtin = t.Builtin, version = t.Version, author = t.Author, @base = t.Base,
+                preview = Previews.ThemeUrl(t),
+                // for a card drawn from its colours when there's no picture
+                look = Appearance.Effective(new AppConfig { ThemeId = t.Id }, null),
+            }),
             catalog = Each(Sorted(app.Catalog.All), m => m.Id, m => new
             {
                 id = m.Id,
@@ -329,6 +336,8 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "market.list": return app.Market.ListAsync(On() || (p.TryGetProperty("refresh", out var rf) && rf.ValueKind == JsonValueKind.True))!;
             case "market.install": return app.Market.InstallAsync(Req(p, "id"));
             case "market.installPlugin": return app.Market.InstallPluginAsync(Req(p, "id"));
+            case "market.installTheme": return app.Market.InstallThemeAsync(Req(p, "id"));
+            case "theme.remove": app.RemoveTheme(Req(p, "id")); break;
             case "market.open":
             {
                 // the market's website, or a widget's page on it

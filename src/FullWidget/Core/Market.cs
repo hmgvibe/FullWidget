@@ -100,6 +100,22 @@ sealed class Market(App app)
                 }).ToList(),
             updated = Str(root, "updated"),
             offline,
+            // themes (2.0): a built-in id can't come from the market
+            themes = !root.TryGetProperty("themes", out var th) || th.ValueKind != JsonValueKind.Array ? new List<object>()
+                : th.EnumerateArray().Where(x => Themes.ValidId(Str(x, "id"))).Select(x => (object)new
+                {
+                    id = Str(x, "id"),
+                    name = x.TryGetProperty("name", out var n) ? Text.Pick(n, Str(x, "id") ?? "") : Str(x, "id"),
+                    description = x.TryGetProperty("description", out var d) ? Text.Pick(d) : "",
+                    author = Str(x, "author") ?? "",
+                    version = Str(x, "version") ?? "0.0.0",
+                    @base = Str(x, "base") is { } b && Themes.BuiltinIds.Contains(b) ? b : null,
+                    preview = Abs(PreviewOf(x)),
+                    bytes = x.TryGetProperty("bytes", out var bt) && bt.TryGetInt64(out var bl) ? bl : 0,
+                    updated = Str(x, "updated"),
+                    installed = Themes.Find(Str(x, "id")) is { Builtin: false } have ? have.Version ?? "0.0.0" : null,
+                    page = new Uri(SiteUri, "#theme-" + Uri.EscapeDataString(Str(x, "id") ?? "")).ToString(),
+                }).ToList(),
             widgets = root.GetProperty("widgets").EnumerateArray().Where(w => Str(w, "id") is { Length: > 0 }).Select(w => new
             {
                 id = Str(w, "id"),
@@ -149,6 +165,10 @@ sealed class Market(App app)
     /// Widgets the market could update: not built in, and not the user's own.
     IEnumerable<WidgetManifest> Installed() => app.Catalog.All.Where(m => !m.Builtin && !app.Config.Data.OwnWidgets.Contains(m.Id, StringComparer.OrdinalIgnoreCase));
 
+    /// A theme's picture in the app's language ("preview": { "zh-TW": …, "en": … } or one for all).
+    static string? PreviewOf(JsonElement x) =>
+        !x.TryGetProperty("preview", out var p) ? null : p.ValueKind == JsonValueKind.String ? p.GetString() : Text.Pick(p) is { Length: > 0 } s ? s : null;
+
     /// Reads the list and says from the tray which installed widgets have a newer version, each
     /// version once; official plugins too. With nothing from the market there is nothing to look
     /// for, so it doesn't go online.
@@ -156,7 +176,8 @@ sealed class Market(App app)
     {
         var mine = Installed().ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         bool officialPlugins = Directory.Exists(Plugins.Dir) && Directory.GetDirectories(Plugins.Dir).Any(d => Plugins.IsOfficial(Path.GetFileName(d)));
-        if (mine.Count == 0 && !officialPlugins) return;
+        var myThemes = Themes.All.Where(t => !t.Builtin).ToDictionary(t => t.Id);
+        if (mine.Count == 0 && !officialPlugins && myThemes.Count == 0) return;
         checkMissed = true;
         try { await ListAsync(refresh: true); }
         catch (BridgeException) { return; }
@@ -178,8 +199,16 @@ sealed class Market(App app)
                 if (CompareVersions(v, have) <= 0 || (told.TryGetValue("plugin:" + pid, out var t) && CompareVersions(t, v) >= 0)) continue;
                 pluginsFound.Add((pid, x.TryGetProperty("name", out var n) ? Text.Pick(n, pid) : pid, v));
             }
+        // themes count with the plugins: a name and a version, kept as "theme:<id>"
+        if (index.Value.TryGetProperty("themes", out var th) && th.ValueKind == JsonValueKind.Array)
+            foreach (var x in th.EnumerateArray())
+            {
+                if (Str(x, "id") is not { } tid || !myThemes.TryGetValue(tid, out var have) || Str(x, "version") is not { } v) continue;
+                if (CompareVersions(v, have.Version ?? "0.0.0") <= 0 || (told.TryGetValue("theme:" + tid, out var t) && CompareVersions(t, v) >= 0)) continue;
+                pluginsFound.Add(("theme:" + tid, have.DisplayName, v));
+            }
         if (found.Count + pluginsFound.Count == 0) return;
-        foreach (var (pid, _, v) in pluginsFound) told["plugin:" + pid] = v;
+        foreach (var (pid, _, v) in pluginsFound) told[pid.StartsWith("theme:") ? pid : "plugin:" + pid] = v;
         foreach (var (m, v) in found) told[m.Id] = v;
         app.Config.SaveSoon();
         Log.Info($"Market: new versions of {string.Join(", ", found.Select(f => $"{f.m.Id} {f.v}").Concat(pluginsFound.Select(f => $"{f.id} {f.v}")))}");
@@ -229,6 +258,35 @@ sealed class Market(App app)
         app.Plugins.InstallOfficial(id, bytes, version);
         app.Config.Notify();
         return new { id, version };
+    }
+
+    /// Downloads a theme's package, checks it against the list, and installs it (or the newer
+    /// version), keeping the market's picture of it for the Themes page. A theme only changes how
+    /// widgets look: it asks for nothing, and its CSS can't reach the network (the pages' content
+    /// security policy), so there is no sheet to confirm.
+    public async Task<object?> InstallThemeAsync(string id)
+    {
+        if (index == null) await ListAsync(false);
+        var entry = index!.Value.TryGetProperty("themes", out var th) && th.ValueKind == JsonValueKind.Array
+            ? th.EnumerateArray().FirstOrDefault(x => Str(x, "id") == id) : default;
+        if (entry.ValueKind != JsonValueKind.Object || !Themes.ValidId(id)) throw new BridgeException(Strings.MarketNoSuchWidget);
+        var url = Abs(Str(entry, "package")) ?? throw new BridgeException(Strings.MarketNoSuchWidget);
+        var want = (Str(entry, "sha256") ?? "").ToLowerInvariant();
+        if (want.Length != 64) throw new BridgeException(Strings.MarketBadPackage);
+        var bytes = await GetAsync(new Uri(url), MaxPackageBytes);
+        if (Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != want)
+        {
+            Log.Warn($"Market theme {url}: SHA-256 doesn't match the list");
+            throw new BridgeException(Strings.MarketBadPackage);
+        }
+        byte[]? preview = null;
+        if (Abs(PreviewOf(entry)) is { } pic)
+            try { preview = await GetAsync(new Uri(pic), 4 << 20); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or BridgeException or IOException) { Log.Warn($"Market theme {id}: no picture ({ex.Message})"); }
+        var t = app.InstallTheme(bytes, id, preview);
+        app.Config.Data.WidgetUpdatesNotified.Remove("theme:" + id);
+        Log.Info($"Market: installed theme {id} {t.Version} ({bytes.Length} bytes)");
+        return new { id, version = t.Version, name = t.DisplayName };
     }
 
     /// Downloads a widget's package, checks it, and opens the install sheet in the control center.

@@ -11,6 +11,8 @@ static class Paths
     public static string ConfigFile => Path.Combine(DataDir, "config.json");
     public static string UserWidgetsDir => Path.Combine(DataDir, "widgets");
     public static string StorageDir => Path.Combine(DataDir, "storage");
+    /// The user's themes (Core/Themes.cs): from the market, or made here.
+    public static string UserThemesDir => Path.Combine(DataDir, "themes");
     public static string WebViewDataDir => Path.Combine(LocalDir, "WebView2");
     public static string LogFile => Path.Combine(LocalDir, "logs", "app.log");
 

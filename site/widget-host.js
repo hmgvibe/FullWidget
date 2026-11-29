@@ -16,11 +16,67 @@
   let root = document.baseURI;
   const abs = (p) => new URL(p, root).href;
   let seq = 0;
-  const themeCss = async (theme) => THEMES[theme] || THEMES.instrument;
+
+  // ── custom themes (FullWidget 2.0): { id, base, href, appearance } ──
+  // A theme built on a built-in one (base) starts from that one's values and loads its theme.css
+  // first, then its own (href); one without a base loads only its own. The variables are worked
+  // out the way the app does it (src/FullWidget/Core/Appearance.cs).
+  const DEFAULTS = { style: "transparent", background: "#161822", backgroundOpacity: 0.62, textColor: "#ffffff", accentColor: "#4cc9f0",
+    fontFamily: "", fontScale: 1, radius: 16, shadow: true, padding: 16, opacity: 1 };
+  const SYSTEM_ACCENT = "#4cc2ff";
+  const baseValues = {};
+  async function valuesOf(id) {
+    if (!(id in baseValues)) baseValues[id] = fetch(abs(`sdk/themes/${id}/theme.json`)).then((r) => r.json()).then((j) => j.appearance || {}).catch(() => ({}));
+    return baseValues[id];
+  }
+  const clamp = (v, lo, hi, d) => Math.min(hi, Math.max(lo, typeof v === "number" ? v : d));
+  const safe = (s) => String(s).replace(/[;{}<>\\]/g, "");
+  const f = (v) => String(Math.round(v * 1000) / 1000);
+  function rgb(s) {
+    let h = String(s || "").trim().replace(/^#/, "");
+    if (h.length === 3) h = [...h].map((c) => c + c).join("");
+    const n = parseInt(h.slice(0, 6), 16);
+    return /^[0-9a-f]{6,8}$/i.test(h) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [22, 24, 34];
+  }
+  function cssVars(layer) {
+    const all = { ...DEFAULTS, ...layer };
+    if (all.accentColor === "system") all.accentColor = SYSTEM_ACCENT;
+    const out = [`--w-system-accent:${SYSTEM_ACCENT}`];
+    if ("background" in layer || "backgroundOpacity" in layer || "style" in layer) {
+      const [r, g, b] = rgb(all.background);
+      const op = clamp(all.backgroundOpacity, 0, 1, 0.62) * (all.style === "frosted" ? 0.45 : all.style === "snapshot" ? 0.8 : 1);
+      out.push(`--w-bg:rgba(${r},${g},${b},${f(op)})`, `--w-bg-solid:rgb(${r},${g},${b})`);
+    }
+    if ("textColor" in layer) out.push(`--w-fg:${safe(all.textColor)}`);
+    if ("accentColor" in layer) out.push(`--w-accent:${safe(all.accentColor)}`);
+    if (layer.fontFamily) out.push(`--w-font:${safe(layer.fontFamily)},var(--w-font-fallback)`);
+    if ("fontScale" in layer) out.push(`--w-font-scale:${f(clamp(layer.fontScale, 0.5, 3, 1))}`);
+    if ("radius" in layer) out.push(`--w-radius:${f(clamp(layer.radius, 0, 64, 16))}px`);
+    if ("padding" in layer) out.push(`--w-padding:${f(clamp(layer.padding, 0, 64, 16))}px`);
+    if ("opacity" in layer) out.push(`--w-opacity:${f(clamp(layer.opacity, 0.1, 1, 1))}`);
+    return `:root{${out.join(";")};}`;
+  }
+  /** What the app sends a page for a theme: a built-in id, or a custom theme as above. */
+  async function themeInfo(theme) {
+    if (typeof theme === "string") {
+      const id = THEMES[theme] ? theme : "instrument";
+      return { theme: id, themeBase: id, themeId: id, themeHref: abs(`sdk/themes/${id}/theme.css`), themeHref2: "", themeCss: THEMES[id] };
+    }
+    const base = theme.base && THEMES[theme.base] ? theme.base : null;
+    const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k in DEFAULTS));
+    const layer = { ...(base ? pick(await valuesOf(base)) : {}), ...pick(theme.appearance) };
+    return {
+      theme: base || theme.id, themeBase: base || "", themeId: theme.id,
+      themeHref: base ? abs(`sdk/themes/${base}/theme.css`) : theme.href || "data:text/css,",
+      themeHref2: base ? theme.href || "" : "",
+      themeCss: cssVars(layer),
+    };
+  }
 
   /**
    * Runs a built-in widget in `frame` (an <iframe>).
-   * options: folder ("clock"), locale, theme, settings (overrides), size {width, height} in CSS px,
+   * options: folder ("clock"), locale, theme (a built-in id, or a custom theme: { id, base, href, appearance }),
+   * settings (overrides), size {width, height} in CSS px,
    * root (where widgets/ and sdk/ are; default: this page's folder), head (extra HTML placed in
    * the widget's <head> before anything else, e.g. a fixed clock for the promo video),
    * storage (starting contents, kept in memory only), calls (more host calls: { "system.subscribe": fn }).
@@ -47,8 +103,8 @@
     let theme = options.theme || "instrument";
     let look = "";
     const appearance = async () => ({
-      theme, themeHref: abs(`sdk/themes/${theme}/theme.css`), style: "transparent", shadow: false, margin: 0,
-      themeCss: await themeCss(theme), userCss: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" + look, values: {},
+      ...(await themeInfo(theme)), style: "transparent", shadow: false, margin: 0,
+      userCss: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" + look, values: {},
     });
     const boot = {
       hostVersion: "site", instanceId: id, widgetId: manifest.id, widgetVersion: manifest.version,
@@ -90,6 +146,7 @@
     const head = (options.head || "") + `<base href="${base}">` +
       `<link rel="stylesheet" href="${abs("sdk/base.css")}">` +
       `<link id="__fw_theme_link" rel="stylesheet" href="${a.themeHref}">` +
+      `<link id="__fw_theme_link2" rel="stylesheet" href="${a.themeHref2 || "data:text/css,"}">` +
       `<style id="__fw_theme">${a.themeCss}</style>` +
       `<script>window.__FW_BOOT__=${JSON.stringify(boot).replace(/</g, "\\u003c")};<\/script>` + shim +
       `<script src="${abs("sdk/widget-sdk.js")}"><\/script>`;
@@ -101,7 +158,7 @@
 
     const push = async () => deliver({ ev: "appearance", d: await appearance() });
     return {
-      async setTheme(t) { if (t !== theme) { theme = t; await push(); } },
+      async setTheme(t) { if (JSON.stringify(t) !== JSON.stringify(theme)) { theme = t; await push(); } },
       async setLook(css) { if (css !== look) { look = css; await push(); } },
       get theme() { return theme; },
       send(ev, d) { deliver({ ev, d }); },

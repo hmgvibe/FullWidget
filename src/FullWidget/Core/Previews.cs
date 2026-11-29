@@ -6,6 +6,12 @@ static class Previews
 {
     public const string BuiltinHost = "builtin-widgets.fullwidget.local";
     public const string UserHost = "user-widgets.fullwidget.local";
+    /// The user's themes (DataDir\themes), for their pictures on the Themes page.
+    public const string ThemesHost = "user-themes.fullwidget.local";
+
+    /// A theme of the user's: its picture, with its date so a new version shows at once.
+    public static string? ThemeUrl(ThemeInfo t) =>
+        t.PreviewFile is { } f ? $"https://{ThemesHost}/{Uri.EscapeDataString(t.Id)}/preview.png?v={File.GetLastWriteTimeUtc(f).Ticks}" : null;
 
     static readonly string[] Langs = { "zh-TW", "zh-CN", "en" };
 

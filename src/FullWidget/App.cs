@@ -635,6 +635,41 @@ sealed class App : ApplicationContext
         Config.SaveSoon();
     }
 
+    /// Reads the themes again (one was installed, updated or removed) and redraws the widgets.
+    void ReloadThemes()
+    {
+        Themes.Load();
+        foreach (var w in Windows) w.ApplyAppearance();
+        Config.Notify();
+    }
+
+    /// Installs or updates a theme from a package (the market's, checked against its list).
+    public ThemeInfo InstallTheme(byte[] package, string id, byte[]? preview)
+    {
+        ThemeInfo t;
+        try { t = ThemePackages.Install(package, id, preview); }
+        catch (ThemePackages.BadThemeException ex)
+        {
+            Log.Warn($"Theme {id} not installed: {ex.Message}");
+            throw new BridgeException(Strings.BadTheme);
+        }
+        ReloadThemes();
+        return t;
+    }
+
+    /// Removes a theme of the user's (to the Recycle Bin). Widgets that used it go back to the
+    /// global theme, and the global theme to the default; the global tweaks belonged to it.
+    public void RemoveTheme(string id)
+    {
+        if (Themes.Find(id) is not { Builtin: false } t) throw new BridgeException(Strings.BadTheme);
+        if (Config.Data.ThemeId == id) { Config.Data.ThemeId = Themes.DefaultId; Config.Data.Theme.Clear(); }
+        foreach (var i in Config.Data.Instances.Where(i => i.ThemeId == id)) i.ThemeId = null;
+        ThemePackages.Remove(t);
+        Config.Data.WidgetUpdatesNotified.Remove("theme:" + id);
+        Config.SaveSoon();
+        ReloadThemes();
+    }
+
     /// Widgets, menus, the control center and messages all follow one language.
     void ApplyLanguage()
     {

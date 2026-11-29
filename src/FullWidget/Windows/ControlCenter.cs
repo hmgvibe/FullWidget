@@ -71,6 +71,8 @@ sealed class ControlCenter : Form
             // widget folders, for the preview pictures in the widget library
             core.SetVirtualHostNameToFolderMapping(Previews.BuiltinHost, Paths.BuiltinWidgetsDir, CoreWebView2HostResourceAccessKind.Allow);
             core.SetVirtualHostNameToFolderMapping(Previews.UserHost, Paths.UserWidgetsDir, CoreWebView2HostResourceAccessKind.Allow);
+            Directory.CreateDirectory(Paths.UserThemesDir);
+            core.SetVirtualHostNameToFolderMapping(Previews.ThemesHost, Paths.UserThemesDir, CoreWebView2HostResourceAccessKind.Allow);
             core.WebMessageReceived += OnMessage;
             core.NewWindowRequested += (_, a) => a.Handled = true;
             core.NavigationStarting += (_, a) =>

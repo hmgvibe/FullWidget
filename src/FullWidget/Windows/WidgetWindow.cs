@@ -779,6 +779,12 @@ sealed class WidgetWindow : NativeWindow
             string root = Path.GetFullPath(sdk ? Paths.SdkDir : Manifest.Dir);
             if (sdk) rel = rel["__fw/".Length..];
             else if (rel.Length == 0) rel = Manifest.Entry;
+            // a theme of the user's: /__fw/themes/<id>/… comes from its own folder, fonts and pictures too
+            if (sdk && rel.StartsWith("themes/", StringComparison.Ordinal) && rel.Split('/') is [_, var themeId, _, ..] &&Themes.Find(themeId) is { Builtin: false } own)
+            {
+                root = Path.GetFullPath(own.Dir);
+                rel = rel[("themes/" + themeId + "/").Length..];
+            }
 
             var file = Path.GetFullPath(Path.Combine(root, rel));
             if (!file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
@@ -889,6 +895,7 @@ sealed class WidgetWindow : NativeWindow
         string top =
             "<link rel=\"stylesheet\" href=\"/__fw/base.css\">" +
             $"<link id=\"__fw_theme_link\" rel=\"stylesheet\" href=\"{a.themeHref}\">" +
+            $"<link id=\"__fw_theme_link2\" rel=\"stylesheet\" href=\"{(a.themeHref2.Length > 0 ? a.themeHref2 : NoCss)}\">" +
             $"<style id=\"__fw_theme\">{a.themeCss}</style>" +
             $"<script>window.__FW_BOOT__={boot};</script>" +
             "<script src=\"/__fw/widget-sdk.js\"></script>";
@@ -908,9 +915,14 @@ sealed class WidgetWindow : NativeWindow
     /// backdrop: the snapshot card's picture (Shell/Backdrop.cs), or null.
     /// theme: what data-theme and widget.theme say, the built-in theme in use or the one a custom
     /// theme builds on (so html[data-theme="paper"] keeps working); themeBase: that built-in theme,
-    /// "" for a custom theme that stands alone; themeId: the theme itself.
-    sealed record AppearanceInfo(string theme, string themeBase, string themeId, string themeHref, string style, bool shadow, int margin,
+    /// "" for a custom theme that stands alone; themeId: the theme itself. themeHref is the first
+    /// theme.css (the base theme's, for a theme built on one), themeHref2 the theme's own after it
+    /// ("" when there is no second one).
+    sealed record AppearanceInfo(string theme, string themeBase, string themeId, string themeHref, string themeHref2, string style, bool shadow, int margin,
                                  string themeCss, string userCss, Dictionary<string, JsonElement> values, string? backdrop);
+
+    /// A stylesheet link that loads nothing (an empty href would load the page itself).
+    const string NoCss = "data:text/css,";
 
     AppearanceInfo AppearancePayload()
     {
@@ -919,8 +931,9 @@ sealed class WidgetWindow : NativeWindow
         var theme = Appearance.ThemeOf(app.Config.Data, Cfg);
         string style = Appearance.Style(look);
         string? backdrop = style == "snapshot" && Backdrop.Version(Cfg.Id) is long v ? $"/__backdrop.png?v={v}" : null;
-        // all themes are built in for now: each is its own base (custom themes come in 2.0, stage 2)
-        return new AppearanceInfo(theme.Id, theme.Id, theme.Id, theme.CssHref, style, Appearance.Shadow(look),
+        var basis = Themes.Find(theme.Base);
+        return new AppearanceInfo(theme.PageTheme, theme.PageThemeBase, theme.Id,
+            basis?.CssHref ?? theme.CssHref, basis != null ? theme.CssHref : "", style, Appearance.Shadow(look),
             Appearance.MarginDip(look), themeCss, userCss, look, backdrop);
     }
 

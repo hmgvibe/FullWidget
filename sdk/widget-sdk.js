@@ -80,7 +80,9 @@
           break;
         case "appearance":
           state.appearance = d || {};
-          setThemeLink(state.appearance.themeHref);
+          setThemeLink("__fw_theme_link", state.appearance.themeHref);
+          // a theme built on a built-in one: its own theme.css after the base's
+          setThemeLink("__fw_theme_link2", state.appearance.themeHref2 || "data:text/css,");
           setStyleText("__fw_theme", state.appearance.themeCss);
           setStyleText("__fw_user", state.appearance.userCss);
           applyState();
@@ -141,8 +143,8 @@
     el.textContent = css || "";
   }
 
-  function setThemeLink(href) {
-    const link = document.getElementById("__fw_theme_link");
+  function setThemeLink(id, href) {
+    const link = document.getElementById(id);
     if (link && href && link.getAttribute("href") !== href) link.setAttribute("href", href);
   }
 

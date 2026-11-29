@@ -5,7 +5,8 @@ using System.Text.Json;
 namespace FullWidget.Core;
 
 /// The shared look every widget gets:
-///   built-in defaults ← theme defaults (theme.json) ← user's global tweaks ← per-instance overrides.
+///   built-in defaults ← base theme (for a theme built on one) ← theme defaults (theme.json)
+///   ← user's global tweaks ← per-instance overrides.
 /// Each layer is emitted as CSS variables, so widgets only need to use var(--w-*).
 static class Appearance
 {
@@ -30,11 +31,14 @@ static class Appearance
     public static ThemeInfo ThemeOf(AppConfig cfg, InstanceConfig? inst) => Themes.Get(inst?.ThemeId ?? cfg.ThemeId);
 
     /// Theme defaults plus the user's global tweaks: the keys the :root layer sets. The tweaks
-    /// belong to the global theme, so a widget with a theme of its own doesn't get them.
+    /// belong to the global theme, so a widget with a theme of its own doesn't get them. A theme
+    /// that builds on a built-in one starts from that one's values.
     static Dictionary<string, JsonElement> ThemeLayer(AppConfig cfg, InstanceConfig? inst)
     {
         var d = new Dictionary<string, JsonElement>();
         var theme = ThemeOf(cfg, inst);
+        if (Themes.Find(theme.Base) is { } basis)
+            foreach (var (k, v) in basis.Appearance) if (Defaults.ContainsKey(k)) d[k] = v;
         foreach (var (k, v) in theme.Appearance) if (Defaults.ContainsKey(k)) d[k] = v;
         if (theme.Id == Themes.Get(cfg.ThemeId).Id)
             foreach (var (k, v) in cfg.Theme) if (Defaults.ContainsKey(k)) d[k] = v;

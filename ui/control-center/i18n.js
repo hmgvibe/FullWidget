@@ -331,6 +331,16 @@ const PHRASES = [
   ["到網站下載", "到网站下载", "Download"],
   ["新版本說明", "新版本说明", "What's new"],
   ["安裝中…", "安装中…", "Installing…"],
+  // themes from the market (2.0)
+  ["使用", "使用", "Use"],
+  ["基於「{name}」", "基于“{name}”", "Made from {name}"],
+  ["獨立主題", "独立主题", "Stands alone"],
+  ["獨立主題不套用組件為內建主題做的專屬設計，組件顯示基本的樣子。", "独立主题不套用组件为内置主题做的专属设计，组件显示基本的样子。", "A theme that stands alone doesn't get the touches widgets have for the built-in themes, so they show their plain look."],
+  ["基於「{name}」，組件為它做的專屬設計照樣有", "基于“{name}”，组件为它做的专属设计照样有", "Made from {name}: the touches widgets have for it still apply"],
+  ["獨立主題：組件顯示基本的樣子", "独立主题：组件显示基本的样子", "Stands alone: widgets show their plain look"],
+  ["換掉所有組件的外觀。裝好後在「主題」頁切換。", "换掉所有组件的外观。装好后在“主题”页切换。", "A new look for every widget. Switch to it on the Themes page once it's installed."],
+  ["已安裝主題「{name}」", "已安装主题“{name}”", "Installed the theme \"{name}\""],
+  ["已移除主題「{name}」，資料夾已移到資源回收筒", "已移除主题“{name}”，文件夹已移到回收站", "Removed the theme \"{name}\"; its folder is in the Recycle Bin"],
   // previews (Core/Channel.cs)
   ["收到預覽版", "接收预览版", "Get previews"],
   ["檢查更新時也看 GitHub 上的預覽版。預覽版裝在另一個資料夾，設定也是另一份，不影響這份 FullWidget。", "检查更新时也看 GitHub 上的预览版。预览版装在另一个文件夹，设置也是另一份，不影响这份 FullWidget。", "Also look at preview versions on GitHub when checking for updates. A preview installs in a folder of its own with settings of its own, and leaves this copy of FullWidget as it is."],

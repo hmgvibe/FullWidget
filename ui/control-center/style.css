@@ -342,6 +342,27 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .theme img { width: 100%; aspect-ratio: 624 / 200; object-fit: cover; border-radius: 9px; display: block; }
 .theme .t-name { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; font-weight: 600; font-size: 14px; }
 .theme .t-desc { padding: 0 4px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+/* themes of the user's: what they build on, a note for one that stands alone, and a way to remove them */
+.theme-slot { position: relative; display: flex; }
+.theme-slot > .theme { flex: 1; min-width: 0; }
+.theme .t-meta { padding: 0 4px; font-size: 12px; color: var(--faint); }
+.theme .t-note { margin: 2px 4px 0; padding: 6px 8px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-size: 12px; line-height: 1.5; }
+.t-remove { position: absolute; top: 16px; right: 16px; background: rgba(12, 14, 18, 0.72); color: #e9ecef; opacity: 0; transition: opacity 0.15s; }
+.theme-slot:hover .t-remove, .t-remove:focus-visible, .t-remove.confirm { opacity: 1; }
+/* a theme without a picture: two cards in its own colours */
+.t-swatch {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: center; aspect-ratio: 624 / 200; padding: 14px 18px; border-radius: 9px;
+  background: linear-gradient(150deg, #050a1a, #0b1d4d 55%, #15368c);
+}
+.t-swatch > div { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 12px 14px; border-radius: min(var(--sw-r), 16px); background: var(--sw-bg); color: var(--sw-fg); }
+.t-swatch b { font-size: 26px; font-weight: 500; line-height: 1; }
+.t-swatch i { display: block; height: 5px; border-radius: 3px; background: currentColor; opacity: 0.35; }
+.t-swatch i:first-of-type { background: var(--sw-ac); opacity: 1; width: 40%; }
+.t-swatch > div + div i:nth-child(2) { width: 70%; }
+.t-swatch > div + div i:nth-child(3) { width: 55%; }
+/* a market theme's picture is a whole desktop strip: it fills the thumb */
+.card.theme-thumb .thumb { padding: 0; height: auto; aspect-ratio: 624 / 200; }
+.card.theme-thumb .thumb img { object-fit: cover; filter: none; }
 .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 .panel { padding: 6px 20px 10px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line); margin-top: 16px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
