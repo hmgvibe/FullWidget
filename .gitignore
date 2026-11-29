@@ -2,8 +2,6 @@ bin/
 obj/
 *.user
 .vs/
-spikes/**/wv2data/
-spikes/**/status.jsonl
 dist/
 
 # separate repository (hmgvibe/fullwidget-market)
