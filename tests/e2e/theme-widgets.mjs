@@ -40,7 +40,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const p = new Profile("theme-widgets").reset();
 await p.start({ FULLWIDGET_MARKET: `http://127.0.0.1:${server.address().port}/index.json` });
-const cc = await p.control("online");
+const cc = await p.control("market");
 const callIn = (m, params) => cc.eval(`call(${JSON.stringify(m)}, ${JSON.stringify(params ?? null)})`);
 
 // install each from the market, through the install sheet, and put it on the desktop

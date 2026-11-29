@@ -29,7 +29,7 @@ sealed class AppConfig
     public List<string> OwnWidgets { get; set; } = new();
     /// Lets Windows open .fwz files with FullWidget (double-click to install).
     public bool FileAssociation { get; set; } = true;
-    /// The widget market's index.json; empty = the default (Core/Market.cs).
+    /// The FullWidget market's index.json; empty = the default (Core/Market.cs).
     public string? MarketUrl { get; set; }
     /// Look for a new FullWidget now and then (Core/Updater.cs). Off unless the user turns it on:
     /// nothing goes online unasked.
@@ -41,7 +41,7 @@ sealed class AppConfig
     public bool PreviewUpdates { get; set; }
     /// A preview copy asked once whether to copy the stable FullWidget's settings and widgets.
     public bool CopyFromStableAsked { get; set; }
-    /// Look in the widget market now and then for new versions of the widgets the user installed
+    /// Look in the FullWidget market now and then for new versions of the widgets the user installed
     /// (Core/Market.cs), and say so from the tray. Its own switch, off unless turned on.
     public bool WidgetUpdateCheck { get; set; }
     /// The newest version of each widget the user was told about, so each one is announced once.
@@ -64,8 +64,22 @@ sealed class LayoutConfig
     public string Name { get; set; } = "";
     /// The theme switching to this layout brings along; null leaves the theme as it is.
     public string? ThemeId { get; set; }
+    /// The wallpaper switching to this layout brings along; null leaves it as it is. A desk applied
+    /// with its wallpaper sets one, and the layout switched away from then keeps the wallpaper it
+    /// had, so switching back brings that back.
+    public LayoutWallpaper? Wallpaper { get; set; }
     /// By instance id. A widget added after the layout was last used isn't here: it's off in it.
     public Dictionary<string, LayoutSpot> Widgets { get; set; } = new();
+}
+
+sealed class LayoutWallpaper
+{
+    /// The picture's name in DataDir\wallpapers (Core/Desks.KeepWallpaper).
+    public string File { get; set; } = "";
+    /// Which screen (Screen.DeviceName, "\\.\DISPLAY1"); null for all of them.
+    public string? Monitor { get; set; }
+    /// fill, fit, stretch, center, tile or span.
+    public string? Fit { get; set; }
 }
 
 sealed class LayoutSpot

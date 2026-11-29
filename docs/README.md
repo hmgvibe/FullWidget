@@ -27,7 +27,7 @@
 
 - [Microsoft Store 上架說明](Microsoft-Store-上架說明.md)：打包 MSIX、送審、每次發新版本要做什麼。
 - [簽章說明](簽章說明.md)：GitHub 版的 SignPath 簽章。申請沒通過，發佈流程裏的簽章步驟留着，沒設定時自動跳過。
-- [組件市場說明](組件市場說明.md)：組件市場（`market/`，另一個倉庫）怎麼運作。
+- [FullWidget 市場說明](組件市場說明.md)：FullWidget 市場（`market/`，另一個倉庫）怎麼運作。
 - [官網說明](官網說明.md)：官網（`site/`）。
 - [發布文案](發布文案/)：每個版本的 GitHub Release、Store「此版本的新功能」和 B 站文案。
 

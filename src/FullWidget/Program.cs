@@ -17,6 +17,7 @@ static class Program
     ///   --cleanup         remove autostart and the .fwz file type, then quit (before deleting the app)
     ///   FILE.fwz          install a widget package
     ///   FILE.fwtheme      install a theme
+    ///   FILE.fwdesk       import a desk
     [STAThread]
     static int Main(string[] args)
     {
@@ -26,6 +27,12 @@ static class Program
         string? applyTo = null;
         foreach (var arg in args)
         {
+            // A desk, e.g. from double-clicking a .fwdesk file.
+            if (!arg.StartsWith('-') && arg.EndsWith(Desks.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                command = "install-desk " + Path.GetFullPath(arg);
+                continue;
+            }
             // A theme, e.g. from double-clicking a .fwtheme file.
             if (!arg.StartsWith('-') && arg.EndsWith(ThemePackages.Extension, StringComparison.OrdinalIgnoreCase))
             {

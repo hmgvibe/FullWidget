@@ -32,6 +32,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
                 id = l.Id,
                 name = l.Name,
                 theme = l.ThemeId,
+                wallpaper = l.Wallpaper != null,
                 // how many are on in it (the one in use: on the desktop now)
                 on = l.Id == cfg.ActiveLayout ? cfg.Instances.Count(i => !i.Off) : cfg.Instances.Count(i => l.Widgets.TryGetValue(i.Id, out var s) && !s.Off),
             }),
@@ -174,7 +175,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
         var cfg = app.Config.Data;
         InstanceConfig Inst() => cfg.Instances.FirstOrDefault(i => i.Id == Str(p, "id")) ?? throw new BridgeException("no such widget");
         WidgetWindow Win() => app.WindowOf(Inst().Id) ?? throw new BridgeException("this widget is not running");
-        bool On() => p.TryGetProperty("on", out var v) && v.ValueKind == JsonValueKind.True;
+        bool On(string key = "on") => p.ValueKind == JsonValueKind.Object && p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
         WidgetManifest Widget() => app.Catalog.Find(Req(p, "widget")) ?? throw new BridgeException(Strings.NotInstalled);
 
         switch (method)
@@ -370,6 +371,32 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "theme.installPending": return Done(app.InstallPendingTheme(Req(p, "token")));
             case "theme.cancelPending": app.CancelPendingTheme(Req(p, "token")); break;
             case "layout.theme": app.SetLayoutTheme(Req(p, "id"), Str(p, "theme")); break;
+
+            // desks (.fwdesk, App.Desks.cs)
+            case "desk.exportInfo": return app.DeskExportInfoAsync(Str(p, "source"), Str(p, "screen")).ContinueWith(t => (object?)t.Result);
+            case "desk.export":
+            {
+                var file = window?.PickDeskExport(Desks.FileName(Str(p, "name") ?? Strings.DeskDefaultName));
+                if (file == null) return Done(null);
+                return app.ExportDeskAsync(p, file).ContinueWith(t =>
+                {
+                    if (t.Exception?.InnerException is { } ex) throw ex is BridgeException ? ex : new BridgeException(string.Format(Strings.ExportFailed, ex.Message));
+                    return (object?)new { path = file, name = Path.GetFileName(file) };
+                });
+            }
+            case "desk.import":
+            {
+                var file = window?.PickDeskPackage();
+                if (file != null) app.Post(() => app.OpenDeskPackage(file));
+                break;
+            }
+            case "desk.screen": return app.SetDeskScreen(Req(p, "token"), Str(p, "screen")).ContinueWith(_ => (object?)null);
+            case "desk.installWidgets": return app.InstallDeskWidgetsAsync(Req(p, "token"), Str(p, "screen")).ContinueWith(t => (object?)t.Result);
+            case "desk.look": return app.LookAtDeskAsync(Req(p, "token"), Str(p, "screen"), On("wallpaper")).ContinueWith(_ => (object?)null);
+            case "desk.apply": return app.ApplyDeskAsync(Req(p, "token"), Str(p, "screen"), On("wallpaper")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "desk.cancel": app.CancelDesk(Req(p, "token")); break;
+            case "desk.openLink": app.OpenDeskLink(Req(p, "token")); break;
+            case "market.installDesk": return app.Market.InstallDeskAsync(Req(p, "id"));
             case "market.open":
             {
                 // the market's website, or a widget's page on it

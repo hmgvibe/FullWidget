@@ -13,6 +13,8 @@ static class Paths
     public static string StorageDir => Path.Combine(DataDir, "storage");
     /// The user's themes (Core/Themes.cs): from the market, or made here.
     public static string UserThemesDir => Path.Combine(DataDir, "themes");
+    /// Wallpapers that layouts bring along (a desk's, and the one to go back to).
+    public static string WallpapersDir => Path.Combine(DataDir, "wallpapers");
     public static string WebViewDataDir => Path.Combine(LocalDir, "WebView2");
     public static string LogFile => Path.Combine(LocalDir, "logs", "app.log");
 
@@ -28,6 +30,10 @@ static class Paths
     public static string ControlCenterDir => Path.Combine(ResourceRoot, "ui", "control-center");
     public static string MenuDir => Path.Combine(ResourceRoot, "ui", "menu");
     public static string DocsUiDir => Path.Combine(ResourceRoot, "ui", "docs");
+    /// The page that shows a desk before it is applied, and draws its picture (Windows/DeskPreview.cs).
+    public static string DeskUiDir => Path.Combine(ResourceRoot, "ui", "desk");
+    /// The website's widget host (site/widget-host.js), which that page runs widgets with.
+    public static string SiteDir => Path.Combine(ResourceRoot, "site");
     public static string TemplatesDir => Path.Combine(ResourceRoot, "templates");
     /// The guides, each in Traditional Chinese, Simplified Chinese (when there is one) and English.
     static readonly Dictionary<string, (string Tw, string? Cn, string En)> Guides = new()

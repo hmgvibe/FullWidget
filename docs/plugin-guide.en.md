@@ -74,7 +74,7 @@ widget  ◀──────── .on("changed", …) ────────
 | A library from some language (Python's `psutil`, a Node SDK) | A plugin |
 | A command that is slow to start each time | A plugin: it starts once, and every call after that is quick |
 
-**Limits:** only widgets you wrote can use your plugins. Widgets made with New widget can use them right away; a widget you copied into the widgets folder needs its permissions allowed once under My widgets in the Control Center. Widgets that use plugins can't be packed into packages (.fwz) and aren't accepted on the widget market.
+**Limits:** only widgets you wrote can use your plugins. Widgets made with New widget can use them right away; a widget you copied into the widgets folder needs its permissions allowed once under My widgets in the Control Center. Widgets that use plugins can't be packed into packages (.fwz) and aren't accepted on the FullWidget Market.
 
 ---
 
@@ -642,7 +642,7 @@ You should see one line, `{"id":1,"result":"Hello, test"}`. You can also run `py
 
 ### Official plugins
 
-The widget market has an Official plugins section with FullWidget's own plugins only, all named `fullwidget.…`, their source public in the [market's plugins folder](https://github.com/hmgvibe/fullwidget-market/tree/main/plugins). Install them in the Control Center under Add widgets → Online → Official plugins; once installed they're allowed. Any widget, market ones included, may use them, e.g. `"plugin:fullwidget.perf"`.
+The FullWidget Market has an Official plugins section with FullWidget's own plugins only, all named `fullwidget.…`, their source public in the [market's plugins folder](https://github.com/hmgvibe/fullwidget-market/tree/main/plugins). Install them in the Control Center under Add widgets → Online → Official plugins; once installed they're allowed. Any widget, market ones included, may use them, e.g. `"plugin:fullwidget.perf"`.
 
 | Official plugin | Provides |
 |---|---|

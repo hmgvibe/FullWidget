@@ -38,7 +38,7 @@ Desktop widgets for Windows — [English below](#english).
 - **匯率**：[ExchangeRate-API](https://www.exchangerate-api.com/)；選了中國銀行時是[中國銀行外匯牌價](https://www.boc.cn/sourcedb/whpj/)。
 - **媒體控制的歌詞**：用正在播放的歌名、歌手和長度，在網易雲音樂、QQ 音樂、酷狗的歌詞服務上查找；可以在組件設定裏關掉。
 - **每日圖片**：Bing。**歷史上的今天**：維基百科。**新聞訂閱**：你填的 RSS 網址。
-- **組件市場**：打開控制中心「添加組件 → 線上」時，讀取 `hmgvibe.github.io/fullwidget-market` 的清單。
+- **FullWidget 市場**：打開控制中心的「FullWidget 市場」時，讀取 `hmgvibe.github.io/fullwidget-market` 的清單。
 - **檢查更新**：在「設定 → 關於」按「檢查更新」時，向 GitHub 查詢最新版本號（只送出目前的版本號，放在連線的 User-Agent 裏）；按「更新」才會下載新版本。打開「自動檢查更新」後（預設關閉），啟動一分鐘後和之後每 12 小時也會查一次。
 - **第三方組件**：只能連到它安裝時列出、你同意過的網站。
 
@@ -77,7 +77,7 @@ This program will not transfer any information to other networked systems unless
 - **Weather, forecast, air quality, sun & moon:** [Open-Meteo](https://open-meteo.com/) (weather and place names); without a city set, [GeoJS](https://www.geojs.io/) guesses the city from your IP address. The weather widget is on the desktop at first start, so this happens once right away.
 - **Exchange rates:** [ExchangeRate-API](https://www.exchangerate-api.com/), or [Bank of China](https://www.boc.cn/sourcedb/whpj/) when chosen. **Picture of the day:** Bing. **On this day:** Wikipedia. **News feed:** the RSS address you enter.
 - **Lyrics in Now playing:** the title, artist and length of the song playing are looked up on the lyric services of NetEase Cloud Music, QQ Music and Kugou; this can be turned off in the widget's settings.
-- **Widget market:** the list at `hmgvibe.github.io/fullwidget-market`, when you open Add widgets → Online.
+- **FullWidget Market:** the list at `hmgvibe.github.io/fullwidget-market`, when you open the FullWidget Market.
 - **Update check:** when you press Check now under Settings → About, GitHub is asked for the latest version (only the current version number is sent, in the connection's User-Agent); the new version is downloaded only when you press Update. With "Check for updates" turned on (off by default), this also happens a minute after start and every 12 hours.
 - **Third-party widgets:** only the sites listed when they were installed, which you agreed to.
 

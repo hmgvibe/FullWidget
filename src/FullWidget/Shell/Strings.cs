@@ -127,6 +127,28 @@ static class Strings
     public static string FwzTypeName => T("FullWidget 組件", "FullWidget 组件", "FullWidget widget");
     public static string Allow => T("允許", "允许", "Allow");
 
+    // ── desks (.fwdesk, Core/Desks.cs) ──
+    public static string FwdeskTypeName => T("FullWidget 桌面方案", "FullWidget 桌面方案", "FullWidget desk");
+    public static string DeskFilter => T("FullWidget 桌面方案 (*.fwdesk)|*.fwdesk", "FullWidget 桌面方案 (*.fwdesk)|*.fwdesk", "FullWidget desk (*.fwdesk)|*.fwdesk");
+    public static string PickDeskTitle => T("選擇要匯入的桌面方案", "选择要导入的桌面方案", "Choose a desk to import");
+    public static string ExportDeskTitle => T("匯出桌面方案", "导出桌面方案", "Export the desk");
+    public static string DeskNow => T("現在的桌面", "现在的桌面", "The desktop now");
+    public static string DeskDefaultName => T("我的桌面", "我的桌面", "My desk");
+    public static string DeskBefore => T("原來的桌面", "原来的桌面", "My desktop before");
+    public static string BadDesk => T("這不是能用的桌面方案檔案，或者檔案壞了。", "这不是能用的桌面方案文件，或者文件坏了。", "That isn't a desk file FullWidget can use, or the file is damaged.");
+    public static string DeskEmpty => T("這個螢幕上沒有組件可以匯出", "这个屏幕上没有组件可以导出", "There are no widgets on this screen to export");
+    public static string DeskNoWallpaper => T("讀不到這個螢幕的桌布（純色、幻燈片和 Windows 聚焦沒有圖片檔案）", "读不到这个屏幕的壁纸（纯色、幻灯片和 Windows 聚焦没有图片文件）", "Can't read this screen's wallpaper (a solid colour, a slideshow or Windows Spotlight has no picture file)");
+    public static string DeskWallpaperShare => T("附上桌布前，要先確認你有權分享這張圖", "附上壁纸前，要先确认你有权分享这张图", "Before attaching the wallpaper, confirm you may share the picture");
+    public static string DeskWallpaperLink => T("來源連結要是 http 或 https 開頭的網址", "来源链接要是 http 或 https 开头的网址", "The source link must be a web address starting with http or https");
+    public static string DeskOn => T("開", "开", "On");
+    public static string DeskOff => T("關", "关", "Off");
+    public static string ScreenName(int n, bool primary) => primary ? string.Format(T("螢幕 {0}（主螢幕）", "屏幕 {0}（主屏幕）", "Screen {0} (main)"), n) : string.Format(T("螢幕 {0}", "屏幕 {0}", "Screen {0}"), n);
+    public static string DeskLookTitle(string name) => string.Format(T("「{0}」放在這個螢幕上的樣子", "“{0}”放在这个屏幕上的样子", "\"{0}\" on this screen"), name);
+    public static string DeskLookText => T("虛線框是方案裏的組件，現在桌面上的組件不會動。", "虚线框是方案里的组件，现在桌面上的组件不会动。", "Dashed outlines are the desk's widgets; the ones on your desktop stay as they are.");
+    public static string DeskApply => T("套用", "应用", "Apply");
+    public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
+    public static string DeskNotInstalled => T("還沒安裝", "还没安装", "Not installed yet");
+
     // ── errors shown in the control center ──
     public static string NotInstalled => T("這個組件沒有安裝", "这个组件没有安装", "This widget isn't installed");
     public static string NeedsPermission => T("這個組件需要先允許權限", "这个组件需要先允许权限", "This widget's permissions must be allowed first");
@@ -135,9 +157,9 @@ static class Strings
     public static string ExportFailed => T("匯出失敗：{0}", "导出失败：{0}", "Export failed: {0}");
     public static string CreateFailed => T("建立失敗：{0}", "创建失败：{0}", "Could not create it: {0}");
     public static string InstallFailed => T("安裝失敗：{0}", "安装失败：{0}", "Install failed: {0}");
-    public static string FromMarket => T("來自組件市場", "来自组件市场", "From the widget market");
-    public static string MarketUnreachable => T("連不上組件市場，請檢查網路後再試", "连不上组件市场，请检查网络后再试", "Can't reach the widget market. Check the network and try again");
-    public static string MarketNoSuchWidget => T("組件市場裏沒有這個組件了，請重新整理", "组件市场里没有这个组件了，请刷新", "That widget is no longer in the market. Refresh the list");
+    public static string FromMarket => T("來自 FullWidget 市場", "来自 FullWidget 市场", "From the FullWidget Market");
+    public static string MarketUnreachable => T("連不上 FullWidget 市場，請檢查網路後再試", "连不上 FullWidget 市场，请检查网络后再试", "Can't reach the FullWidget Market. Check the network and try again");
+    public static string MarketNoSuchWidget => T("FullWidget 市場裏沒有這個了，請重新整理", "FullWidget 市场里没有这个了，请刷新", "That's no longer on the FullWidget Market. Refresh the list");
     public static string MarketBadPackage => T("下載的組件和市場清單對不上，為了安全沒有安裝", "下载的组件和市场列表对不上，为了安全没有安装", "The downloaded widget doesn't match the market's list, so it wasn't installed");
     public static string AlreadyHandled => T("這個安裝已經處理過了", "这个安装已经处理过了", "This install was already handled");
     public static string NotLoadedSeeLog => T("組件沒有載入，請查看日誌", "组件没有加载，请查看日志", "The widget didn't load; see the log");
@@ -175,6 +197,6 @@ static class Strings
     public static string EnterName => T("請輸入名稱", "请输入名称", "Enter a name");
     public static string NameTooLong => T("名稱太長（最多 40 個字）", "名称太长（最多 40 个字）", "The name is too long (40 characters at most)");
     public static string PluginNameRequired => T("給插件起個名字", "给插件起个名字", "Give the plugin a name");
-    public static string PackageLocalOnly => T("這個組件要求「{0}」：執行本機命令和使用插件只給你自己寫的組件，不能從安裝包或組件市場安裝。", "这个组件要求“{0}”：执行本机命令和使用插件只给你自己写的组件，不能从安装包或组件市场安装。", "This widget asks for \"{0}\": running commands and using plugins is only for widgets you write yourself, not ones installed from a package or the market.");
+    public static string PackageLocalOnly => T("這個組件要求「{0}」：執行本機命令和使用插件只給你自己寫的組件，不能從安裝包或 FullWidget 市場安裝。", "这个组件要求“{0}”：执行本机命令和使用插件只给你自己写的组件，不能从安装包或 FullWidget 市场安装。", "This widget asks for \"{0}\": running commands and using plugins is only for widgets you write yourself, not ones installed from a package or the FullWidget Market.");
     public static string NoTemplate => T("找不到組件模板", "找不到组件模板", "The widget template is missing");
 }

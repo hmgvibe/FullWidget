@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace FullWidget.Shell;
 
-/// Double-clicking a .fwz (widget) or .fwtheme (theme) file opens it with FullWidget. Per-user
+/// Double-clicking a .fwz (widget), .fwtheme (theme) or .fwdesk (desk) file opens it with FullWidget. Per-user
 /// (HKCU), no admin rights needed. .dwz files (from before the rename) open like .fwz.
 ///
 /// A preview copy (Core/Channel.cs) has file types of its own (FullWidget.Preview.*) and takes
@@ -17,10 +17,13 @@ static class FileAssociation
     const string PreviewProgId = "FullWidget.Preview.Package";
     const string StableThemeProgId = "FullWidget.Theme";
     const string PreviewThemeProgId = "FullWidget.Preview.Theme";
+    const string StableDeskProgId = "FullWidget.Desk";
+    const string PreviewDeskProgId = "FullWidget.Preview.Desk";
     const string LegacyProgId = "DeskWidgets.Package";
     static string ProgId => ProgIdFor(Channel.IsPreview);
     public static string ProgIdFor(bool preview) => preview ? PreviewProgId : StableProgId;
     static string ThemeProgId => Channel.IsPreview ? PreviewThemeProgId : StableThemeProgId;
+    static string DeskProgId => Channel.IsPreview ? PreviewDeskProgId : StableDeskProgId;
     const string Classes = @"Software\Classes\";
 
     /// Each extension this copy opens, the file type it goes to, and that type's name.
@@ -28,15 +31,16 @@ static class FileAssociation
     [
         (Packages.Extension, ProgId, Strings.FwzTypeName),
         (ThemePackages.Extension, ThemeProgId, Strings.FwthemeTypeName),
+        (Desks.Extension, DeskProgId, Strings.FwdeskTypeName),
         // .dwz belongs to the stable copy only
         .. Channel.IsPreview ? Array.Empty<(string, string, string)>() : [(Packages.LegacyExtension, ProgId, Strings.FwzTypeName)],
     ];
-    static string[] Mine => Channel.IsPreview ? [PreviewProgId, PreviewThemeProgId] : [StableProgId, StableThemeProgId, LegacyProgId];
+    static string[] Mine => Channel.IsPreview ? [PreviewProgId, PreviewThemeProgId, PreviewDeskProgId] : [StableProgId, StableThemeProgId, StableDeskProgId, LegacyProgId];
 
     static string Command(string? dataDirArg) =>
         $"\"{Environment.ProcessPath}\"" + (dataDirArg != null ? $" \"--data-dir={dataDirArg}\"" : "") + " \"%1\"";
 
-    /// Whether .fwz and .fwtheme files currently open with this copy of FullWidget (and this data folder).
+    /// Whether .fwz, .fwtheme and .fwdesk files currently open with this copy of FullWidget (and this data folder).
     public static bool IsRegistered(string? dataDirArg)
     {
         if (StorePackage.IsPackaged) return true; // the package declares the file types

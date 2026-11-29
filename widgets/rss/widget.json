@@ -25,7 +25,7 @@
         { "value": "hn", "label": "Hacker News" },
         { "value": "custom", "label": { "zh-TW": "自訂網址", "zh-CN": "自定义网址", "en": "Custom address" } }
       ] },
-    { "key": "url", "type": "text", "label": { "zh-TW": "自訂 RSS 網址", "zh-CN": "自定义 RSS 网址", "en": "Custom feed address" }, "default": "",
+    { "key": "url", "private": true, "type": "text", "label": { "zh-TW": "自訂 RSS 網址", "zh-CN": "自定义 RSS 网址", "en": "Custom feed address" }, "default": "",
       "placeholder": "https://example.com/feed.xml",
       "description": { "zh-TW": "來源選「自訂網址」時使用；RSS 或 Atom 都可以", "zh-CN": "来源选“自定义网址”时使用；RSS 或 Atom 都可以", "en": "Used with Custom address; RSS or Atom" } },
     { "key": "refresh", "type": "select", "label": { "zh-TW": "多久更新", "zh-CN": "多久更新", "en": "Refresh" }, "default": 30,

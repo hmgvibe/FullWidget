@@ -68,6 +68,9 @@ sealed class SettingSpec
     public double? Step { get; set; }
     public JsonElement? Placeholder { get; set; }
     public List<OptionSpec>? Options { get; set; }
+    /// Someone's own (a city, a feed's address, a countdown's name and date): left out of a
+    /// shared desk unless the one sharing it ticks it (Core/Desks.cs). Not written: shareable.
+    public bool Private { get; set; }
 }
 
 sealed class OptionSpec

@@ -11,7 +11,7 @@
   "size": { "width": 300, "height": 180, "minWidth": 190, "minHeight": 100, "maxWidth": 800, "maxHeight": 500, "grow": 1 },
   "permissions": ["system", "network:get.geojs.io"],
   "settings": [
-    { "key": "target", "type": "text", "label": { "zh-TW": "測延遲的位址", "zh-CN": "测延迟的地址", "en": "Ping address" },
+    { "key": "target", "private": true, "type": "text", "label": { "zh-TW": "測延遲的位址", "zh-CN": "测延迟的地址", "en": "Ping address" },
       "default": { "zh-TW": "1.1.1.1", "zh-CN": "223.5.5.5", "en": "1.1.1.1" },
       "description": { "zh-TW": "IP 或網址，例如 1.1.1.1、www.google.com", "zh-CN": "IP 或网址，例如 223.5.5.5、www.baidu.com", "en": "An IP address or a site, e.g. 1.1.1.1 or www.google.com" } },
     { "key": "interval", "type": "select", "label": { "zh-TW": "多久測一次", "zh-CN": "多久测一次", "en": "Ping every" }, "default": 5,

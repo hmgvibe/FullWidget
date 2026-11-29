@@ -6,7 +6,7 @@ using FullWidget.Shell;
 
 namespace FullWidget.Core;
 
-/// The online widget market: a list of widgets (index.json, published from a GitHub repository to
+/// The FullWidget market (once the widget market): a list of widgets (index.json, published from a GitHub repository to
 /// GitHub Pages) and their .fwz packages. Installing downloads the package, checks its SHA-256
 /// against the list, and hands it to the usual install sheet, where the user sees what it may do.
 sealed class Market(App app)
@@ -116,6 +116,23 @@ sealed class Market(App app)
                     installed = Themes.Find(Str(x, "id")) is { Builtin: false } have ? have.Version ?? "0.0.0" : null,
                     page = new Uri(SiteUri, "#theme-" + Uri.EscapeDataString(Str(x, "id") ?? "")).ToString(),
                 }).ToList(),
+            // desks (2.0): a whole desktop, its widgets from the market or built in
+            desks = !root.TryGetProperty("desks", out var dk) || dk.ValueKind != JsonValueKind.Array ? new List<object>()
+                : dk.EnumerateArray().Where(x => Str(x, "id") is { Length: > 0 } id && WidgetManifest.IdPattern.IsMatch(id)).Select(x => (object)new
+                {
+                    id = Str(x, "id"),
+                    name = x.TryGetProperty("name", out var n) ? Text.Pick(n, Str(x, "id") ?? "") : Str(x, "id"),
+                    description = x.TryGetProperty("description", out var d) ? Text.Pick(d) : "",
+                    author = Str(x, "author") ?? "",
+                    version = Str(x, "version") ?? "1.0.0",
+                    preview = Abs(Str(x, "preview")),
+                    theme = Str(x, "theme"),
+                    widgets = x.TryGetProperty("widgets", out var ws) && ws.ValueKind == JsonValueKind.Array ? ws.GetArrayLength() : 0,
+                    wallpaper = x.TryGetProperty("wallpaper", out var wp) && wp.ValueKind == JsonValueKind.True,
+                    bytes = x.TryGetProperty("bytes", out var bt) && bt.TryGetInt64(out var bl) ? bl : 0,
+                    updated = Str(x, "updated"),
+                    page = new Uri(SiteUri, "#desk-" + Uri.EscapeDataString(Str(x, "id") ?? "")).ToString(),
+                }).ToList(),
             widgets = root.GetProperty("widgets").EnumerateArray().Where(w => Str(w, "id") is { Length: > 0 }).Select(w => new
             {
                 id = Str(w, "id"),
@@ -215,7 +232,7 @@ sealed class Market(App app)
         int total = found.Count + pluginsFound.Count;
         string text = total > 1 ? Strings.WidgetUpdates(total)
             : found.Count == 1 ? Strings.WidgetUpdate(found[0].m.DisplayName, found[0].v) : Strings.WidgetUpdate(pluginsFound[0].name, pluginsFound[0].v);
-        app.Tray.Balloon(text, () => app.OpenControlCenter(page: "online"));
+        app.Tray.Balloon(text, () => app.OpenControlCenter(page: "market"));
     }
 
     /// "1.10.0" vs "1.9.2", by numbers (the control center compares the same way).
@@ -292,25 +309,82 @@ sealed class Market(App app)
     /// Downloads a widget's package, checks it, and opens the install sheet in the control center.
     public async Task<object?> InstallAsync(string id)
     {
-        if (index == null) await ListAsync(false);
-        var entry = index!.Value.GetProperty("widgets").EnumerateArray().FirstOrDefault(w => Str(w, "id") == id);
-        if (entry.ValueKind != JsonValueKind.Object) throw new BridgeException(Strings.MarketNoSuchWidget);
+        var file = await DownloadWidgetAsync(id);
+        try { app.OpenPackage(file, Strings.FromMarket); }
+        finally { try { File.Delete(file); } catch (IOException) { } }
+        return new { id };
+    }
+
+    /// Downloads a widget's package and checks it against the list; returns the file, in the
+    /// staging folder, for the caller to open and then delete.
+    public async Task<string> DownloadWidgetAsync(string id)
+    {
+        var entry = await WidgetEntryAsync(id) ?? throw new BridgeException(Strings.MarketNoSuchWidget);
         if (Catalog.IsReserved(id)) throw new BridgeException(string.Format(Strings.ReservedInstall, id));
+        var bytes = await DownloadAsync(entry, MaxPackageBytes);
+        Directory.CreateDirectory(Paths.StagingDir);
+        var file = Path.Combine(Paths.StagingDir, $"market-{Guid.NewGuid():N}.fwz");
+        await File.WriteAllBytesAsync(file, bytes);
+        Log.Info($"Market: downloaded {id} {Str(entry, "version")} ({bytes.Length} bytes)");
+        return file;
+    }
+
+    /// An entry's package, checked against its SHA-256 in the list.
+    async Task<byte[]> DownloadAsync(JsonElement entry, long max)
+    {
         var url = Abs(Str(entry, "package")) ?? throw new BridgeException(Strings.MarketNoSuchWidget);
         var want = (Str(entry, "sha256") ?? "").ToLowerInvariant();
         if (want.Length != 64) throw new BridgeException(Strings.MarketBadPackage);
-
-        var bytes = await GetAsync(new Uri(url), MaxPackageBytes);
+        var bytes = await GetAsync(new Uri(url), max);
         if (Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != want)
         {
             Log.Warn($"Market package {url}: SHA-256 doesn't match the list");
             throw new BridgeException(Strings.MarketBadPackage);
         }
+        return bytes;
+    }
+
+    /// A widget's entry in the list, or null when the market doesn't have it (or can't be reached).
+    public async Task<JsonElement?> WidgetEntryAsync(string id)
+    {
+        if (index == null) try { await ListAsync(false); } catch (BridgeException) { return null; }
+        var e = index!.Value.GetProperty("widgets").EnumerateArray().FirstOrDefault(w => string.Equals(Str(w, "id"), id, StringComparison.OrdinalIgnoreCase));
+        return e.ValueKind == JsonValueKind.Object ? e : null;
+    }
+
+    /// The ids of the widgets on the market, or null when it can't be reached.
+    public async Task<HashSet<string>?> WidgetIdsAsync()
+    {
+        try { await ListAsync(false); }
+        catch (BridgeException) { return null; }
+        return index!.Value.GetProperty("widgets").EnumerateArray().Select(w => Str(w, "id")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// What an entry says the widget may do.
+    public static string[] PermissionsOf(JsonElement entry) =>
+        entry.TryGetProperty("permissions", out var p) && p.ValueKind == JsonValueKind.Array
+            ? p.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").Where(x => x.Length > 0).ToArray() : Array.Empty<string>();
+
+    /// An address from an entry ("icon", "preview"), made absolute; null when there's none.
+    public string? AddressOf(JsonElement entry, string key) => Abs(Str(entry, key));
+
+    /// The market site's origin ("https://hmgvibe.github.io"), for pages that show its pictures.
+    public string Origin => IndexUri.GetLeftPart(UriPartial.Authority);
+
+    /// Downloads a desk, checks it against the list, and shows it in the control center like a
+    /// .fwdesk opened from a file: nothing changes until the user applies it.
+    public async Task<object?> InstallDeskAsync(string id)
+    {
+        if (index == null) await ListAsync(false);
+        var entry = index!.Value.TryGetProperty("desks", out var dk) && dk.ValueKind == JsonValueKind.Array
+            ? dk.EnumerateArray().FirstOrDefault(x => Str(x, "id") == id) : default;
+        if (entry.ValueKind != JsonValueKind.Object) throw new BridgeException(Strings.MarketNoSuchWidget);
+        var bytes = await DownloadAsync(entry, Desks.MarketMaxBytes);
         Directory.CreateDirectory(Paths.StagingDir);
-        var file = Path.Combine(Paths.StagingDir, $"market-{Guid.NewGuid():N}.fwz");
+        var file = Path.Combine(Paths.StagingDir, $"market-{Guid.NewGuid():N}{Desks.Extension}");
         await File.WriteAllBytesAsync(file, bytes);
-        Log.Info($"Market: downloaded {id} {Str(entry, "version")} ({bytes.Length} bytes)");
-        try { app.OpenPackage(file, Strings.FromMarket); }
+        Log.Info($"Market: downloaded desk {id} {Str(entry, "version")} ({bytes.Length} bytes)");
+        try { app.OpenDeskPackage(file, fromMarket: true); }
         finally { try { File.Delete(file); } catch (IOException) { } }
         return new { id };
     }

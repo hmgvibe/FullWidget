@@ -1,6 +1,6 @@
 // Draws a theme's preview picture: the clock and the countdown in that theme on a desktop, the way
 // the built-in themes' pictures in the control center look (ui/control-center/img/theme-*.png).
-// The widget market's build runs it for every theme, so authors don't make pictures themselves.
+// The FullWidget market's build runs it for every theme, so authors don't make pictures themselves.
 //
 //   node build/theme-previews.mjs --out <folder> <theme folder> [<theme folder> …]
 //     writes <folder>/<theme id>/preview.<lang>.png (zh-TW, zh-CN, en), 1248 × 400 (624 × 200 at 2×)

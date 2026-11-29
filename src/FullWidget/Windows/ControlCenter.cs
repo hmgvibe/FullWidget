@@ -194,6 +194,45 @@ sealed class ControlCenter : Form
         return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
     }
 
+    /// A .fwdesk to import.
+    public string? PickDeskPackage()
+    {
+        using var d = new OpenFileDialog
+        {
+            Title = Strings.PickDeskTitle,
+            Filter = Strings.DeskFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + @"\Downloads",
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    /// Where to save a desk.
+    public string? PickDeskExport(string fileName)
+    {
+        using var d = new SaveFileDialog
+        {
+            Title = Strings.ExportDeskTitle,
+            Filter = Strings.DeskFilter,
+            FileName = fileName,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            OverwritePrompt = true,
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    /// Out of the way while a desk is shown over the screen (App.LookAtDeskAsync), and back after.
+    public void StepAside(bool away)
+    {
+        if (away)
+        {
+            if (Visible) { Hide(); Log.Info("Control center: out of the way while a desk is shown"); }
+            return;
+        }
+        if (!Visible) { Show(); Log.Info("Control center: back"); }
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
     /// A picture to tile on a theme's cards.
     public string? PickTexture()
     {
@@ -257,6 +296,7 @@ sealed class ControlCenter : Form
             // Files dropped on the page arrive as objects that carry their path.
             foreach (var f in e.AdditionalObjects?.OfType<CoreWebView2File>() ?? Enumerable.Empty<CoreWebView2File>())
                 if (f.Path.EndsWith(ThemePackages.Extension, StringComparison.OrdinalIgnoreCase)) app.Post(() => app.OpenThemePackage(f.Path));
+                else if (f.Path.EndsWith(Desks.Extension, StringComparison.OrdinalIgnoreCase)) app.Post(() => app.OpenDeskPackage(f.Path));
                 else app.Post(() => app.OpenPackage(f.Path));
             return;
         }

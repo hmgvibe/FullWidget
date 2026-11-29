@@ -13,7 +13,7 @@ using Microsoft.Win32;
 namespace FullWidget;
 
 /// The running application: owns config, the WebView2 environment, every widget window and the tray.
-sealed class App : ApplicationContext
+sealed partial class App : ApplicationContext
 {
     /// "1.6.0", or with its pre-release part for a preview ("2.0.0-preview.1", see Core/Channel.cs).
     public static readonly string Version = Channel.Version;
@@ -419,11 +419,20 @@ sealed class App : ApplicationContext
         if (controlCenter == null || controlCenter.IsDisposed)
         {
             controlCenter = new ControlCenter(this);
-            controlCenter.FormClosed += (_, _) => { controlCenter = null; SetEditMode(false); Trim.Soon(); };
+            controlCenter.FormClosed += (_, _) =>
+            {
+                controlCenter = null;
+                SetEditMode(false);
+                // a desk being looked at goes with it
+                foreach (var t in pendingDesks.Keys.ToList()) CancelDesk(t);
+                Trim.Soon();
+            };
             controlCenter.Show();
         }
         else
         {
+            if (deskOverlay is { Visible: true }) HideDeskOverlay();
+            if (!controlCenter.Visible) controlCenter.Show();
             if (controlCenter.WindowState == FormWindowState.Minimized) controlCenter.WindowState = FormWindowState.Normal;
             controlCenter.Activate();
         }
@@ -910,7 +919,8 @@ sealed class App : ApplicationContext
     {
         if (Layout(idOrName) is not { } to) throw new BridgeException($"no layout '{idOrName}'");
         if (to.Id == Config.Data.ActiveLayout) return;
-        if (Layout(Config.Data.ActiveLayout ?? "") is { } was) was.Widgets = Snapshot();
+        var was = Layout(Config.Data.ActiveLayout ?? "");
+        if (was != null) was.Widgets = Snapshot();
         Config.Data.ActiveLayout = to.Id;
         int on = 0;
         foreach (var inst in Config.Data.Instances.ToList())
@@ -931,10 +941,11 @@ sealed class App : ApplicationContext
             }
         }
         if (Config.Data.HideAll && on > 0) SetHideAll(false);
-        // a layout that comes with a theme brings it along
+        // a layout that comes with a theme brings it along, and its wallpaper (App.Desks.cs)
         if (to.ThemeId != null && Themes.Find(to.ThemeId) != null && to.ThemeId != Config.Data.ThemeId) SetGlobalTheme(to.ThemeId);
+        SwitchWallpaper(was, to);
         Config.SaveSoon();
-        Log.Info($"Layout: switched to {to.Id} '{to.Name}' ({on} on{(to.ThemeId != null ? ", theme " + to.ThemeId : "")})");
+        Log.Info($"Layout: switched to {to.Id} '{to.Name}' ({on} on{(to.ThemeId != null ? ", theme " + to.ThemeId : "")}{(to.Wallpaper != null ? ", wallpaper " + to.Wallpaper.File : "")})");
     }
 
     /// The layout after the one in use (the first one, when none is).
@@ -969,6 +980,7 @@ sealed class App : ApplicationContext
         Config.Data.Layouts.Remove(l);
         if (Config.Data.ActiveLayout == l.Id) Config.Data.ActiveLayout = null;
         Config.Data.Hotkeys.Remove(Hotkeys.LayoutPrefix + l.Id);
+        ForgetWallpaper(l);
         ApplyKeys();
         Config.SaveSoon();
         Log.Info($"Layout {l.Id} '{l.Name}' deleted");
@@ -1141,7 +1153,7 @@ sealed class App : ApplicationContext
 
     /// Opens a package for installing: unpacks it and shows what it is and what it may do in the
     /// control center. Nothing is installed until the user says so there.
-    /// `from`: what to show as its source instead of the file name (e.g. "from the widget market").
+    /// `from`: what to show as its source instead of the file name (e.g. "from the FullWidget market").
     public void OpenPackage(string file, string? from = null)
     {
         OpenControlCenter(page: "add");
@@ -1372,6 +1384,19 @@ sealed class App : ApplicationContext
     void Execute(string line)
     {
         // A file path may contain spaces and ';', so "install" takes the whole rest of the line.
+        if (line.StartsWith("install-desk ", StringComparison.Ordinal))
+        {
+            Log.Info($"Command: {line}");
+            OpenDeskPackage(line["install-desk ".Length..].Trim().Trim('"'));
+            return;
+        }
+        if (line.StartsWith("desk-export ", StringComparison.Ordinal))
+        {
+            // for testing: "desk-export <request.json>", the export sheet's choices with "file" to write
+            Log.Info($"Command: {line}");
+            _ = ExportDeskForTestAsync(line["desk-export ".Length..].Trim().Trim('"'));
+            return;
+        }
         if (line.StartsWith("install-theme ", StringComparison.Ordinal))
         {
             Log.Info($"Command: {line}");
@@ -1404,7 +1429,7 @@ sealed class App : ApplicationContext
                 case "add": AddWidget(Catalog.Find(Arg(1)) ?? throw new ArgumentException($"widget '{Arg(1)}' not installed")); break;
                 case "remove": Remove(Target().Cfg); break;
                 case "control": OpenControlCenter(a.Length > 1 ? Target().Cfg.Id : null); break;
-                case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page online", "page settings"
+                case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page market", "page settings" ("online" is the market's old name)
                 case "widget-updates": _ = Market.CheckUpdatesAsync(); break; // for testing: look for new widget versions now
                 case "wake": OnWake(a.Length > 1 ? a[1] : "resume"); break; // for testing: as if the PC had just woken up
                 case "layout-new": CreateLayout(string.Join(' ', a.Skip(1))); break;
@@ -1493,6 +1518,8 @@ sealed class App : ApplicationContext
         wake.Dispose();
         StopHotReload();
         foreach (var p in pendingPackages.Values) Packages.Cancel(p);
+        foreach (var d in pendingDesks.Values) Desks.Drop(d);
+        deskOverlay?.Dispose();
         menu?.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;

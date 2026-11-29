@@ -1,0 +1,223 @@
+using System.Text;
+using System.Text.Json;
+using FullWidget.Core;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using static FullWidget.Native.Win32;
+
+namespace FullWidget.Windows;
+
+/// A desk (Core/Desks.cs) shown before it is applied: a see-through window over the screen it
+/// would go on, running the desk's widgets with the website's widget host (site/widget-host.js),
+/// with a bar to apply it or go back. The widgets on the desktop stay as they are underneath. The same
+/// page draws a desk's picture, its widgets on its wallpaper, for preview.png (CaptureAsync):
+/// never a screenshot, so nothing else on the screen gets in.
+///
+/// Only widgets that are installed run here, with nothing they saved (an empty storage, in
+/// memory); the page can reach nothing but the folders handed to it and the market's pictures.
+sealed class DeskPreview : Form
+{
+    const string Host = "desk.fullwidget.local";
+    const int WM_DPICHANGED = 0x02E0;
+
+    readonly App app;
+    readonly WebView2 web;
+    readonly bool capture;
+    bool ready, started;
+    string? pending;
+    TaskCompletionSource<bool>? drawn;
+    Rectangle target;
+
+    /// What the page may load besides its own files and the SDK: widget and theme folders by id,
+    /// the wallpaper, and pictures from the market's site.
+    public Dictionary<string, string> WidgetDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> ThemeDirs { get; } = new();
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? WallpaperFile { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? MarketOrigin { get; set; }
+
+    /// A button on the page over the screen was pressed: "apply" or "back".
+    public event Action<string>? ActionTaken;
+
+    public DeskPreview(App app, bool capture)
+    {
+        this.app = app;
+        this.capture = capture;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        BackColor = Color.Black;
+        Bounds = target = new Rectangle(-32000, -32000, 800, 500);
+        web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = capture ? Color.FromArgb(20, 22, 28) : Color.Transparent };
+        Controls.Add(web);
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            // over everything while it's being looked at
+            if (!capture) cp.ExStyle |= WS_EX_TOPMOST;
+            return cp;
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (capture) return;
+        var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+        DwmExtendFrameIntoClientArea(Handle, ref m);
+        int corner = DWMWCP_DONOTROUND;
+        DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, 4);
+        uint border = DWMWA_COLOR_NONE;
+        DwmSetWindowAttribute(Handle, DWMWA_BORDER_COLOR, ref border, 4);
+    }
+
+    // Moved to a screen with another scale, Windows suggests a size for it; it keeps its own.
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_DPICHANGED)
+        {
+            SetWindowPos(Handle, IntPtr.Zero, target.X, target.Y, target.Width, target.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+            m.Result = IntPtr.Zero;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    async Task StartAsync()
+    {
+        if (started) return;
+        started = true;
+        _ = Handle;
+        _ = web.Handle;
+        await web.EnsureCoreWebView2Async(app.Env);
+        var core = web.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = app.Config.Data.DeveloperMode;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.Settings.IsPinchZoomEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.AddWebResourceRequestedFilter($"https://{Host}/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnResource;
+        core.WebMessageReceived += OnMessage;
+        core.NewWindowRequested += (_, a) => a.Handled = true;
+        core.NavigationStarting += (_, a) =>
+        {
+            if (!a.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
+            else ready = false;
+        };
+        core.Navigate($"https://{Host}/index.html");
+    }
+
+    /// Shows the desk over a screen's work area (physical pixels). `show` is the page's payload.
+    public async Task ShowOverAsync(Rectangle workArea, object show)
+    {
+        Place(workArea);
+        if (!Visible) Show();
+        await StartAsync();
+        Send(JsonSerializer.Serialize(show, Json.Web));
+    }
+
+    /// Draws the desk at this size (pixels) and returns it as a PNG, or null when it didn't draw.
+    public async Task<byte[]?> CaptureAsync(int width, int height, object show)
+    {
+        Place(new Rectangle(-32000, -32000, width, height));
+        if (!Visible) Show();
+        await StartAsync();
+        drawn = new TaskCompletionSource<bool>();
+        Send(JsonSerializer.Serialize(show, Json.Web));
+        if (await Task.WhenAny(drawn.Task, Task.Delay(20000)) != drawn.Task) Log.Warn("Desk picture: the widgets took too long; drawing what there is");
+        using var ms = new MemoryStream();
+        await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+        return ms.Length > 0 ? ms.ToArray() : null;
+    }
+
+    void Place(Rectangle r)
+    {
+        target = r;
+        Bounds = r;
+        if (IsHandleCreated) SetWindowPos(Handle, capture ? IntPtr.Zero : HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | (capture ? SWP_NOZORDER : 0));
+    }
+
+    void Send(string json)
+    {
+        if (!ready) { pending = json; return; }
+        try { web.CoreWebView2?.PostWebMessageAsJson($"{{\"ev\":\"show\",\"d\":{json}}}"); }
+        catch (Exception ex) { Log.Warn($"Desk preview: couldn't send ({ex.Message})"); }
+    }
+
+    void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        // only the page itself, not a widget in one of its frames
+        if (!e.Source.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) return;
+        string? m, id = null;
+        try
+        {
+            var root = JsonDocument.Parse(e.WebMessageAsJson).RootElement;
+            m = root.GetProperty("m").GetString();
+            if (root.TryGetProperty("id", out var a) && a.ValueKind == JsonValueKind.String) id = a.GetString();
+        }
+        catch { return; }
+        if (m == "ready")
+        {
+            ready = true;
+            if (pending is { } p) { pending = null; Send(p); }
+        }
+        else if (m == "drawn") drawn?.TrySetResult(true);
+        else if (m == "action" && !capture && id is "apply" or "back") ActionTaken?.Invoke(id);
+    }
+
+    void OnResource(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var env = app.Env!;
+        try
+        {
+            var uri = new Uri(e.Request.Uri);
+            if (!uri.Host.Equals(Host, StringComparison.OrdinalIgnoreCase)) return;
+            var rel = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
+            var file = Resolve(rel);
+            if (file == null || !File.Exists(file))
+            {
+                e.Response = env.CreateWebResourceResponse(new MemoryStream(), 404, "Not Found", "");
+                return;
+            }
+            string mime = rel == "wallpaper" ? Desks.ImageKind(file) switch { "png" => "image/png", "webp" => "image/webp", "bmp" => "image/bmp", _ => "image/jpeg" } : Mime.For(file);
+            string headers = $"Content-Type: {mime}\nCache-Control: no-cache";
+            if (mime.StartsWith("text/html", StringComparison.Ordinal))
+                headers += "\nContent-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' data:; " +
+                           $"img-src 'self' data: blob:{(MarketOrigin != null ? " " + MarketOrigin : "")}; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; frame-src 'self' data: blob: about:";
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(file)), 200, "OK", headers);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
+        {
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(), 404, "Not Found", "");
+        }
+    }
+
+    /// The file behind a path of the page, or null when it may not have it.
+    string? Resolve(string rel)
+    {
+        if (rel == "wallpaper") return WallpaperFile;
+        if (rel == "host/widget-host.js") return Path.Combine(Paths.SiteDir, "widget-host.js");
+        string root, rest;
+        var parts = rel.Split('/', 3);
+        if (parts[0] == "sdk" && parts.Length > 1) { root = Paths.SdkDir; rest = rel["sdk/".Length..]; }
+        else if (parts[0] == "widgets" && parts.Length == 3 && WidgetDirs.TryGetValue(parts[1], out var wd)) { root = wd; rest = parts[2]; }
+        else if (parts[0] == "themes" && parts.Length == 3 && (ThemeDirs.TryGetValue(parts[1], out var td) || (Themes.Find(parts[1]) is { Builtin: false } t && (td = t.Dir) != null))) { root = td; rest = parts[2]; }
+        else if (parts.Length == 1) { root = Paths.DeskUiDir; rest = rel.Length == 0 ? "index.html" : rel; }
+        else return null;
+        root = Path.GetFullPath(root);
+        var file = Path.GetFullPath(Path.Combine(root, rest));
+        return file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? file : null;
+    }
+}

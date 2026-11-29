@@ -11,9 +11,9 @@
   "size": { "width": 280, "height": 180, "minWidth": 180, "minHeight": 110, "maxWidth": 700, "maxHeight": 500, "grow": 1 },
   "permissions": [],
   "settings": [
-    { "key": "title", "type": "text", "label": { "zh-TW": "名稱", "zh-CN": "名称", "en": "Name" },
+    { "key": "title", "private": true, "type": "text", "label": { "zh-TW": "名稱", "zh-CN": "名称", "en": "Name" },
       "default": { "zh-TW": "重要的日子", "zh-CN": "重要的日子", "en": "The big day" } },
-    { "key": "date", "type": "date", "label": { "zh-TW": "日期", "zh-CN": "日期", "en": "Date" }, "default": "" },
+    { "key": "date", "private": true, "type": "date", "label": { "zh-TW": "日期", "zh-CN": "日期", "en": "Date" }, "default": "" },
     { "key": "repeat", "type": "select", "label": { "zh-TW": "重複", "zh-CN": "重复", "en": "Repeat" }, "default": "none",
       "options": [
         { "value": "none", "label": { "zh-TW": "不重複", "zh-CN": "不重复", "en": "Once" } },

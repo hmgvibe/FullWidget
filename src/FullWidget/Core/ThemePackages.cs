@@ -71,6 +71,18 @@ static class ThemePackages
         finally { try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch (IOException) { } }
     }
 
+    /// Unpacks a package to a folder of its own, checked as Install checks it, for a theme that
+    /// isn't installed yet to be shown (a desk's, Core/Desks.cs). id: what it must be.
+    public static ThemeInfo UnpackTo(byte[] package, string dir, string id)
+    {
+        try
+        {
+            Unpack(package, dir);
+            return Themes.ReadUserTheme(dir, out var why, folderName: id) ?? throw new BadThemeException(why);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { throw new BadThemeException(ex.Message); }
+    }
+
     /// Removes a theme of the user's to the Recycle Bin.
     public static void Remove(ThemeInfo t)
     {

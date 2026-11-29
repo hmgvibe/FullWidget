@@ -149,7 +149,7 @@ In developer mode, a script error shows as a red bar at the bottom of the card w
 
 Control Center → **Add widgets** → your widget's card → **Export .fwz**. Anyone can install it by double-clicking the `.fwz` file (or dropping it on the Control Center window).
 
-To let everyone find it under **Online** in the Control Center, submit it to the [widget market](https://hmgvibe.github.io/fullwidget-market/): put the widget folder in `widgets/<your-github-name>.<widget>/` of the [fullwidget-market](https://github.com/hmgvibe/fullwidget-market) repository on GitHub and open a pull request. Once the automatic check passes and a maintainer has looked at it, it goes live; CONTRIBUTING.md there has the details.
+To let everyone find it in the **FullWidget Market** in the Control Center, submit it to the [FullWidget Market](https://hmgvibe.github.io/fullwidget-market/): put the widget folder in `widgets/<your-github-name>.<widget>/` of the [fullwidget-market](https://github.com/hmgvibe/fullwidget-market) repository on GitHub and open a pull request. Once the automatic check passes and a maintainer has looked at it, it goes live; CONTRIBUTING.md there has the details.
 
 ---
 
@@ -234,6 +234,7 @@ Each setting:
 | `placeholder` | Hint text inside an empty box. |
 | `min` `max` `step` | For `number` and `slider`. |
 | `options` | For `select`: `[{ "value": "c", "label": "Celsius" }, { "value": "f", "label": "Fahrenheit" }]`. |
+| `private` | `true`: the user's own, such as a city, a feed's address, a countdown's name and date. When the user exports their desktop as a desk (.fwdesk) to share, this one starts unticked and goes in only if they tick it; a desk on the FullWidget Market can never carry it. Left out, a setting counts as shareable. A `folder` setting never goes in, without saying so. Since FullWidget 2.0.0. |
 
 | type | Form control | Value |
 |---|---|---|
@@ -748,7 +749,7 @@ for line in sys.stdin:                      # end of input: FullWidget wants us 
 
 ### Official plugins
 
-The widget market has an Official plugins section with FullWidget's own plugins only: their names start with `fullwidget.`, their source is public in the [market's plugins folder](https://github.com/hmgvibe/fullwidget-market/tree/main/plugins), and it takes no submissions. Install and update them in the Control Center under Add widgets → Online → Official plugins; once installed they're allowed.
+The FullWidget Market has an Official plugins section with FullWidget's own plugins only: their names start with `fullwidget.`, their source is public in the [market's plugins folder](https://github.com/hmgvibe/fullwidget-market/tree/main/plugins), and it takes no submissions. Install and update them in the Control Center under Add widgets → Online → Official plugins; once installed they're allowed.
 
 Market widgets may use official plugins: declare `"plugin:fullwidget.perf"` in `permissions` and use it like your own. When someone installs your widget without the plugin, the Control Center offers it. Without the plugin, `call` fails (the message contains `no plugin`), so tell people in your widget where to get it.
 

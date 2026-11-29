@@ -18,7 +18,11 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const round = (n) => Math.round(Number(n) || 0);
 
 let S = null; // latest state from the host
+const PAGE_NAMES = ["mine", "add", "market", "themes", "settings"];
 const ui = load() || { page: "mine", sel: null, tab: "content" };
+// before the market had a page of its own it was "add" → "online"
+if (ui.source === "online") { if (ui.page === "add") ui.page = "market"; delete ui.source; }
+if (!PAGE_NAMES.includes(ui.page)) ui.page = "mine";
 let fontsLoaded = false;
 
 function load() {
@@ -72,11 +76,11 @@ if (host) {
     } else if (msg.ev === "page") {
       flushEdits();
       disarm();
-      ui.page = msg.d === "create" || msg.d === "online" ? "add" : msg.d;
-      if (msg.d === "online") ui.source = "online";
+      const want = msg.d === "online" ? "market" : msg.d;
+      ui.page = want === "create" ? "add" : PAGE_NAMES.includes(want) ? want : "mine";
       remember();
       render();
-      if (msg.d === "online") { market = null; loadMarket(false); } // the host just read the list: show what it found
+      if (ui.page === "market") { market = null; loadMarket(false); } // the host just read the list: show what it found
       if (msg.d === "create" && !sheet) openSheet("create", {});
     } else if (msg.ev === "install") {
       if (sheet && sheet.kind === "install" && sheet.data.token !== msg.d.token) api("package.cancel", { token: sheet.data.token });
@@ -84,6 +88,14 @@ if (host) {
     } else if (msg.ev === "themeInstall") {
       if (sheet && sheet.kind === "themeInstall" && sheet.data.token !== msg.d.token) call("theme.cancelPending", { token: sheet.data.token }).catch(() => {});
       openSheet("themeInstall", msg.d);
+    } else if (msg.ev === "deskImport") {
+      // a desk to look at (again, after a change): the wallpaper choice stays while it's the same one
+      const was = sheet && sheet.kind === "deskImport" ? sheet.data : null;
+      if (was && was.token !== msg.d.token) call("desk.cancel", { token: was.token }).catch(() => {});
+      openSheet("deskImport", { ...msg.d, useWallpaper: was && was.token === msg.d.token ? was.useWallpaper : false });
+    } else if (msg.ev === "deskAction") {
+      // the buttons over the screen: apply from there, or just come back
+      if (msg.d === "apply") applyDesk();
     } else if (msg.ev === "installError") {
       openSheet("error", msg.d);
     } else if (msg.ev === "consent") {
@@ -238,7 +250,7 @@ function lookForm(look, overrides, scope) {
 
 // ───────────────────────── pages ─────────────────────────
 
-const PAGES = { mine: pageMine, add: pageAdd, themes: pageThemes, settings: pageSettings };
+const PAGES = { mine: pageMine, add: pageAdd, market: pageMarket, themes: pageThemes, settings: pageSettings };
 
 function names() {
   // "時鐘", or "時鐘 #2" when there are several of the same widget
@@ -257,8 +269,9 @@ function pageMine() {
   const list = S.instances;
   if (!list.length) {
     return `<div class="page-head" data-key="h-mine"><h1>${t("我的組件")}</h1></div>
-      <div class="empty" data-key="empty"><h3>${t("桌面上還沒有組件")}</h3><div>${t("從組件庫挑一個放上桌面。")}</div>
-      <button class="btn primary" data-action="goto" data-page="add">${t("去添加組件")}</button></div>`;
+      <div class="empty" data-key="empty"><h3>${t("桌面上還沒有組件")}</h3><div>${t("從組件庫挑一個放上桌面，或者套用別人分享的整套桌面。")}</div>
+      <div class="row-btns"><button class="btn primary" data-action="goto" data-page="add">${t("去添加組件")}</button>
+      <button class="btn" data-action="sheetDeskImportPick">${t("匯入桌面方案…")}</button></div></div>`;
   }
   if (!list.some((i) => i.id === ui.sel)) ui.sel = list[0].id;
   const nm = names();
@@ -277,6 +290,7 @@ function pageMine() {
   const count = off ? t("桌面上有 {n} 個，{m} 個已關閉", { n: list.length - off, m: off }) : t("桌面上有 {n} 個", { n: list.length });
   return `<div class="page-head" data-key="h-mine"><h1>${t("我的組件")}<span class="sub">${count}</span></h1>
       ${layoutBar()}
+      <button class="btn quiet" data-action="deskStart" title="${esc(t("匯出或匯入整套桌面（.fwdesk）"))}">${t("桌面方案…")}</button>
       <button class="btn" data-action="goto" data-page="add">${t("＋ 添加組件")}</button></div>
     <div class="mine stagger" data-key="mine">
       <div class="list scroll" style="--i:0"><div class="list-mark"></div>${items}</div>
@@ -322,6 +336,7 @@ function sheetLayoutManage() {
       <input class="field lay-name" data-id="${l.id}" maxlength="24" value="${esc(l.name)}" aria-label="${esc(t("名稱"))}" autocomplete="off" spellcheck="false">
       <span class="lay-meta">${l.id === S.activeLayout ? t("使用中") + " · " : ""}${t("{n} 個組件", { n: l.on })}</span>
       ${control({ key: l.id, type: "select", options: [["", "不換主題"], ...S.themes.map((th) => [th.id, t("主題：{name}", { name: th.name })])] }, l.theme || "", "laytheme")}
+      <button class="btn small quiet" data-action="sheetDeskExportOpen" data-id="${l.id === S.activeLayout ? "" : l.id}" title="${esc(t("存成 .fwdesk 檔案分享"))}">${t("匯出…")}</button>
       <button class="btn small quiet danger" data-action="sheetLayoutDelete" data-id="${l.id}">${t("刪除")}</button>
     </div>`).join("");
   return `<div class="sheet-head"><div><h2 id="sheet-title">${t("管理佈局方案")}</h2></div></div>
@@ -329,10 +344,194 @@ function sheetLayoutManage() {
       <div class="lay-list">${rows}</div>
       <p class="sheet-error" id="new-error" hidden></p>
       <p class="fine">${t("選了主題的方案，切換過去時會一起換主題（全局微調會清空，想留著就先另存成新主題）。刪除方案不會動到桌面上的組件。每個方案的快捷鍵在「設定 → 快捷鍵」。")}</p>
+      ${list.some((l) => l.wallpaper) ? `<p class="fine">${t("匯入時一起換了桌布的方案會帶著桌布，切換時跟著換。")}</p>` : ""}
     </div>
     <div class="sheet-foot"><span class="file"></span>
+      <button class="btn quiet" data-action="sheetDeskImportPick">${t("匯入桌面方案…")}</button>
       <button class="btn quiet" data-action="sheetShortcuts">${t("設定快捷鍵")}</button>
       <button class="btn primary" data-action="sheetCancel">${t("完成")}</button></div>`;
+}
+
+// ───────────────────────── desks (.fwdesk, App.Desks.cs) ─────────────────────────
+
+/** Where to start: export this desktop, or import one. */
+function sheetDeskStart() {
+  return `<div class="sheet-head"><div><h2 id="sheet-title">${t("桌面方案")}</h2>
+      <div class="meta">${t("把整個桌面存成一個 .fwdesk 檔案，別人一鍵就能套用")}</div></div></div>
+    <div class="sheet-body">
+      <div class="dx-start">
+        <button class="dx-choice" data-action="sheetDeskExportOpen" data-id="">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 19h14"/></svg>
+          <b>${t("匯出這個桌面")}</b><small>${t("組件、位置、主題，可以附上桌布。便籤、待辦的內容不會帶出去。")}</small></button>
+        <button class="dx-choice" data-action="sheetDeskImportPick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></svg>
+          <b>${t("匯入 .fwdesk 檔案…")}</b><small>${t("先看看放在你螢幕上的樣子，套用時存成新的佈局方案，現在的桌面不會被蓋掉。")}</small></button>
+      </div>
+      <p class="fine">${t("也可以在「FullWidget 市場 → 桌面方案」找別人分享的，或者把 .fwdesk 檔案拖到這個視窗。")}</p>
+    </div>
+    <div class="sheet-foot"><span class="file"></span><button class="btn quiet" data-action="sheetCancel">${t("取消")}</button></div>`;
+}
+
+/** Opens the export sheet for a desktop ("" = the desktop now, or a layout's id). */
+function openDeskExport(source, screen) {
+  const keep = sheet && sheet.kind === "deskExport" ? sheet.data.choice : null;
+  return call("desk.exportInfo", { source, screen }).then((info) => {
+    const choice = {
+      source: info.source, screen: info.screen,
+      name: keep ? keep.name : info.name, author: keep ? keep.author : "", description: keep ? keep.description : "",
+      wallpaper: keep ? keep.wallpaper : "none", shared: false, wallSource: keep ? keep.wallSource : "", wallCredit: keep ? keep.wallCredit : "",
+      // what's someone's own stays unticked; widgets on the market come from there
+      settings: Object.fromEntries(info.widgets.map((w) => [w.id, w.settings.filter((s) => !s.private).map((s) => s.key)])),
+      from: Object.fromEntries(info.widgets.filter((w) => !w.builtin).map((w) => [w.widget, w.market && !w.own ? "market" : "file"])),
+    };
+    openSheet("deskExport", { info, choice });
+  }).catch((e) => toast(t("沒有成功：{msg}", { msg: e.message })));
+}
+
+function deskScreenSelect(list, value, key) {
+  if (!list || list.length < 2) return "";
+  return `<label class="dx-pick"><span>${t("螢幕")}</span><select class="select" data-desk="${key}">${list.map((s) =>
+    `<option value="${esc(s.id)}"${s.id === value ? " selected" : ""}>${esc(s.name)} · ${s.width} × ${s.height}${s.scale !== 100 ? ` · ${s.scale}%` : ""}${s.widgets != null ? ` · ${t("{n} 個組件", { n: s.widgets })}` : ""}</option>`).join("")}</select></label>`;
+}
+
+function sheetDeskExport(d) {
+  const { info, choice: c } = d;
+  const widgets = info.widgets.map((w) => {
+    const from = w.builtin ? `<span class="dx-src">${t("內建")}</span>`
+      : w.own || !w.market ? `<span class="dx-src">${t("附在檔案裏")}</span>`
+      : `<div class="seg mini" data-key="dxs-${esc(w.id)}"><span class="seg-mark"></span>${[["market", "從市場安裝"], ["file", "附在檔案裏"]].map(([v, l]) =>
+        `<button data-action="sheetDeskFrom" data-widget="${esc(w.widget)}" data-v="${v}" class="${c.from[w.widget] === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
+    const picked = c.settings[w.id] || [];
+    const sets = w.settings.map((s) => `<label class="chk"><input type="checkbox" data-desk-set="${esc(w.id)}" value="${esc(s.key)}"${picked.includes(s.key) ? " checked" : ""}>
+        <span><b>${esc(s.label)}</b>${esc(s.value) || `<i>${t("（空）")}</i>`}${s.private ? `<span class="tag own">${t("個人")}</span>` : ""}</span></label>`).join("");
+    return `<li data-key="dxw-${esc(w.id)}"><div class="dx-row">${tile(w)}<div class="dx-name"><b>${esc(w.name)}</b>
+        <small class="num">${round(w.width)} × ${round(w.height)}</small></div>${from}</div>${sets ? `<div class="dx-sets">${sets}</div>` : ""}</li>`;
+  }).join("");
+  const attached = info.widgets.filter((w) => !w.builtin && (w.own || !w.market || c.from[w.widget] === "file"));
+  const th = info.theme;
+  const themeLine = th.builtin
+    ? t("內建主題「{name}」", { name: esc(th.name) }) + (th.tweaks ? t("，加上你的 {n} 項微調", { n: th.tweaks }) : "")
+    : t("主題「{name}」會附在檔案裏", { name: esc(th.name) }) + (th.tweaks ? t("，加上你的 {n} 項微調", { n: th.tweaks }) : "");
+  const wall = c.wallpaper;
+  const wallSeg = `<div class="seg" data-key="dx-wall"><span class="seg-mark"></span>${[["none", "不附"], ["file", "附上圖片"], ["link", "只附來源連結"]].map(([v, l]) =>
+    `<button data-action="sheetDeskWall" data-v="${v}" class="${wall === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
+  let wallMore = "";
+  if (wall === "file") {
+    wallMore = !info.wallpaper ? `<p class="sheet-error">${t("讀不到這個螢幕的桌布：純色、幻燈片和 Windows 聚焦沒有圖片檔案。可以改成只附來源連結。")}</p>`
+      : `<label class="chk"><input type="checkbox" data-desk="shared"${c.shared ? " checked" : ""}><span>${t("這張圖是我拍的、畫的，或者它的授權允許分享")}</span></label>
+        <p class="fine dx-tight">${t("{name}，{size}。沒有權分享的圖（例如網上下載的壁紙）請改成只附來源連結。", { name: esc(info.wallpaper.name), size: kb(info.wallpaper.bytes) })}</p>`;
+  }
+  if (wall === "file" || wall === "link") {
+    wallMore += `<div class="dx-two"><input class="field wide" data-desk="wallSource" value="${esc(c.wallSource)}" placeholder="${esc(t(wall === "link" ? "圖片的網頁（必填）" : "來源網址（可以不填）"))}" spellcheck="false">
+      <input class="field wide" data-desk="wallCredit" value="${esc(c.wallCredit)}" placeholder="${esc(t("作者或授權，例如 CC BY 4.0"))}" spellcheck="false"></div>`;
+  }
+  return `<div class="sheet-head"><div><h2 id="sheet-title">${t("匯出桌面方案")}</h2>
+      <div class="meta">${t("存成 .fwdesk 檔案，在別的電腦上一鍵套用")}</div></div></div>
+    <div class="sheet-body dx">
+      <div class="dx-picks">
+        ${info.sources.length > 1 ? `<label class="dx-pick"><span>${t("桌面")}</span><select class="select" data-desk="source">${info.sources.map((s) =>
+          `<option value="${esc(s.id)}"${s.id === c.source ? " selected" : ""}>${esc(s.id ? t("佈局方案：{name}", { name: s.name }) : t(s.name))}</option>`).join("")}</select></label>` : ""}
+        ${deskScreenSelect(info.screens, c.screen, "screen")}
+      </div>
+      <label class="field-label" for="dx-name">${t("名稱")}</label>
+      <input class="field wide" id="dx-name" data-desk="name" maxlength="60" value="${esc(c.name)}" autocomplete="off" spellcheck="false">
+      <div class="dx-two">
+        <input class="field wide" data-desk="author" maxlength="60" value="${esc(c.author)}" placeholder="${esc(t("作者（可以不填）"))}" autocomplete="off" spellcheck="false">
+      </div>
+      <textarea class="area dx-desc" data-desk="description" maxlength="600" placeholder="${esc(t("說明（可以不填）"))}">${esc(c.description)}</textarea>
+
+      <div class="group-title">${t("組件")}<span class="num"> ${info.widgets.length}</span></div>
+      ${info.widgets.length ? `<ul class="dx-list">${widgets}</ul>` : `<p class="fine">${t("這個螢幕上沒有組件。")}</p>`}
+      <p class="fine">${t("打勾的設定才會帶上，標了「個人」的預設不帶。便籤、待辦這些組件保存的內容一律不帶。")}</p>
+      ${info.widgets.some((w) => !w.builtin && !w.market && !w.own) && !info.marketKnown ? `<p class="fine">${t("連不上 FullWidget 市場，自己裝的組件都會附在檔案裏。")}</p>` : ""}
+
+      <div class="group-title">${t("主題")}</div>
+      <p class="dx-line">${themeLine}</p>
+
+      <div class="group-title">${t("桌布")}</div>
+      ${wallSeg}${wallMore}
+      <p class="sheet-error" id="desk-error" hidden></p>
+    </div>
+    <div class="sheet-foot"><span class="file">${t("{n} 個組件", { n: info.widgets.length })}${attached.length ? " · " + t("{n} 個附在檔案裏", { n: attached.length }) : ""}</span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn primary" data-action="sheetDeskExport"${info.widgets.length ? "" : " disabled"}>${t("匯出…")}</button></div>`;
+}
+
+const DESK_FROM = { builtin: "內建", market: "市場", file: "附在檔案裏" };
+
+function sheetDeskImport(d) {
+  const made = d.made && d.made.width ? t("在 {w} × {h}（{s}%）的螢幕上做的", { w: d.made.width, h: d.made.height, s: d.made.scale }) : "";
+  const meta = [d.author ? esc(d.author) : "", t("{n} 個組件", { n: d.total }), esc(made)].filter(Boolean).join(" · ");
+  const missing = d.widgets.filter((w) => !w.installed);
+  const can = missing.filter((w) => w.can);
+  const rows = d.widgets.map((w) => {
+    const state = w.installed ? `<span class="dx-state ok">${t("已安裝")}</span>`
+      : w.can ? `<span class="dx-state">${t(DESK_FROM[w.from])}${w.version ? ` <span class="num">v${esc(w.version)}</span>` : ""}</span>`
+      : `<span class="dx-state off">${t("找不到")}</span>`;
+    const perms = !w.installed && w.can ? `<div class="dx-perms">${w.permissions.length ? t("需要：") + list(w.permissions.map((p) => `<span class="nb">${esc(permName(p))}</span>`)) : t("不需要任何權限")}</div>` : "";
+    return `<li data-key="dxi-${esc(w.widget)}"><div class="dx-row">${tile(w)}<div class="dx-name"><b>${esc(w.name)}${w.count > 1 ? ` <span class="num">×${w.count}</span>` : ""}</b>
+      ${perms}</div>${state}</div></li>`;
+  }).join("");
+  const th = d.theme;
+  const themeLine = !th ? t("沒有指定主題，用你現在的主題")
+    : th.builtin ? t("內建主題「{name}」", { name: esc(th.name) })
+    : th.installed ? t("主題「{name}」（已安裝）", { name: esc(th.name) })
+    : th.market ? t("主題「{name}」，套用時從 FullWidget 市場安裝", { name: esc(th.name) })
+    : t("主題「{name}」附在檔案裏，套用時安裝", { name: esc(th.name) });
+  const w = d.wallpaper;
+  const wallPart = !w ? "" : `<div class="group-title">${t("桌布")}</div>
+    ${w.file ? `<div class="row dx-toggle"><div class="lab">${t("一起換桌布")}<small>${t("切回原來的方案時，會換回你現在的桌布。")}</small></div>
+      <div class="ctl"><button class="switch" role="switch" aria-checked="${!!d.useWallpaper}" aria-label="${esc(t("一起換桌布"))}" data-action="sheetDeskWallUse"></button></div></div>`
+      : `<p class="dx-line">${t("桌布沒有附在檔案裏，只給了來源。")}</p>`}
+    ${w.source || w.credit ? `<p class="fine dx-tight">${w.credit ? esc(w.credit) : ""}${w.source ? `${w.credit ? " · " : ""}<button class="link" data-action="sheetDeskLink">${t("打開來源網頁")}</button>` : ""}</p>` : ""}`;
+  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${t("匯入「{name}」", { name: esc(d.name) })}</h2>
+      <div class="meta">${meta}</div></div></div>
+    <div class="sheet-body dx">
+      ${d.preview ? `<div class="sheet-art dx-art"><img src="${esc(d.preview)}" alt=""></div>` : ""}
+      ${d.description ? `<p class="desc">${esc(d.description)}</p>` : ""}
+      ${deskScreenSelect(d.screens, d.screen, "importScreen") ? `<div class="dx-picks">${deskScreenSelect(d.screens, d.screen, "importScreen")}</div>` : ""}
+      <div class="group-title">${t("組件")}</div>
+      <ul class="dx-list">${rows}</ul>
+      ${can.length ? `<div class="dx-install"><button class="btn small primary" data-action="sheetDeskInstall"${d.busy ? " disabled" : ""}>${d.busy ? t("安裝中…") : t("安裝缺的 {n} 個組件", { n: can.length })}</button>
+        <span>${t("照上面列出的權限安裝；不裝的話，套用時會略過它們。")}</span></div>`
+        : missing.length ? `<p class="fine">${t("找不到的 {n} 個組件會略過。", { n: missing.length })}</p>` : ""}
+      ${d.crowded ? `<p class="fine warn">${t("這個螢幕比較小，有 {n} 個組件放不下，會疊在一起，套用後可以在排列模式裏挪開。", { n: d.crowded })}</p>` : ""}
+      <div class="group-title">${t("主題")}</div>
+      <p class="dx-line">${themeLine}${th && th.tweaks ? t("，加上 {n} 項微調（存成你的一個新主題）", { n: th.tweaks }) : ""}</p>
+      ${wallPart}
+      <p class="fine">${t("套用會存成新的佈局方案並切過去；現在的桌面留在「{name}」，隨時可以切回來。", { name: esc(d.before) })}</p>
+    </div>
+    <div class="sheet-foot"><span class="file num" title="${esc(d.file)}">${esc(d.file)}</span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn" data-action="sheetDeskLook">${t("在桌面上看看")}</button>
+      <button class="btn primary" data-action="sheetDeskApply">${t("套用")}</button></div>`;
+}
+
+function applyDesk() {
+  const d = sheet && sheet.kind === "deskImport" ? sheet.data : null;
+  if (!d) return;
+  sheet = null; // answered: closing must not cancel it
+  renderSheet();
+  api("desk.apply", { token: d.token, screen: d.screen, wallpaper: !!d.useWallpaper }).then((r) => {
+    const extra = r.skipped ? t("（{n} 個沒裝的組件略過了）", { n: r.skipped }) : "";
+    toast(t("已套用「{name}」{extra}", { name: r.name, extra }), t("切回原來的"), () => api("layout.switch", { id: r.before }));
+  }).catch(() => {});
+}
+
+/** A desk on the market: its picture, what's in it, and a look before anything changes. */
+function deskMarketCard(dk, n) {
+  const busy = installing === "desk:" + dk.id;
+  const facts = [t("{n} 個組件", { n: dk.widgets }), dk.theme ? t("主題「{name}」", { name: esc((marketThemes().find((x) => x.id === dk.theme) || {}).name || themeName(dk.theme)) }) : "", dk.wallpaper ? t("附桌布") : ""].filter(Boolean).join(" · ");
+  return `<article class="card${dk.preview ? " has-thumb desk-thumb" : ""}" data-key="md-${esc(dk.id)}" style="--i:${n}">
+    ${dk.preview ? `<div class="thumb"><img src="${esc(dk.preview)}" alt="" loading="lazy" draggable="false"></div>` : ""}
+    <div class="card-top"><div style="min-width:0"><h3>${esc(dk.name)}</h3>
+      <div class="by">${esc(dk.author || t("第三方"))} · <span class="num">v${esc(dk.version)}</span></div></div></div>
+    <p>${esc(dk.description || "")}</p>
+    <div class="perm quiet">${facts}</div>
+    <div class="card-tools"><button class="link" data-action="mPage" data-url="${esc(dk.page)}">${t("在網站上看")}</button></div>
+    <div class="card-foot"><span class="have"><span class="num">${esc(kb(dk.bytes))}</span></span>
+      <button class="btn primary small" data-action="mDesk" data-id="${esc(dk.id)}"${busy ? " disabled" : ""}>${busy ? t("下載中…") : t("看看")}</button></div>
+  </article>`;
 }
 
 function editor(i, name) {
@@ -466,6 +665,7 @@ const marketList = () => (market ? market.widgets.filter((w) => marketState(w) !
 const marketPlugins = () => (market && market.plugins) || [];
 const pluginState = (p) => (!p.installed ? "new" : cmpVer(p.version, p.installed) > 0 ? "update" : "installed");
 const marketThemes = () => (market && market.themes) || [];
+const marketDesks = () => (market && market.desks) || [];
 const updatesCount = () => marketList().filter((w) => marketState(w) === "update").length + marketPlugins().filter((p) => pluginState(p) === "update").length
   + marketThemes().filter((th) => pluginState(th) === "update").length;
 
@@ -538,66 +738,93 @@ function marketCard(w, n) {
   </article>`;
 }
 
-function sourceSwitch(online) {
-  const ups = updatesCount();
-  return `<div class="seg source" data-key="source"><span class="seg-mark"></span>
-    <button data-action="source" data-v="local" class="${online ? "" : "on"}">${t("已安裝")}</button>
-    <button data-action="source" data-v="online" class="${online ? "on" : ""}">${t("線上")}${ups ? `<span class="badge" title="${esc(t("{n} 個可以更新", { n: ups }))}">${ups}</span>` : ""}</button></div>`;
+/** The market's tabs: what each one lists, and how to search it. */
+const MARKET_TABS = [
+  ["widgets", "組件", "搜尋組件"],
+  ["plugins", "插件", "搜尋插件"],
+  ["desks", "桌面方案", "搜尋桌面方案"],
+  ["themes", "主題", "搜尋主題"],
+];
+let mquery = ""; // search text in the market; not remembered
+
+/** What can be updated, per tab. */
+function marketUpdates() {
+  return {
+    widgets: marketList().filter((w) => marketState(w) === "update").length,
+    plugins: marketPlugins().filter((p) => pluginState(p) === "update").length,
+    desks: 0,
+    themes: marketThemes().filter((th) => pluginState(th) === "update").length,
+  };
 }
 
-function pageOnline() {
-  const all = marketList();
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const cats = CATS.filter(([c]) => all.some((w) => w.category === c));
-  if (ui.cat && ui.cat !== "plugins" && ui.cat !== "themes" && !cats.some(([c]) => c === ui.cat)) ui.cat = null;
-  const found = all.filter((w) => (!ui.cat || w.category === ui.cat)
-    && words.every((x) => `${w.id} ${w.name} ${w.description} ${w.author}`.toLowerCase().includes(x)));
-  let body;
-  if (!market && (marketBusy || !marketErr)) body = `<div class="none" data-key="m-wait">${t("正在讀取組件市場…")}</div>`;
+/** A card that says how to put one's own on the market. */
+function submitCard(title, text) {
+  return `<article class="card dev" data-key="m-dev" style="--i:0">
+      <div class="card-top"><div><h3>${t(title)}</h3><div class="by">GitHub</div></div></div>
+      <p>${t(text)}</p>
+      <div class="card-foot wrap"><button class="btn small" data-action="mSite">${t("怎樣投稿")}</button></div>
+    </article>`;
+}
+
+/** The FullWidget market: widgets, plugins, desks and themes, a tab each. */
+function pageMarket() {
+  if (!market && !marketBusy && !marketErr) setTimeout(() => loadMarket(false));
+  const tab = MARKET_TABS.some(([k]) => k === ui.mtab) ? ui.mtab : "widgets";
+  const words = mquery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (text) => words.every((x) => text.toLowerCase().includes(x));
+  const counts = { widgets: marketList().length, plugins: marketPlugins().length, desks: marketDesks().length, themes: marketThemes().length };
+  const ups = marketUpdates();
+  const tabs = `<div class="tabs market-tabs" role="tablist" data-key="mtabs"><div class="tabs-mark"></div>${MARKET_TABS.map(([k, label]) =>
+    `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? "on" : ""}" data-action="mtab" data-tab="${k}">${t(label)}${market ? `<span class="num">${counts[k]}</span>` : ""}${ups[k] ? `<span class="badge" title="${esc(t("{n} 個可以更新", { n: ups[k] }))}">${ups[k]}</span>` : ""}</button>`).join("")}</div>`;
+  let chips = "", body;
+  if (!market && (marketBusy || !marketErr)) body = `<div class="none" data-key="m-wait">${t("正在讀取 FullWidget 市場…")}</div>`;
   else if (!market) body = `<div class="none" data-key="m-err">${esc(marketErr)}<br><button class="btn small" data-action="mRefresh" style="margin-top:12px">${t("重試")}</button></div>`;
   else {
-    const note = market.offline ? `<div class="market-note" data-key="m-off">${t("連不上組件市場，顯示的是上次的清單。")}</div>` : "";
-    // updates first, then the newest
-    const ups = found.filter((w) => marketState(w) === "update");
-    const rest = found.filter((w) => marketState(w) !== "update").sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
-    const dev = `<article class="card dev" data-key="m-dev" style="--i:0">
-          <div class="card-top"><div><h3>${t("把你的組件放上市場")}</h3><div class="by">GitHub</div></div></div>
-          <p>${t("寫好的組件可以投稿到組件市場，審核通過後大家都能在這裏安裝。")}</p>
-          <div class="card-foot wrap"><button class="btn small" data-action="mSite">${t("怎樣投稿")}</button></div>
-        </article>`;
-    let n = 1;
-    const plugins = ui.cat && ui.cat !== "plugins" ? [] : marketPlugins().filter((p) => words.every((x) => `${p.id} ${p.name} ${p.description}`.toLowerCase().includes(x)));
-    const pluginPart = plugins.length ? `<div class="gallery-head" data-key="mh-plugins"><h2>${t("官方插件")}</h2><span>${t("FullWidget 自己做的插件，讓組件拿到更多資料。只收官方的，原始碼都公開。")}</span></div>`
-      + plugins.map((p) => pluginCard(p, n++)).join("") : "";
-    // themes: updates first, then the newest
-    const themes = (ui.cat && ui.cat !== "themes" ? [] : marketThemes().filter((th) => words.every((x) => `${th.id} ${th.name} ${th.description} ${th.author}`.toLowerCase().includes(x))))
-      .sort((a, b) => (pluginState(b) === "update") - (pluginState(a) === "update") || String(b.updated).localeCompare(String(a.updated)));
-    const themePart = themes.length ? `<div class="gallery-head" data-key="mh-themes"><h2>${t("主題")}</h2><span>${t("換掉所有組件的外觀。裝好後在「主題」頁切換。")}</span></div>`
-      + themes.map((th) => themeMarketCard(th, n++)).join("") : "";
-    const widgetsPart = ui.cat === "plugins" || ui.cat === "themes" ? "" : ([...ups, ...rest].map((w) => marketCard(w, n++)).join("")
-      || `<div class="none" data-key="m-none">${all.length ? t("沒有名稱或說明含「{q}」的組件", { q: esc(query.trim()) }) : t("市場裏還沒有組件。")}</div>`);
-    body = note + dev + pluginPart + themePart + ((pluginPart || themePart) && widgetsPart ? `<div class="gallery-head" data-key="mh-widgets"><h2>${t("組件")}</h2></div>` : "") + widgetsPart;
+    const note = market.offline ? `<div class="market-note" data-key="m-off">${t("連不上 FullWidget 市場，顯示的是上次的清單。")}</div>` : "";
+    const none = (kind) => `<div class="none" data-key="m-none-${tab}">${words.length ? t("沒有名稱或說明含「{q}」的{kind}", { q: esc(mquery.trim()), kind: t(kind) }) : t("市場裏還沒有{kind}。", { kind: t(kind) })}</div>`;
+    let n = 1, cards = "";
+    if (tab === "widgets") {
+      const all = marketList();
+      const cats = CATS.filter(([c]) => all.some((w) => w.category === c));
+      if (ui.mcat && !cats.some(([c]) => c === ui.mcat)) ui.mcat = null;
+      const found = all.filter((w) => (!ui.mcat || w.category === ui.mcat) && has(`${w.id} ${w.name} ${w.description} ${w.author}`));
+      // updates first, then the newest
+      const sorted = [...found.filter((w) => marketState(w) === "update"), ...found.filter((w) => marketState(w) !== "update").sort((a, b) => String(b.updated).localeCompare(String(a.updated)))];
+      cards = sorted.map((w) => marketCard(w, n++)).join("") || none("組件");
+      chips = all.length ? [[null, "全部", all.length], ...cats.map(([c, l]) => [c, l, all.filter((w) => w.category === c).length])]
+        .map(([c, l, k]) => `<button class="chip${(ui.mcat || null) === c ? " on" : ""}" data-action="mcat" data-cat="${c || ""}">${t(l)}<span class="num">${k}</span></button>`).join("") : "";
+      body = note + submitCard("把你的組件放上市場", "寫好的組件可以投稿到 FullWidget 市場，審核通過後大家都能在這裏安裝。") + cards;
+    } else if (tab === "plugins") {
+      cards = marketPlugins().filter((p) => has(`${p.id} ${p.name} ${p.description}`)).map((p) => pluginCard(p, n++)).join("") || none("插件");
+      body = note + `<div class="gallery-head" data-key="mh-plugins"><span>${t("FullWidget 自己做的插件，讓組件拿到更多資料。只收官方的，原始碼都公開。")}</span></div>` + cards;
+    } else if (tab === "desks") {
+      cards = marketDesks().filter((dk) => has(`${dk.id} ${dk.name} ${dk.description} ${dk.author}`))
+        .sort((a, b) => String(b.updated).localeCompare(String(a.updated))).map((dk) => deskMarketCard(dk, n++)).join("") || none("桌面方案");
+      body = note + `<div class="gallery-head" data-key="mh-desks"><span>${t("整套桌面：組件、主題和桌布。先看看放在你螢幕上的樣子，套用時存成新的佈局方案。")}</span></div>`
+        + submitCard("把你的桌面放上市場", "在「我的組件 → 桌面方案…」匯出，再投稿到 FullWidget 市場，審核通過後大家都能一鍵套用。") + cards;
+    } else {
+      // updates first, then the newest
+      cards = marketThemes().filter((th) => has(`${th.id} ${th.name} ${th.description} ${th.author}`))
+        .sort((a, b) => (pluginState(b) === "update") - (pluginState(a) === "update") || String(b.updated).localeCompare(String(a.updated)))
+        .map((th) => themeMarketCard(th, n++)).join("") || none("主題");
+      body = note + `<div class="gallery-head" data-key="mh-themes"><span>${t("換掉所有組件的外觀。裝好後在「主題」頁切換。")}</span></div>`
+        + submitCard("把你的主題放上市場", "在「主題」頁另存、編輯好的主題，可以投稿到 FullWidget 市場，審核通過後大家都能安裝。") + cards;
+    }
   }
-  const chips = market && all.length ? [[null, "全部", all.length], ...cats.map(([c, l]) => [c, l, all.filter((w) => w.category === c).length]),
-    ...(marketThemes().length ? [["themes", "主題", marketThemes().length]] : []),
-    ...(marketPlugins().length ? [["plugins", "官方插件", marketPlugins().length]] : [])]
-    .map(([c, l, k]) => `<button class="chip${(ui.cat || null) === c ? " on" : ""}" data-action="cat" data-cat="${c || ""}">${t(l)}<span class="num">${k}</span></button>`).join("") : "";
-  return `<div class="page-head" data-key="h-add"><h1>${t("添加組件")}</h1>${sourceSwitch(true)}
+  const placeholder = t((MARKET_TABS.find(([k]) => k === tab) || MARKET_TABS[0])[2]);
+  return `<div class="page-head" data-key="h-market"><h1>${t("FullWidget 市場")}</h1>
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
-          <input class="field" id="add-search" type="search" value="${esc(query)}" placeholder="${esc(t("搜尋組件"))}" aria-label="${esc(t("搜尋組件"))}" spellcheck="false" autocomplete="off"></label>
+          <input class="field" id="market-search" type="search" value="${esc(mquery)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" spellcheck="false" autocomplete="off"></label>
         <button class="btn quiet" data-action="mRefresh"${marketBusy ? " disabled" : ""}>${t("重新整理")}</button>
         <button class="btn" data-action="mSite">${t("在網站上看")}</button>
       </div></div>
-    <div class="cats" data-key="cats-m">${chips}</div>
-    <div class="gallery scroll stagger" data-key="gallery-m">${body}</div>`;
+    ${tabs}
+    ${chips ? `<div class="cats" data-key="cats-m">${chips}</div>` : ""}
+    <div class="gallery scroll stagger" data-key="gallery-m-${tab}">${body}</div>`;
 }
 
 function pageAdd() {
-  if (ui.source === "online") {
-    if (!market && !marketBusy && !marketErr) setTimeout(() => loadMarket(false));
-    return pageOnline();
-  }
   // someone who has third-party widgets gets told about their updates
   if (!market && !marketBusy && !marketErr && S.catalog.some((m) => !m.builtin && !m.own)) setTimeout(() => loadMarket(false));
   const cats = CATS.filter(([c]) => S.catalog.some((m) => m.category === c));
@@ -629,8 +856,10 @@ function pageAdd() {
         <button class="btn small" data-action="guide">${t("開發文檔")}</button>
         ${S.developer ? "" : `<button class="btn quiet small" data-action="rescan" title="${esc(t("放進新的組件資料夾後按這裏"))}">${t("重新掃描")}</button>`}</div>
     </article>`;
-  return `<div class="page-head" data-key="h-add"><h1>${t("添加組件")}</h1>${sourceSwitch(false)}
+  return `<div class="page-head" data-key="h-add"><h1>${t("添加組件")}</h1>
       <div class="head-tools">
+        <button class="btn tool" data-action="goto" data-page="market" title="${esc(t("更多組件、插件、桌面方案和主題"))}" aria-label="${esc(t("FullWidget 市場"))}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5 6 4.5h12l1.5 5"/><path d="M4.5 9.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0"/><path d="M5.5 11.5v8h13v-8M10 19.5v-4.5h4v4.5"/></svg><span>${t("FullWidget 市場")}</span></button>
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
           <input class="field" id="add-search" type="search" value="${esc(query)}" placeholder="${esc(t("搜尋組件"))}" aria-label="${esc(t("搜尋組件"))}" spellcheck="false" autocomplete="off"></label>
         <button class="btn tool" data-action="import" title="${esc(t("也可以把 .fwz 檔案拖到這個視窗"))}" aria-label="${esc(t("安裝 .fwz 檔案…"))}">
@@ -671,7 +900,7 @@ function permInfo(p) {
   if (p === "audio") return { icon: "speaker", title: t("調整音量"), desc: t("讀取和改變系統音量，也可以靜音。") };
   if (p === "media") return { icon: "note", title: t("讀取和控制正在播放的媒體"), desc: t("看到正在播放的歌名、歌手和封面，可以播放、暫停和切換曲目。") };
   if (p === "shell.run") return { icon: "open", title: t("在這台電腦上執行命令"), desc: t("運行 PowerShell 命令或其他程式，能做你能做的任何事。只有你自己寫的組件能有這個權限。"), warn: true };
-  if (p.startsWith("plugin:fullwidget.")) return { icon: "chip", title: t("使用官方插件「{name}」", { name: pluginTitle(p.slice(7)) }), desc: t("讀取這個 FullWidget 官方插件提供的資料。插件要另外安裝，在「添加組件 → 線上 → 官方插件」。") };
+  if (p.startsWith("plugin:fullwidget.")) return { icon: "chip", title: t("使用官方插件「{name}」", { name: pluginTitle(p.slice(7)) }), desc: t("讀取這個 FullWidget 官方插件提供的資料。插件要另外安裝，在「FullWidget 市場 → 插件」。") };
   if (p.startsWith("plugin:")) return { icon: "chip", title: t("使用插件「{name}」", { name: p.slice(7) }), desc: t("和你的插件交換資料；插件本身要另外在「設定 → 插件」裏允許。"), warn: true };
   const h = p.slice(8);
   if (h === "*") return { icon: "globe", title: t("連到任何網站"), desc: t("可以和任何網站收發資料。"), warn: true };
@@ -917,7 +1146,7 @@ function pageSettings() {
         ${S.store || S.preview ? "" : row("收到預覽版", "檢查更新時也看 GitHub 上的預覽版。預覽版裝在另一個資料夾，設定也是另一份，不影響這份 FullWidget。", control({ key: "updatePreviews", type: "toggle", label: "收到預覽版" }, S.update?.previews === true, "app"), { key: "upd-pre" })}
         ${S.preview ? row("預覽版", S.preview.stable ? "這是預覽版，設定和組件與正式版分開放，互不影響。想用正式版的，可以複製一份過來。" : "這是預覽版，設定和組件與正式版分開放，互不影響。",
           S.preview.stable ? `<button class="btn small" data-action="copyStable">${t("從正式版複製…")}</button>` : "", { key: "preview" }) : ""}
-        ${row("組件更新提醒", "每天看一兩次你裝的組件在市場上有沒有新版本，有的話在托盤提示。只連組件市場，不會自己更新。", control({ key: "widgetUpdateAuto", type: "toggle", label: "組件更新提醒" }, S.widgetUpdateAuto === true, "app"), { key: "wupd-auto" })}
+        ${row("組件更新提醒", "每天看一兩次你裝的組件在市場上有沒有新版本，有的話在托盤提示。只連 FullWidget 市場，不會自己更新。", control({ key: "widgetUpdateAuto", type: "toggle", label: "組件更新提醒" }, S.widgetUpdateAuto === true, "app"), { key: "wupd-auto" })}
       </div></section>
     </div>`;
 }
@@ -966,7 +1195,7 @@ function sheetPluginGet(p) {
       <div class="meta"><span class="official">${t("官方")}</span> · <span class="num">v${esc(p.version)}${update ? ` ← v${esc(p.installed)}` : ""}</span></div></div></div>
     <div class="sheet-body">
       <p class="desc">${esc(p.description || "")}</p>
-      <p class="desc">${t("插件會用你的身份在這台電腦上運行下面這個命令，組件用到它時才啟動。它是 FullWidget 官方做的，原始碼在組件市場上公開。")}</p>
+      <p class="desc">${t("插件會用你的身份在這台電腦上運行下面這個命令，組件用到它時才啟動。它是 FullWidget 官方做的，原始碼在 FullWidget 市場上公開。")}</p>
       <pre class="cmd">${esc(p.run)}</pre>
     </div>
     <div class="sheet-foot"><span class="file"><button class="link" data-action="mPage" data-url="${esc(p.page)}">${t("看原始碼")}</button></span>
@@ -1168,6 +1397,10 @@ function render() {
   $("version").textContent = `v${S.version}`;
   $("count-mine").textContent = S.instances.length;
   $("count-add").textContent = S.catalog.length;
+  const ups = updatesCount();
+  $("count-market").textContent = ups || "";
+  $("count-market").className = ups ? "num badge" : "num";
+  $("count-market").title = ups ? t("{n} 個可以更新", { n: ups }) : "";
   $("edit-switch").setAttribute("aria-checked", String(S.editMode));
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === ui.page));
 
@@ -1334,6 +1567,7 @@ function onControl(el) {
 document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.id === "add-search") { query = el.value; render(); return; }
+  if (el.id === "market-search") { mquery = el.value; render(); return; }
   if (!el.dataset || !el.dataset.scope) return;
   if (el.type === "range") {
     fillRange(el);
@@ -1470,12 +1704,18 @@ function onAction(a) {
     }
     case "grant": openSheet("allow", { widget: a.dataset.widget, then: "grant" }); break;
     case "devtools": api("instance.devtools", { id }); break;
-    case "source":
-      ui.source = a.dataset.v === "online" ? "online" : "local";
-      ui.cat = null;
-      query = "";
+    case "mtab":
+      ui.mtab = a.dataset.tab;
+      mquery = "";
       remember();
       render();
+      document.querySelector(".main .gallery")?.scrollTo(0, 0);
+      break;
+    case "mcat":
+      ui.mcat = a.dataset.cat || null;
+      remember();
+      render();
+      document.querySelector(".main .gallery")?.scrollTo(0, 0);
       break;
     case "mRefresh": loadMarket(true); break;
     case "mSite": api("market.open"); break;
@@ -1565,6 +1805,17 @@ function onAction(a) {
     case "rescan": api("app.rescan").then(() => toast(t("已重新掃描組件目錄"))); break;
     case "restart": api("app.restart"); break;
     case "layoutNew": openSheet("layoutNew", {}); break;
+    case "deskStart": openSheet("deskStart", {}); break;
+    case "mDesk": {
+      if (installing) break;
+      installing = "desk:" + a.dataset.id;
+      render();
+      // the host downloads and checks it, then shows it like a .fwdesk opened from a file
+      call("market.installDesk", { id: a.dataset.id })
+        .catch((e) => toast(t("沒有成功：{msg}", { msg: e.message })))
+        .finally(() => { installing = null; render(); });
+      break;
+    }
     case "layoutManage": openSheet("layoutManage", {}); break;
     case "layoutSwitch": {
       const l = (S.layouts || []).find((x) => x.id === a.dataset.id);
@@ -1607,6 +1858,7 @@ function openSheet(kind, data) {
 function closeSheet() {
   if (sheet && sheet.kind === "install") api("package.cancel", { token: sheet.data.token }).catch(() => {});
   if (sheet && sheet.kind === "themeInstall") call("theme.cancelPending", { token: sheet.data.token }).catch(() => {});
+  if (sheet && sheet.kind === "deskImport") call("desk.cancel", { token: sheet.data.token }).catch(() => {});
   // a preview starting empty: asked once, the button in Settings stays
   if (sheet && sheet.kind === "restore" && sheet.data.fromStable) call("preview.answered").catch(() => {});
   sheet = null;
@@ -1614,7 +1866,8 @@ function closeSheet() {
 }
 
 const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet,
-  layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore, themeSaveAs: sheetThemeSaveAs, themeInstall: sheetThemeInstall };
+  layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore, themeSaveAs: sheetThemeSaveAs, themeInstall: sheetThemeInstall,
+  deskStart: sheetDeskStart, deskExport: sheetDeskExport, deskImport: sheetDeskImport };
 
 /** Restoring a backup: what it holds, and that it replaces what's here. A preview copying the
     stable FullWidget's data (fromStable) gets the same facts with its own words. */
@@ -1650,9 +1903,16 @@ function renderSheet() {
   }
   const html = SHEETS[sheet.kind](sheet.data);
   if (!html) { sheet = null; return renderSheet(); }
-  box.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">${html}</div>`;
+  // drawn again (a choice in it changed): it stays scrolled where it was, and focus stays put
+  const again = box.classList.contains("show") && box.dataset.kind === sheet.kind;
+  const top = again ? box.querySelector(".sheet-body")?.scrollTop || 0 : 0;
+  box.innerHTML = `<div class="sheet sheet-${sheet.kind}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">${html}</div>`;
+  box.dataset.kind = sheet.kind;
   box.classList.add("show");
   box.removeAttribute("aria-hidden");
+  if (top) box.querySelector(".sheet-body").scrollTop = top;
+  placeMarks();
+  if (again) return;
   const focus = box.querySelector("[autofocus]") || box.querySelector(".sheet-foot .btn.primary");
   if (focus) focus.focus();
 }
@@ -1808,6 +2068,43 @@ function onSheetAction(a) {
       break;
     }
     case "sheetShortcuts": closeSheet(); go("settings"); break;
+    case "sheetDeskExportOpen": openDeskExport(a.dataset.id || "", null); break;
+    case "sheetDeskImportPick": sheet = null; renderSheet(); api("desk.import"); break;
+    case "sheetDeskFrom": d.choice.from[a.dataset.widget] = a.dataset.v; renderSheet(); break;
+    case "sheetDeskWall": d.choice.wallpaper = a.dataset.v; renderSheet(); break;
+    case "sheetDeskExport": {
+      const c = d.choice;
+      const err = $("desk-error");
+      const say = (m) => { err.textContent = m; err.hidden = false; };
+      if (!c.name.trim()) { $("dx-name").focus(); return; }
+      if (c.wallpaper === "file" && !d.info.wallpaper) return say(t("讀不到這個螢幕的桌布，可以改成只附來源連結。"));
+      if (c.wallpaper === "file" && !c.shared) return say(t("附上桌布前，請先勾選你有權分享這張圖。"));
+      if (c.wallpaper === "link" && !/^https?:\/\/\S+$/i.test(c.wallSource.trim())) return say(t("請填圖片的網頁，http 或 https 開頭。"));
+      a.disabled = true;
+      a.textContent = t("匯出中…");
+      call("desk.export", c)
+        .then((r) => {
+          if (!r) { a.disabled = false; a.textContent = t("匯出…"); return; }
+          sheet = null; renderSheet();
+          toast(t("已匯出到「{name}」", { name: r.name }), t("打開位置"), () => api("app.reveal", { path: r.path }));
+        })
+        .catch((e) => { a.disabled = false; a.textContent = t("匯出…"); say(e.message); });
+      break;
+    }
+    case "sheetDeskInstall":
+      d.busy = true;
+      renderSheet();
+      call("desk.installWidgets", { token: d.token, screen: d.screen })
+        .then((r) => {
+          if (r.failed.length) toast(t("沒裝上：{list}", { list: list(r.failed) }));
+          else if (r.installed.length) toast(t("已安裝 {n} 個組件", { n: r.installed.length }));
+        })
+        .catch((e) => { toast(t("沒有成功：{msg}", { msg: e.message })); if (sheet && sheet.data === d) { d.busy = false; renderSheet(); } });
+      break;
+    case "sheetDeskWallUse": d.useWallpaper = !d.useWallpaper; renderSheet(); break;
+    case "sheetDeskLink": api("desk.openLink", { token: d.token }); break;
+    case "sheetDeskLook": api("desk.look", { token: d.token, screen: d.screen, wallpaper: !!d.useWallpaper }); break;
+    case "sheetDeskApply": applyDesk(); break;
     case "sheetRestore":
       a.disabled = true;
       api("backup.restore", { file: d.file }).catch(() => { a.disabled = false; });
@@ -1844,6 +2141,36 @@ function onSheetAction(a) {
 }
 
 $("sheet").addEventListener("mousedown", (e) => { if (e.target === e.currentTarget) closeSheet(); });
+
+// the export and import sheets keep what's chosen in their data, and read the host again when the
+// desktop or the screen changes
+function onDeskField(e) {
+  if (!sheet) return;
+  const el = e.target;
+  const d = sheet.data;
+  if (el.dataset.deskSet !== undefined) {
+    const keys = new Set(d.choice.settings[el.dataset.deskSet] || []);
+    el.checked ? keys.add(el.value) : keys.delete(el.value);
+    d.choice.settings[el.dataset.deskSet] = [...keys];
+    return;
+  }
+  const k = el.dataset.desk;
+  if (!k) return;
+  if (k === "importScreen") {
+    if (e.type !== "change") return;
+    d.screen = el.value;
+    call("desk.screen", { token: d.token, screen: el.value }).catch(() => {});
+    return;
+  }
+  if (k === "source" || k === "screen") {
+    if (e.type === "change") openDeskExport(k === "source" ? el.value : d.choice.source, k === "screen" ? el.value : null);
+    return;
+  }
+  d.choice[k] = el.type === "checkbox" ? el.checked : el.value;
+  if (el.type === "checkbox") { const err = $("desk-error"); if (err) err.hidden = true; }
+}
+$("sheet").addEventListener("input", onDeskField);
+$("sheet").addEventListener("change", onDeskField);
 
 $("sheet").addEventListener("change", (e) => {
   const input = e.target.closest(".lay-name");
@@ -1895,8 +2222,8 @@ document.addEventListener("drop", (e) => {
   e.preventDefault();
   dragDepth = 0;
   document.body.classList.remove("dropping");
-  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => /\.(fwz|zip|fwtheme)$/i.test(f.name));
-  if (!files.length) return toast(t("只能安裝 .fwz 組件或 .fwtheme 主題檔案"));
+  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => /\.(fwz|zip|fwtheme|fwdesk)$/i.test(f.name));
+  if (!files.length) return toast(t("只能打開 .fwz 組件、.fwtheme 主題或 .fwdesk 桌面方案檔案"));
   host.postMessageWithAdditionalObjects({ m: "package.drop" }, files);
 });
 

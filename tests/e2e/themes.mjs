@@ -1,4 +1,4 @@
-// 2.0 stage 2c, the theme market: themes from a widget market install, apply, update, go into
+// 2.0 stage 2c, the theme market: themes from a FullWidget market install, apply, update, go into
 // backups and come out again, in the real app.
 //   node tests/e2e/themes.mjs [market folder]
 // The market is a checkout of the market repository with themes (default: market-test/, the
@@ -61,12 +61,12 @@ const themesDir = path.join(p.dir, "themes");
 
 // ── the market's themes in the control center ──
 console.log("== installing from the market");
-let cc = await p.control("online");
+let cc = await p.control("market");
 await until("the market list", () => cc.eval("!!(market && market.themes)"));
-await cc.eval(`document.querySelector('[data-action=cat][data-cat=themes]').click(), true`);
+await cc.eval(`document.querySelector('[data-action=mtab][data-tab=themes]').click(), true`);
 const cards = await until("theme cards", () => cc.eval(`(() => { const c = [...document.querySelectorAll('[data-key^="mt-"]')]; return c.length === 2 && c.every((x) => x.querySelector('img') && x.querySelector('img').complete && x.querySelector('img').naturalWidth > 0) ? c.map((x) => x.dataset.key) : null; })()`));
-check(same(cards.sort(), ["mt-hmgvibe.midnight", "mt-hmgvibe.sakura"]), "添加組件 → 線上 → 主題 shows both, with their pictures", cards);
-check(await cc.eval(`!document.querySelector('[data-key^="m-fullwidget"],[data-key^="m-hmgvibe"]')`), "and only themes under that chip");
+check(same(cards.sort(), ["mt-hmgvibe.midnight", "mt-hmgvibe.sakura"]), "FullWidget 市場 → 主題 shows both, with their pictures", cards);
+check(await cc.eval(`!document.querySelector('[data-key^="m-fullwidget"],[data-key^="m-hmgvibe"]')`), "and only themes in that tab");
 
 await cc.eval(`document.querySelector('[data-action=mTheme][data-id="hmgvibe.sakura"]').click(), true`);
 await until("sakura installed", () => cc.eval(`S.themes.some((t) => t.id === "hmgvibe.sakura")`));
@@ -119,10 +119,10 @@ check(true, "the update check finds the newer theme (and tells from the tray)");
 const told = (await p.savedConfig()).widgetUpdatesNotified;
 check(told["theme:hmgvibe.sakura"] === "1.0.1", "once per version", told);
 cc.close();
-cc = await p.control("online");
+cc = await p.control("market");
 await cc.eval(`loadMarket(true), true`);
 await until("the update button", () => cc.eval(`!!document.querySelector('[data-action=mTheme][data-id="hmgvibe.sakura"]') && document.querySelector('[data-action=mTheme][data-id="hmgvibe.sakura"]').textContent.includes("1.0.1")`));
-check(await cc.eval(`!!document.querySelector('.source .badge')`), "the 線上 tab counts it");
+check(await cc.eval(`!!document.querySelector('.market-tabs [data-tab=themes] .badge') && document.getElementById('count-market').textContent === "1"`), "the 主題 tab and FullWidget 市場 in the sidebar count it");
 await cc.eval(`document.querySelector('[data-action=mTheme][data-id="hmgvibe.sakura"]').click(), true`);
 c = await until("the newer sakura in use", async () => { const x = await look(countdown); return x.accent === "#1f7a5c" ? x : null; });
 check(JSON.parse(fs.readFileSync(path.join(themesDir, "hmgvibe.sakura", "theme.json"), "utf8")).version === "1.0.1", "the update replaced it, and the widgets changed at once", c);

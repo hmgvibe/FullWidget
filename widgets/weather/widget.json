@@ -11,7 +11,7 @@
   "size": { "width": 320, "height": 200, "minWidth": 200, "minHeight": 110, "maxWidth": 800, "maxHeight": 500, "grow": 1 },
   "permissions": ["network:api.open-meteo.com", "network:geocoding-api.open-meteo.com", "network:get.geojs.io"],
   "settings": [
-    { "key": "city", "type": "text", "label": { "zh-TW": "城市", "zh-CN": "城市", "en": "City" }, "default": "",
+    { "key": "city", "private": true, "type": "text", "label": { "zh-TW": "城市", "zh-CN": "城市", "en": "City" }, "default": "",
       "placeholder": { "zh-TW": "留空：按網絡位置自動定位", "zh-CN": "留空：按网络位置自动定位", "en": "Empty: locate from your network" } },
     { "key": "unit", "type": "select", "label": { "zh-TW": "溫度單位", "zh-CN": "温度单位", "en": "Unit" }, "default": "celsius",
       "options": [ { "value": "celsius", "label": "°C" }, { "value": "fahrenheit", "label": "°F" } ] }

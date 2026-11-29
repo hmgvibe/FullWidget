@@ -56,15 +56,18 @@
     if ("opacity" in layer) out.push(`--w-opacity:${f(clamp(layer.opacity, 0.1, 1, 1))}`);
     return `:root{${out.join(";")};}`;
   }
-  /** What the app sends a page for a theme: a built-in id, or a custom theme as above. */
-  async function themeInfo(theme) {
+  /** What the app sends a page for a theme: a built-in id, or a custom theme as above. `look`:
+      one widget's own appearance values on top (FullWidget's desk preview). */
+  async function themeInfo(theme, look) {
+    const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k in DEFAULTS));
     if (typeof theme === "string") {
       const id = THEMES[theme] ? theme : "instrument";
-      return { theme: id, themeBase: id, themeId: id, themeHref: abs(`sdk/themes/${id}/theme.css`), themeHref2: "", themeCss: THEMES[id] };
+      if (!Object.keys(pick(look)).length)
+        return { theme: id, themeBase: id, themeId: id, themeHref: abs(`sdk/themes/${id}/theme.css`), themeHref2: "", themeCss: THEMES[id] };
+      theme = { id, base: id, appearance: {} };
     }
     const base = theme.base && THEMES[theme.base] ? theme.base : null;
-    const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k in DEFAULTS));
-    const layer = { ...(base ? pick(await valuesOf(base)) : {}), ...pick(theme.appearance) };
+    const layer = { ...(base ? pick(await valuesOf(base)) : {}), ...pick(theme.appearance), ...pick(look) };
     return {
       theme: base || theme.id, themeBase: base || "", themeId: theme.id,
       themeHref: base ? abs(`sdk/themes/${base}/theme.css`) : theme.href || "data:text/css,",
@@ -79,7 +82,8 @@
    * settings (overrides), size {width, height} in CSS px,
    * root (where widgets/ and sdk/ are; default: this page's folder), head (extra HTML placed in
    * the widget's <head> before anything else, e.g. a fixed clock for the promo video),
-   * storage (starting contents, kept in memory only), calls (more host calls: { "system.subscribe": fn }).
+   * storage (starting contents, kept in memory only), calls (more host calls: { "system.subscribe": fn }),
+   * look (this widget's own appearance values) and css (its own CSS), as a widget set up in the app has them.
    * Returns { setTheme(theme), setLook(css), send(event, data) }.
    */
   async function mount(frame, options) {
@@ -103,8 +107,8 @@
     let theme = options.theme || "instrument";
     let look = "";
     const appearance = async () => ({
-      ...(await themeInfo(theme)), style: "transparent", shadow: false, margin: 0,
-      userCss: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" + look, values: {},
+      ...(await themeInfo(theme, options.look)), style: "transparent", shadow: false, margin: 0,
+      userCss: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" + (options.css || "") + look, values: {},
     });
     const boot = {
       hostVersion: "site", instanceId: id, widgetId: manifest.id, widgetVersion: manifest.version,
@@ -137,10 +141,14 @@
       }).then((r) => deliver({ id: msg.id, r }), (e) => deliver({ id: msg.id, e: e.message }));
     };
 
-    // the widget's side: chrome.webview, the way WebView2 provides it in the app
+    // the widget's side: chrome.webview, the way WebView2 provides it in the app. Inside FullWidget
+    // (its desk preview) WebView2 puts its own chrome.webview in frames too, a moment later: this
+    // one is fixed in place so the widget talks to this page, not to the app.
     const shim = `<script>(function(){var host=parent.__fwHosts[${JSON.stringify(id)}],ls=[];
-      window.chrome=window.chrome||{};window.chrome.webview={postMessage:function(m){host(JSON.parse(JSON.stringify(m)))},
+      var wv={postMessage:function(m){host(JSON.parse(JSON.stringify(m)))},
       addEventListener:function(t,f){if(t==="message")ls.push(f)},removeEventListener:function(t,f){ls=ls.filter(function(x){return x!==f})}};
+      window.chrome=window.chrome||{};
+      try{Object.defineProperty(window.chrome,"webview",{get:function(){return wv},set:function(){},enumerable:true,configurable:false})}catch(e){window.chrome.webview=wv}
       window.__fwDeliver=function(m){ls.forEach(function(f){f({data:m})})};})();<\/script>`;
     const a = boot.appearance;
     const head = (options.head || "") + `<base href="${base}">` +

@@ -43,6 +43,8 @@
     <None Include="..\..\widgets\**" LinkBase="widgets" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\ui\**" LinkBase="ui" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\templates\**" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the website's widget host, which shows a desk before it's applied (Windows/DeskPreview.cs) -->
+    <None Include="..\..\site\widget-host.js" Link="site\widget-host.js" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\組件開發指南.md" Link="docs\組件開發指南.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\组件开发指南.md" Link="docs\组件开发指南.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\widget-guide.en.md" Link="docs\widget-guide.en.md" CopyToOutputDirectory="PreserveNewest" />
