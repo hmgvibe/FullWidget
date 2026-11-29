@@ -296,7 +296,7 @@ declare namespace FullWidget {
 
     /**
      * When the computer wakes from sleep or the internet comes back, once Windows says the
-     * internet can be reached: a good moment to fetch again. Since FullWidget 1.5.1.
+     * internet can be reached: a good moment to fetch again. Since FullWidget 1.6.0.
      */
     onWake(listener: (info: WakeInfo) => void): () => void;
 
@@ -305,7 +305,7 @@ declare namespace FullWidget {
      * `every` ms. load() returns false, or throws, when it couldn't get the data: then it goes
      * again after 1, 2, 5, 10, then every 15 minutes (never later than `every`). On waking up or
      * when the internet comes back, it goes at once if the last try failed or `every` has passed.
-     * Since FullWidget 1.5.1.
+     * Since FullWidget 1.6.0.
      */
     keepFresh(load: () => unknown | Promise<unknown>, options?: KeepFreshOptions): KeepFresh;
 

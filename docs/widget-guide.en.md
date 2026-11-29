@@ -434,7 +434,7 @@ const fresh = widget.keepFresh(load, {
 widget.settings.onChange(() => fresh.run());
 ```
 
-`load()` returning `false` or throwing means it didn't get the data. `fresh.stop()` stops it. Since FullWidget 1.5.1.
+`load()` returning `false` or throwing means it didn't get the data. `fresh.stop()` stops it. Since FullWidget 1.6.0.
 
 ### Opening links: `widget.shell.open` (needs `shell.open`)
 
