@@ -98,6 +98,20 @@ static class Strings
     public static string PackageFilter => T("FullWidget 組件 (*.fwz)|*.fwz;*.dwz|Zip 壓縮檔 (*.zip)|*.zip", "FullWidget 组件 (*.fwz)|*.fwz;*.dwz|Zip 压缩文件 (*.zip)|*.zip", "FullWidget widget (*.fwz)|*.fwz;*.dwz|Zip archive (*.zip)|*.zip");
     public static string ExportTitle => T("匯出組件", "导出组件", "Export widget");
     public static string ExportFilter => T("FullWidget 組件 (*.fwz)|*.fwz", "FullWidget 组件 (*.fwz)|*.fwz", "FullWidget widget (*.fwz)|*.fwz");
+
+    // ── backups (Core/Backup.cs) ──
+    public static string BackupTitle => T("備份到檔案", "备份到文件", "Back up to a file");
+    public static string RestoreTitle => T("選擇要還原的備份", "选择要还原的备份", "Choose a backup to restore");
+    public static string BackupFilter => T("FullWidget 備份 (*.fwbackup)|*.fwbackup", "FullWidget 备份 (*.fwbackup)|*.fwbackup", "FullWidget backup (*.fwbackup)|*.fwbackup");
+    public static string NotABackup => T("這不是 FullWidget 的備份檔案，或者檔案壞了。", "这不是 FullWidget 的备份文件，或者文件坏了。", "That isn't a FullWidget backup, or the file is damaged.");
+    public static string BackupFailed => T("沒有備份成功：{0}", "没有备份成功：{0}", "The backup didn't work: {0}");
+    public static string Restored(string file) => string.Format(T("已從備份「{0}」還原。還原前的樣子也備份了一份，在控制中心的設定裏。", "已从备份“{0}”还原。还原前的样子也备份了一份，在控制中心的设置里。", "Restored from \"{0}\". What you had before was backed up too: see Settings in the Control Center."), file);
+    public static string RestoreFailed => T("沒有還原成功，設定和組件都沒有改變。", "没有还原成功，设置和组件都没有改变。", "The restore didn't work; nothing was changed.");
+
+    // ── layouts (App.SwitchLayout) ──
+    public static string Layouts => T("佈局方案", "布局方案", "Layouts");
+    public static string LayoutNameTaken => T("已經有同名的方案了", "已经有同名的方案了", "There's a layout with that name already");
+    public static string LayoutNameEmpty => T("給方案取個名字吧", "给方案取个名字吧", "Give the layout a name");
     public static string FwzTypeName => T("FullWidget 組件", "FullWidget 组件", "FullWidget widget");
     public static string Allow => T("允許", "允许", "Allow");
 

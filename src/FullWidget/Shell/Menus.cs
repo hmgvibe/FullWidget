@@ -104,10 +104,17 @@ static class Menus
             Sub(Strings.AddWidget, null, add),
             Sub(Strings.MyWidgets, windows.Count.ToString(), mine),
             Sub(Strings.Theme, Themes.Get(cfg.ThemeId).DisplayName, themes),
+        };
+        // layouts, once there are some
+        if (cfg.Layouts.Count > 0)
+            list.Add(Sub(Strings.Layouts, cfg.Layouts.FirstOrDefault(l => l.Id == cfg.ActiveLayout)?.Name,
+                cfg.Layouts.Select(l => Check(l.Name, l.Id == cfg.ActiveLayout, () => app.SwitchLayout(l.Id))).ToList()));
+        list.AddRange(new[]
+        {
             Sep,
             Item(Strings.SettingsEllipsis, () => app.OpenControlCenter(page: "settings")),
             Item(Strings.Exit, app.ExitThread),
-        };
+        });
         // a new version: offered just under the header
         if (app.Updater.Available is { } v) list.Insert(2, Item(Strings.UpdateTo(v), () => app.OpenControlCenter(page: "settings")));
         return list;

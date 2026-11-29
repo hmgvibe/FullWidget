@@ -27,6 +27,15 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             hideAll = cfg.HideAll,
             pauseFullscreen = cfg.PauseOnFullscreen,
             hotkeys = app.Keys?.Status(),
+            layouts = cfg.Layouts.Select(l => new
+            {
+                id = l.Id,
+                name = l.Name,
+                // how many are on in it (the one in use: on the desktop now)
+                on = l.Id == cfg.ActiveLayout ? cfg.Instances.Count(i => !i.Off) : cfg.Instances.Count(i => l.Widgets.TryGetValue(i.Id, out var s) && !s.Off),
+            }),
+            activeLayout = cfg.ActiveLayout,
+            backupDir = Backup.SafetyDir,
             update = app.Updater.State(),
             widgetUpdateAuto = cfg.WidgetUpdateCheck,
             plugins = app.Plugins.State(),
@@ -272,6 +281,36 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "app.widgetUpdateAuto": app.Market.SetAuto(On()); break;
             case "app.updatePage": app.Updater.OpenPage(); break;
             case "app.hotkeysPause": app.Keys?.Pause(On()); break;
+
+            case "layout.create": return Done(new { id = app.CreateLayout(Req(p, "name")).Id });
+            case "layout.switch": app.SwitchLayout(Req(p, "id")); break;
+            case "layout.rename": app.RenameLayout(Req(p, "id"), Req(p, "name")); break;
+            case "layout.delete": app.DeleteLayout(Req(p, "id")); break;
+
+            case "backup.create":
+            {
+                var file = window?.PickBackupFile(Backup.DefaultName());
+                if (file == null) return Done(null);
+                try { app.CreateBackup(file); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new BridgeException(string.Format(Strings.BackupFailed, ex.Message)); }
+                return Done(new { path = file, name = Path.GetFileName(file) });
+            }
+            case "backup.pick": // a backup to restore: what it holds, for the user to confirm
+            {
+                var file = window?.PickBackup();
+                if (file == null) return Done(null);
+                var s = Backup.Inspect(file, id => app.Catalog.Find(id)?.DisplayName);
+                return Done(new
+                {
+                    file = s.File, name = Path.GetFileName(s.File), created = s.Created.ToUnixTimeMilliseconds(), version = s.Version,
+                    widgets = s.Widgets, off = s.Off, names = s.Names, saved = s.Saved, ownWidgets = s.OwnWidgets, plugins = s.Plugins, bytes = s.Bytes,
+                });
+            }
+            case "backup.restore": app.RestoreBackup(Req(p, "file")); break;
+            case "backup.folder":
+                Directory.CreateDirectory(Backup.SafetyDir);
+                Process.Start("explorer.exe", $"\"{Backup.SafetyDir}\"");
+                break;
             case "app.lockAll": app.SetAllLocked(On()); break;
             case "app.editMode": app.SetEditMode(On()); break;
             case "app.rescan": app.RescanWidgets(); break;

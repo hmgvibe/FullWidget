@@ -127,6 +127,32 @@ sealed class ControlCenter : Form
         return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
     }
 
+    /// Where to write a backup (Core/Backup.cs).
+    public string? PickBackupFile(string fileName)
+    {
+        using var d = new SaveFileDialog
+        {
+            Title = Strings.BackupTitle,
+            Filter = Strings.BackupFilter,
+            FileName = fileName,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            OverwritePrompt = true,
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
+    /// A backup to restore.
+    public string? PickBackup()
+    {
+        using var d = new OpenFileDialog
+        {
+            Title = Strings.RestoreTitle,
+            Filter = Strings.BackupFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+    }
+
     public string? PickExportFile(string fileName)
     {
         using var d = new SaveFileDialog

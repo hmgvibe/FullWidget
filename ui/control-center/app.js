@@ -272,11 +272,62 @@ function pageMine() {
   const off = list.filter((i) => i.off).length;
   const count = off ? t("桌面上有 {n} 個，{m} 個已關閉", { n: list.length - off, m: off }) : t("桌面上有 {n} 個", { n: list.length });
   return `<div class="page-head" data-key="h-mine"><h1>${t("我的組件")}<span class="sub">${count}</span></h1>
+      ${layoutBar()}
       <button class="btn" data-action="goto" data-page="add">${t("＋ 添加組件")}</button></div>
     <div class="mine stagger" data-key="mine">
       <div class="list scroll" style="--i:0"><div class="list-mark"></div>${items}</div>
       <section class="editor" style="--i:1">${editor(inst, nm[inst.id])}</section>
     </div>`;
+}
+
+// ───────────────────────── layouts (App.SwitchLayout) ─────────────────────────
+
+/** The layouts as tabs above the list; before there are any, one button to start. */
+function layoutBar() {
+  const list = S.layouts || [];
+  if (!list.length) {
+    return `<button class="btn quiet layout-start" data-action="layoutNew" title="${esc(t("把現在的桌面存成一個方案，之後再建別的方案，一鍵或用快捷鍵切換。"))}">${t("存成佈局方案…")}</button>`;
+  }
+  return `<div class="layouts" role="tablist" aria-label="${esc(t("佈局方案"))}">
+      ${list.map((l) => `<button class="lay${l.id === S.activeLayout ? " on" : ""}" role="tab" aria-selected="${l.id === S.activeLayout}" data-action="layoutSwitch" data-id="${l.id}" title="${esc(t("{n} 個組件", { n: l.on }))}">${esc(l.name)}</button>`).join("")}
+      <button class="lay icon" data-action="layoutNew" aria-label="${esc(t("新佈局方案"))}" title="${esc(t("新佈局方案"))}">＋</button>
+      <button class="lay icon" data-action="layoutManage" aria-label="${esc(t("管理佈局方案"))}" title="${esc(t("管理佈局方案"))}">⋯</button>
+    </div>`;
+}
+
+function sheetLayoutNew() {
+  const first = !(S.layouts || []).length;
+  return `<div class="sheet-head"><div><h2 id="sheet-title">${first ? t("把現在的桌面存成佈局方案") : t("新佈局方案")}</h2></div></div>
+    <div class="sheet-body">
+      <label class="field-label" for="new-name">${t("名稱")}</label>
+      <input class="field wide" id="new-name" maxlength="24" placeholder="${esc(first ? t("例如：工作") : t("例如：遊戲"))}" autocomplete="off" spellcheck="false" autofocus>
+      <p class="fine">${first
+        ? t("存好之後可以再建別的方案，例如玩遊戲時只留效能監控。在這裏、托盤選單或用快捷鍵切換。")
+        : t("新方案從現在的桌面開始。之後在這個方案裏開關、移動、添加組件，都只記在這個方案裏；切回別的方案，就回到它的樣子。")}</p>
+      <p class="sheet-error" id="new-error" hidden></p>
+    </div>
+    <div class="sheet-foot"><span class="file"></span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn primary" data-action="sheetLayoutCreate">${t("建立")}</button></div>`;
+}
+
+function sheetLayoutManage() {
+  const list = S.layouts || [];
+  if (!list.length) return "";
+  const rows = list.map((l) => `<div class="lay-row" data-key="lay-${l.id}">
+      <input class="field lay-name" data-id="${l.id}" maxlength="24" value="${esc(l.name)}" aria-label="${esc(t("名稱"))}" autocomplete="off" spellcheck="false">
+      <span class="lay-meta">${l.id === S.activeLayout ? t("使用中") + " · " : ""}${t("{n} 個組件", { n: l.on })}</span>
+      <button class="btn small quiet danger" data-action="sheetLayoutDelete" data-id="${l.id}">${t("刪除")}</button>
+    </div>`).join("");
+  return `<div class="sheet-head"><div><h2 id="sheet-title">${t("管理佈局方案")}</h2></div></div>
+    <div class="sheet-body">
+      <div class="lay-list">${rows}</div>
+      <p class="sheet-error" id="new-error" hidden></p>
+      <p class="fine">${t("刪除方案不會動到桌面上的組件。每個方案的快捷鍵在「設定 → 快捷鍵」。")}</p>
+    </div>
+    <div class="sheet-foot"><span class="file"></span>
+      <button class="btn quiet" data-action="sheetShortcuts">${t("設定快捷鍵")}</button>
+      <button class="btn primary" data-action="sheetCancel">${t("完成")}</button></div>`;
 }
 
 function editor(i, name) {
@@ -655,6 +706,15 @@ function pageSettings() {
         ${row("顯示／隱藏全部組件", "在任何地方按下都能切換。", hotkeyCtl("toggleAll"), { key: "hk-all", stack: true })}
         ${row("叫出便籤", "便籤會來到最前面，直接打字；再按一次或點別處就回去。桌面上沒有便籤時會新增一張。", hotkeyCtl("notes"), { key: "hk-notes", stack: true })}
         ${row("叫出待辦清單", "待辦清單會來到最前面，直接輸入新的一項；再按一次或點別處就回去。桌面上沒有待辦清單時會新增一個。", hotkeyCtl("todo"), { key: "hk-todo", stack: true })}
+        ${(S.layouts || []).length ? row("切換到下一個佈局方案", "依次換到下一個方案。", hotkeyCtl("nextLayout"), { key: "hk-next", stack: true }) : ""}
+        ${(S.layouts || []).map((l) => row(t("切換到「{name}」", { name: l.name }), "", hotkeyCtl("layout:" + l.id), { key: "hk-" + l.id, stack: true })).join("")}
+        <div class="group-title">${t("備份與還原")}</div>
+        ${row("備份", S.store
+          ? "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。Microsoft Store 版解除安裝時資料會一起刪掉，換電腦或重裝前先備份。"
+          : "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。換電腦或重裝時用它還原。",
+          `<button class="btn small" data-action="backupCreate">${t("備份到檔案…")}</button>`, { key: "backup" })}
+        ${row("還原", "用備份檔案換掉現在的設定和組件，FullWidget 會重新啟動。換掉之前，現在的樣子會先自動備份一份。",
+          `<button class="btn small" data-action="backupRestore">${t("從檔案還原…")}</button><button class="btn small quiet" data-action="backupFolder">${t("還原前的備份")}</button>`, { key: "restore" })}
         <div class="group-title">${t("效能")}</div>
         ${row("全螢幕時暫停", "玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", control({ key: "pauseFullscreen", type: "toggle", label: "全螢幕時暫停" }, S.pauseFullscreen, "app"), { key: "pausefs" })}
         ${row("低資源模式", "關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", control({ key: "lowResource", type: "toggle", label: "低資源模式" }, S.lowResource, "app") , { key: "low" })}
@@ -860,8 +920,16 @@ function stopRecording() {
   render();
 }
 
+function hotkeyName(action) {
+  if (action.startsWith("layout:")) {
+    const l = (S.layouts || []).find((x) => "layout:" + x.id === action);
+    return t("切換到「{name}」", { name: l ? l.name : "" });
+  }
+  return t({ notes: "叫出便籤", todo: "叫出待辦清單", nextLayout: "切換到下一個佈局方案" }[action] || "顯示／隱藏全部組件");
+}
+
 function saveHotkey(action, keys) {
-  const name = t({ notes: "叫出便籤", todo: "叫出待辦清單" }[action] || "顯示／隱藏全部組件");
+  const name = hotkeyName(action);
   api("app.hotkey", { action, keys })
     .then(() => toast(keys ? t("「{name}」改成 {keys}", { name, keys }) : t("已關閉「{name}」", { name })))
     .catch(() => {})
@@ -1260,6 +1328,20 @@ function onAction(a) {
     case "pluginStop": api("plugin.stop", { name: a.dataset.name }); break;
     case "rescan": api("app.rescan").then(() => toast(t("已重新掃描組件目錄"))); break;
     case "restart": api("app.restart"); break;
+    case "layoutNew": openSheet("layoutNew", {}); break;
+    case "layoutManage": openSheet("layoutManage", {}); break;
+    case "layoutSwitch": {
+      const l = (S.layouts || []).find((x) => x.id === a.dataset.id);
+      if (l && l.id !== S.activeLayout) api("layout.switch", { id: l.id }).then(() => toast(t("換成「{name}」了", { name: l.name })));
+      break;
+    }
+    case "backupCreate":
+      api("backup.create").then((r) => {
+        if (r) toast(t("已備份到「{name}」", { name: r.name }), t("打開位置"), () => api("app.reveal", { path: r.path }));
+      }).catch(() => {});
+      break;
+    case "backupRestore": api("backup.pick").then((r) => { if (r) openSheet("restore", r); }).catch(() => {}); break;
+    case "backupFolder": api("backup.folder"); break;
     case "updateCheck": api("app.updateCheck").catch(() => {}); break;
     case "updateInstall": api("app.updateInstall").catch(() => {}); break;
     case "updateCancel": api("app.updateCancel").catch(() => {}); break;
@@ -1283,7 +1365,29 @@ function closeSheet() {
   renderSheet();
 }
 
-const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet };
+const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet,
+  layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore };
+
+/** Restoring a backup: what it holds, and that it replaces what's here. */
+function sheetRestore(d) {
+  const when = new Intl.DateTimeFormat(LANG === "en" ? "en" : LANG, { dateStyle: "medium", timeStyle: "short" }).format(d.created);
+  const facts = [
+    t("{n} 個組件", { n: d.widgets }) + (d.off ? t("（{m} 個已關閉）", { m: d.off }) : ""),
+    d.saved ? t("{n} 個組件保存的內容", { n: d.saved }) : "",
+    d.ownWidgets ? t("{n} 個自己裝的組件", { n: d.ownWidgets }) : "",
+    d.plugins ? t("{n} 個插件", { n: d.plugins }) : "",
+  ].filter(Boolean);
+  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${t("從這個備份還原？")}</h2>
+      <div class="meta"><span class="num">${esc(when)}</span>${d.version ? ` · FullWidget <span class="num">${esc(d.version)}</span>` : ""}</div></div></div>
+    <div class="sheet-body">
+      <ul class="facts">${facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
+      ${d.names.length ? `<p class="desc">${esc(list(d.names))}${d.widgets - d.off > d.names.length ? "…" : ""}</p>` : ""}
+      <p class="fine">${t("現在的設定、組件和它們保存的內容都會被換掉，FullWidget 會重新啟動。換掉之前會先自動備份一份；想回到現在的樣子，可以再從那份還原。")}</p>
+    </div>
+    <div class="sheet-foot"><span class="file num" title="${esc(d.file)}">${esc(d.name)}</span>
+      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
+      <button class="btn primary" data-action="sheetRestore">${t("還原並重新啟動")}</button></div>`;
+}
 
 function renderSheet() {
   const box = $("sheet");
@@ -1406,6 +1510,36 @@ function onSheetAction(a) {
       renderSheet();
       api("plugin.allow", { name: d.name }).then(() => toast(t("已允許「{name}」", { name: d.title })));
       break;
+    case "sheetLayoutCreate": {
+      const input = $("new-name");
+      const name = input.value.trim();
+      const err = $("new-error");
+      if (!name) { input.focus(); return; }
+      a.disabled = true;
+      call("layout.create", { name })
+        .then(() => { sheet = null; renderSheet(); toast(t("已建立「{name}」，現在用的就是它", { name })); })
+        .catch((e) => { a.disabled = false; err.textContent = e.message; err.hidden = false; input.focus(); });
+      break;
+    }
+    case "sheetLayoutDelete": {
+      if (!a.classList.contains("confirm")) {
+        a.classList.add("confirm");
+        a.textContent = t("再按一次刪除");
+        setTimeout(() => { if (a.isConnected) { a.classList.remove("confirm"); a.textContent = t("刪除"); } }, 3000);
+        return;
+      }
+      const l = (S.layouts || []).find((x) => x.id === a.dataset.id);
+      api("layout.delete", { id: a.dataset.id }).then(() => {
+        if (l) toast(t("已刪除「{name}」", { name: l.name }));
+        if (!(S.layouts || []).some((x) => x.id !== a.dataset.id)) closeSheet();
+      });
+      break;
+    }
+    case "sheetShortcuts": closeSheet(); go("settings"); break;
+    case "sheetRestore":
+      a.disabled = true;
+      api("backup.restore", { file: d.file }).catch(() => { a.disabled = false; });
+      break;
     case "sheetPluginCreate": {
       const input = $("new-name");
       const title = input.value.trim();
@@ -1435,10 +1569,23 @@ function onSheetAction(a) {
 
 $("sheet").addEventListener("mousedown", (e) => { if (e.target === e.currentTarget) closeSheet(); });
 
+$("sheet").addEventListener("change", (e) => {
+  const input = e.target.closest(".lay-name");
+  if (!input) return;
+  const l = (S.layouts || []).find((x) => x.id === input.dataset.id);
+  const name = input.value.trim();
+  const err = $("new-error");
+  if (!l || name === l.name) return;
+  call("layout.rename", { id: l.id, name })
+    .then(() => { if (err) err.hidden = true; })
+    .catch((x) => { input.value = l.name; if (err) { err.textContent = x.message; err.hidden = false; } });
+});
+
 document.addEventListener("keydown", (e) => {
   if (!sheet) return;
   if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
   else if (e.key === "Enter" && e.target.id === "new-name") { e.preventDefault(); document.querySelector("#sheet .sheet-foot .btn.primary").click(); }
+  else if (e.key === "Enter" && e.target.classList.contains("lay-name")) { e.preventDefault(); e.target.blur(); }
   else if (e.key === "Tab") {
     // keep focus inside the dialog
     const f = [...$("sheet").querySelectorAll("button:not([disabled]), input")];

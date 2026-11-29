@@ -42,6 +42,28 @@ sealed class AppConfig
     /// Plugins the user allowed to run: name → SHA-256 of the plugin.json they saw (Core/Plugins.cs).
     public Dictionary<string, string> PluginApprovals { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public List<InstanceConfig> Instances { get; set; } = new();
+    /// Layouts ("work", "games", "clean"…): which widgets are on and where (App.SwitchLayout).
+    public List<LayoutConfig> Layouts { get; set; } = new();
+    /// The layout in use: what changes on the desktop belongs to it. Null when none is.
+    public string? ActiveLayout { get; set; }
+}
+
+/// A layout: for each widget instance, on or off, and its place and size.
+sealed class LayoutConfig
+{
+    public string Id { get; set; } = InstanceConfig.NewId();
+    public string Name { get; set; } = "";
+    /// By instance id. A widget added after the layout was last used isn't here: it's off in it.
+    public Dictionary<string, LayoutSpot> Widgets { get; set; } = new();
+}
+
+sealed class LayoutSpot
+{
+    public bool Off { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
 }
 
 /// One widget placed on the desktop. Several instances may share a widget type.

@@ -496,3 +496,22 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .official { display: inline-block; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 11px; line-height: 17px; font-weight: 600; vertical-align: 1px; }
 .by .official, .meta .official { margin-left: 0; }
 .plugin-card .perm code { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: rgba(127, 127, 127, 0.14); font: 11.5px var(--num); }
+
+/* ── layouts (My widgets): tabs beside the title ── */
+.page-head .layouts, .page-head .layout-start { margin-left: auto; }
+.layouts { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px; border-radius: var(--r-sm); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.layouts .lay { flex: none; height: 26px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 13px var(--text); white-space: nowrap; cursor: pointer; transition: color 0.15s, background 0.15s; }
+.layouts .lay:hover { color: var(--fg); background: rgba(255, 255, 255, 0.05); }
+.layouts .lay.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.layouts .lay.icon { padding: 0 8px; color: var(--faint); }
+.layouts .lay.icon:hover { color: var(--fg); }
+.lay-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; }
+.lay-row { display: flex; align-items: center; gap: 10px; }
+.lay-row .lay-name { flex: 1; min-width: 0; }
+.lay-row .lay-meta { flex: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.lay-row .btn.danger { min-width: 7.2em; }
+
+/* ── restoring a backup: what it holds ── */
+.sheet-body .facts { margin: 4px 0 10px; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sheet-body .facts li { position: relative; padding-left: 16px; font-size: 13.5px; }
+.sheet-body .facts li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

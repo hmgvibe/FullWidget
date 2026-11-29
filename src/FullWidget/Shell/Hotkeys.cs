@@ -14,7 +14,11 @@ sealed class Hotkeys : NativeWindow, IDisposable
     public const string Notes = "notes";
     /// Bring the to-do list to the front to add an item.
     public const string Todo = "todo";
-    public static readonly string[] Actions = { ToggleAll, Notes, Todo };
+    /// Switch to the next layout (App.SwitchLayout).
+    public const string NextLayout = "nextLayout";
+    /// A layout's own shortcut is "layout:" + its id.
+    public const string LayoutPrefix = "layout:";
+    public static readonly string[] Actions = { ToggleAll, Notes, Todo, NextLayout };
     public static Dictionary<string, string> Defaults() => new() { [ToggleAll] = "Ctrl+Alt+W", [Notes] = "Ctrl+Alt+N", [Todo] = "Ctrl+Alt+T" };
 
     const int WM_HOTKEY = 0x0312;
@@ -26,6 +30,8 @@ sealed class Hotkeys : NativeWindow, IDisposable
     readonly Action<string> run;
     readonly Dictionary<string, bool> taken = new();
     Dictionary<string, string> keys = new();
+    string[] actions = Actions; // and the layouts' own
+    int registered;             // ids 1…registered may be held
     bool paused;
 
     public Hotkeys(Action<string> run)
@@ -34,14 +40,18 @@ sealed class Hotkeys : NativeWindow, IDisposable
         CreateHandle(new CreateParams { Parent = new IntPtr(-3) }); // HWND_MESSAGE: no window, just messages
     }
 
-    /// Registers the given shortcuts, replacing the ones before.
-    public void Apply(Dictionary<string, string> map)
+    /// Registers the given shortcuts, replacing the ones before; `more` are actions besides the
+    /// fixed ones (the layouts').
+    public void Apply(Dictionary<string, string> map, IEnumerable<string>? more = null)
     {
+        actions = Actions.Concat(more ?? Enumerable.Empty<string>()).ToArray();
         // a shortcut that is new since the settings were saved gets its default ("" means turned off)
         var defaults = Defaults();
-        keys = Actions.ToDictionary(a => a, a => map.TryGetValue(a, out var k) ? k ?? "" : defaults.GetValueOrDefault(a, ""));
+        keys = actions.ToDictionary(a => a, a => map.TryGetValue(a, out var k) ? k ?? "" : defaults.GetValueOrDefault(a, ""));
         Register();
     }
+
+    public bool Knows(string action) => actions.Contains(action);
 
     /// While the control center records a new shortcut, the current ones must not fire.
     public void Pause(bool on)
@@ -52,7 +62,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     }
 
     /// For the control center: each shortcut's keys and whether it could be registered.
-    public object Status() => Actions.ToDictionary(a => a, a => new
+    public object Status() => actions.ToDictionary(a => a, a => new
     {
         keys = keys.GetValueOrDefault(a, ""),
         ok = !taken.GetValueOrDefault(a),
@@ -60,12 +70,14 @@ sealed class Hotkeys : NativeWindow, IDisposable
 
     void Register()
     {
-        for (int i = 0; i < Actions.Length; i++) UnregisterHotKey(Handle, i + 1);
+        for (int i = 1; i <= registered; i++) UnregisterHotKey(Handle, i);
+        registered = 0;
         taken.Clear();
         if (paused) return;
-        for (int i = 0; i < Actions.Length; i++)
+        registered = actions.Length;
+        for (int i = 0; i < actions.Length; i++)
         {
-            var a = Actions[i];
+            var a = actions[i];
             if (!TryParse(keys.GetValueOrDefault(a, ""), out var mods, out var vk)) continue;
             if (!RegisterHotKey(Handle, i + 1, mods | MOD_NOREPEAT, vk))
             {
@@ -77,9 +89,9 @@ sealed class Hotkeys : NativeWindow, IDisposable
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() is var id && id >= 1 && id <= Actions.Length)
+        if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() is var id && id >= 1 && id <= actions.Length)
         {
-            var a = Actions[id - 1];
+            var a = actions[id - 1];
             try { run(a); } catch (Exception ex) { Log.Error($"Shortcut {a} failed", ex); }
             return;
         }
@@ -124,7 +136,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
 
     public void Dispose()
     {
-        for (int i = 0; i < Actions.Length; i++) UnregisterHotKey(Handle, i + 1);
+        for (int i = 1; i <= registered; i++) UnregisterHotKey(Handle, i);
         DestroyHandle();
     }
 }

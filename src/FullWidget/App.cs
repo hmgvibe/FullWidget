@@ -186,8 +186,12 @@ sealed class App : ApplicationContext
     {
         try
         {
+            // a backup the user chose to restore, unpacked before the restart (Core/Backup.cs)
+            var restored = Backup.ApplyStaged(out bool restoreFailed);
             Config.Load();
             ApplyLanguage();
+            if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
+            else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
             Themes.Load();
             Packages.CleanStaging();
             AutoStart.Repair();
@@ -229,7 +233,7 @@ sealed class App : ApplicationContext
             foreach (var inst in Config.Data.Instances.ToList()) Open(inst);
             Log.Info($"Started with {windows.Count} widget(s)");
             Keys = new Hotkeys(RunShortcut);
-            Keys.Apply(Config.Data.Hotkeys);
+            ApplyKeys();
 
             if (Config.Data.DeveloperMode) StartHotReload();
 
@@ -343,15 +347,17 @@ sealed class App : ApplicationContext
         return copy;
     }
 
-    /// Turns a widget off (it leaves the desktop and stops, its settings and content kept) or on again.
-    public void SetOff(InstanceConfig inst, bool off)
+    /// Turns a widget off (it leaves the desktop and stops, its settings and content kept) or on
+    /// again. Its booked notifications are cancelled, except when a layout turns it off: a to-do
+    /// list's reminder should still come in the games layout.
+    public void SetOff(InstanceConfig inst, bool off, bool keepNotifications = false)
     {
         if (inst.Off == off) return;
         inst.Off = off;
         if (off)
         {
             if (windows.TryGetValue(inst.Id, out var w)) { w.Close(); windows.Remove(inst.Id); }
-            Notifier.Cancel(inst.Id, null);
+            if (!keepNotifications) Notifier.Cancel(inst.Id, null);
             Trim.Soon();
         }
         else Open(inst);
@@ -365,6 +371,7 @@ sealed class App : ApplicationContext
         if (windows.TryGetValue(inst.Id, out var w)) { w.Close(); windows.Remove(inst.Id); }
         Notifier.Cancel(inst.Id, null);
         Config.Data.Instances.Remove(inst);
+        foreach (var l in Config.Data.Layouts) l.Widgets.Remove(inst.Id);
         Storage.DeleteInstance(inst.Id);
         Backdrop.Delete(inst.Id);
         Config.SaveSoon();
@@ -649,7 +656,12 @@ sealed class App : ApplicationContext
         if (action == Hotkeys.ToggleAll) SetHideAll(!Config.Data.HideAll);
         else if (action == Hotkeys.Notes) Summon("fullwidget.notes");
         else if (action == Hotkeys.Todo) Summon("fullwidget.todo");
+        else if (action == Hotkeys.NextLayout) NextLayout();
+        else if (action.StartsWith(Hotkeys.LayoutPrefix)) SwitchLayout(action[Hotkeys.LayoutPrefix.Length..]);
     }
+
+    /// The shortcuts from the settings, with each layout's own.
+    void ApplyKeys() => Keys?.Apply(Config.Data.Hotkeys, Config.Data.Layouts.Select(l => Hotkeys.LayoutPrefix + l.Id));
 
     /// The notes and to-do shortcuts: the copy of the widget used last comes above everything,
     /// ready to type in; pressed again it goes back. With none on the desktop yet, one is added.
@@ -680,14 +692,126 @@ sealed class App : ApplicationContext
     /// Changes one shortcut; "" turns it off.
     public void SetShortcut(string action, string keys)
     {
-        if (!Hotkeys.Actions.Contains(action)) throw new BridgeException($"unknown shortcut '{action}'");
+        if (!Hotkeys.Actions.Contains(action) && Keys?.Knows(action) != true) throw new BridgeException($"unknown shortcut '{action}'");
         keys = keys.Trim();
         if (keys.Length > 0 && !Hotkeys.TryParse(keys, out _, out _)) throw new BridgeException(Strings.ShortcutInvalid);
         var other = Config.Data.Hotkeys.FirstOrDefault(kv => kv.Key != action && kv.Value.Equals(keys, StringComparison.OrdinalIgnoreCase));
         if (keys.Length > 0 && other.Key != null) throw new BridgeException(Strings.ShortcutInUse);
         Config.Data.Hotkeys[action] = keys;
-        Keys?.Apply(Config.Data.Hotkeys);
+        ApplyKeys();
         Config.SaveSoon();
+    }
+
+    // ───────────────────────── layouts ─────────────────────────
+    // A layout is which widgets are on and where. The one in use takes in whatever changes on the
+    // desktop (a widget turned on or off, moved, resized, added); switching to another one keeps
+    // that, then puts that one's widgets out.
+
+    LayoutConfig? Layout(string idOrName) =>
+        Config.Data.Layouts.FirstOrDefault(l => l.Id == idOrName) ?? Config.Data.Layouts.FirstOrDefault(l => l.Name.Equals(idOrName, StringComparison.OrdinalIgnoreCase));
+
+    /// How the desktop is now, as a layout's widgets.
+    Dictionary<string, LayoutSpot> Snapshot() => Config.Data.Instances.ToDictionary(i => i.Id, i => new LayoutSpot
+    {
+        Off = i.Off, X = i.X, Y = i.Y, Width = i.Width, Height = i.Height,
+    });
+
+    string CheckLayoutName(string name, LayoutConfig? except = null)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new BridgeException(Strings.LayoutNameEmpty);
+        if (name.Length > 24) name = name[..24];
+        if (Config.Data.Layouts.Any(l => l != except && l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) throw new BridgeException(Strings.LayoutNameTaken);
+        return name;
+    }
+
+    /// A new layout, starting as the desktop is now, and in use from now on.
+    public LayoutConfig CreateLayout(string name)
+    {
+        name = CheckLayoutName(name);
+        if (Layout(Config.Data.ActiveLayout ?? "") is { } was) was.Widgets = Snapshot();
+        var l = new LayoutConfig { Name = name, Widgets = Snapshot() };
+        Config.Data.Layouts.Add(l);
+        Config.Data.ActiveLayout = l.Id;
+        ApplyKeys();
+        Config.SaveSoon();
+        Log.Info($"Layout {l.Id} '{name}' made from the desktop");
+        return l;
+    }
+
+    public void SwitchLayout(string idOrName)
+    {
+        if (Layout(idOrName) is not { } to) throw new BridgeException($"no layout '{idOrName}'");
+        if (to.Id == Config.Data.ActiveLayout) return;
+        if (Layout(Config.Data.ActiveLayout ?? "") is { } was) was.Widgets = Snapshot();
+        Config.Data.ActiveLayout = to.Id;
+        int on = 0;
+        foreach (var inst in Config.Data.Instances.ToList())
+        {
+            // not in it (added since this layout was last used), or off in it
+            if (!to.Widgets.TryGetValue(inst.Id, out var spot) || spot.Off) { SetOff(inst, true, keepNotifications: true); continue; }
+            on++;
+            if (windows.TryGetValue(inst.Id, out var w))
+            {
+                if (spot.Width > 0 && spot.Height > 0 && (spot.Width != inst.Width || spot.Height != inst.Height)) w.SetSizeDip(spot.Width, spot.Height);
+                if (spot.X != inst.X || spot.Y != inst.Y) w.MoveCardTo(spot.X, spot.Y);
+            }
+            else
+            {
+                inst.X = spot.X; inst.Y = spot.Y;
+                if (spot.Width > 0 && spot.Height > 0) { inst.Width = spot.Width; inst.Height = spot.Height; }
+                SetOff(inst, false);
+            }
+        }
+        if (Config.Data.HideAll && on > 0) SetHideAll(false);
+        Config.SaveSoon();
+        Log.Info($"Layout: switched to {to.Id} '{to.Name}' ({on} on)");
+    }
+
+    /// The layout after the one in use (the first one, when none is).
+    void NextLayout()
+    {
+        var all = Config.Data.Layouts;
+        if (all.Count == 0) return;
+        int i = all.FindIndex(l => l.Id == Config.Data.ActiveLayout);
+        SwitchLayout(all[(i + 1) % all.Count].Id);
+    }
+
+    public void RenameLayout(string id, string name)
+    {
+        if (Layout(id) is not { } l) throw new BridgeException($"no layout '{id}'");
+        l.Name = CheckLayoutName(name, l);
+        Config.SaveSoon();
+    }
+
+    /// Forgets a layout; the desktop stays as it is.
+    public void DeleteLayout(string id)
+    {
+        if (Layout(id) is not { } l) return;
+        Config.Data.Layouts.Remove(l);
+        if (Config.Data.ActiveLayout == l.Id) Config.Data.ActiveLayout = null;
+        Config.Data.Hotkeys.Remove(Hotkeys.LayoutPrefix + l.Id);
+        ApplyKeys();
+        Config.SaveSoon();
+        Log.Info($"Layout {l.Id} '{l.Name}' deleted");
+    }
+
+    // ───────────────────────── backups (Core/Backup.cs) ─────────────────────────
+
+    /// Everything that makes FullWidget yours, written to one file as it is right now.
+    public void CreateBackup(string file)
+    {
+        Config.SaveNow();
+        Storage.Flush();
+        Backup.Create(file);
+    }
+
+    /// Unpacks a backup and restarts, which puts it in place of the current data.
+    public void RestoreBackup(string file)
+    {
+        Backup.Stage(file);
+        Log.Info($"Restoring {file}: restarting");
+        Post(Restart);
     }
 
     public void SetHideAll(bool hide)
@@ -1074,6 +1198,13 @@ sealed class App : ApplicationContext
                 case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page online", "page settings"
                 case "widget-updates": _ = Market.CheckUpdatesAsync(); break; // for testing: look for new widget versions now
                 case "wake": OnWake(a.Length > 1 ? a[1] : "resume"); break; // for testing: as if the PC had just woken up
+                case "layout-new": CreateLayout(string.Join(' ', a.Skip(1))); break;
+                case "layout": SwitchLayout(string.Join(' ', a.Skip(1))); break;
+                case "layout-next": NextLayout(); break;
+                case "shortcut": RunShortcut(Arg(1)); break; // for testing: as if a shortcut was pressed
+                case "layout-delete": DeleteLayout(Layout(string.Join(' ', a.Skip(1)))?.Id ?? ""); break;
+                case "backup": CreateBackup(string.Join(' ', a.Skip(1)).Trim('"')); break;   // for testing: "backup <file>"
+                case "restore": RestoreBackup(string.Join(' ', a.Skip(1)).Trim('"')); break; // for testing: "restore <file>"
                 case "menu": // for testing: open a menu at a point; "menu tray x y" or "menu <widget> x y"; "menu close"
                 {
                     if (Arg(1) == "close") { menu?.Dismiss(); break; }
