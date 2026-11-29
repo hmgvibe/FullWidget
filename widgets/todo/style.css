@@ -15,6 +15,27 @@ header { display: flex; justify-content: space-between; align-items: baseline; g
 .list .del { padding: 0 6px; font-size: 1.05rem; line-height: 1.2; opacity: 0; }
 .list li:hover .del { opacity: 1; }
 
+/* a reminder: the bell beside the item, its time under the text */
+.list .bell { padding: 2px 4px; line-height: 0; opacity: 0; color: var(--w-fg-muted); }
+.list .bell svg, .list .when svg { width: 14px; height: 14px; }
+.list li:hover .bell, .list li.opening .bell { opacity: 1; }
+.list .bell.set { color: var(--w-accent); }
+.list .when { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.1rem; font-size: 0.78rem; color: var(--w-fg-muted); font-family: var(--w-font-num); }
+.list .when svg { width: 11px; height: 11px; }
+.list .when.late { color: var(--w-warn); }
+.remind { padding: 0.1rem 0 0.5rem 1.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.remind .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.remind .chip { font-size: 0.78rem; padding: 3px 8px; border: 1px solid var(--w-border); }
+.remind .custom { display: flex; gap: 0.3rem; align-items: center; }
+.remind .custom input { padding: 4px 6px; font-size: 0.8rem; min-width: 0; }
+.remind .custom input::-webkit-calendar-picker-indicator { filter: invert(var(--w-invert, 1)); opacity: 0.6; }
+.remind .custom .w-btn { font-size: 0.78rem; white-space: nowrap; }
+
+/* dragging an item to a new place */
+.list li { position: relative; user-select: none; touch-action: none; }
+.list.sorting li { transition: transform 0.16s ease; }
+.list li.dragging { transition: none; z-index: 1; background: var(--w-control-bg); border-radius: calc(var(--w-radius) * 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); cursor: grabbing; }
+
 .empty { flex: 1; display: grid; place-content: center; text-align: center; }
 footer { display: flex; gap: 0.4rem; align-items: center; }
 footer form { flex: 1; }
@@ -36,3 +57,4 @@ html[data-theme="paper"] header { border-bottom: 2px solid var(--w-fg); padding-
 html[data-theme="paper"] .title { font-size: 1.15rem; }
 html[data-theme="paper"] .list li { border-bottom: 1px solid var(--w-rule); padding: 0.42rem 0; }
 html[data-theme="paper"] .list li.done .text { text-decoration-color: var(--w-fg); }
+html[data-theme="paper"] { --w-invert: 0; }
