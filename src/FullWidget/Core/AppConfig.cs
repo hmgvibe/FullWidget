@@ -87,21 +87,9 @@ sealed class ConfigStore : IDisposable
 
     public void Load()
     {
-        var file = Paths.ConfigFile;
-        if (!File.Exists(file)) { Data = new AppConfig(); return; }
-        try
-        {
-            Data = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(file), Json.File) ?? new AppConfig();
-            MigrateIds();
-        }
-        catch (Exception ex)
-        {
-            // Keep the broken file for the user, start fresh.
-            var backup = file + $".broken-{DateTime.Now:yyyyMMddHHmmss}";
-            File.Copy(file, backup, overwrite: true);
-            Log.Error($"Config unreadable, backed up to {backup}", ex);
-            Data = new AppConfig();
-        }
+        // A broken file is kept for the user and the copy before it used; only without one, a fresh start.
+        Data = Json.ReadRecovering<AppConfig>(Paths.ConfigFile, "Config") ?? new AppConfig();
+        MigrateIds();
     }
 
     /// Built-in widgets were "deskwidgets.*" before the app was renamed; they are "fullwidget.*" now.

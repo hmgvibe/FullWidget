@@ -21,13 +21,8 @@ sealed class StorageStore : IDisposable
     Dictionary<string, JsonElement> Open(string instanceId)
     {
         if (cache.TryGetValue(instanceId, out var d)) return d;
-        d = new();
-        var file = FileFor(instanceId);
-        if (File.Exists(file))
-        {
-            try { d = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllText(file), Json.File) ?? new(); }
-            catch (Exception ex) { Log.Error($"Storage {instanceId} unreadable", ex); }
-        }
+        // a broken file is set aside, never saved over, and the copy before it is used
+        d = Json.ReadRecovering<Dictionary<string, JsonElement>>(FileFor(instanceId), $"Storage {instanceId}") ?? new();
         cache[instanceId] = d;
         return d;
     }
@@ -57,7 +52,9 @@ sealed class StorageStore : IDisposable
     {
         cache.Remove(instanceId);
         dirty.Remove(instanceId);
-        try { File.Delete(FileFor(instanceId)); } catch (Exception ex) { Log.Warn($"Storage delete failed: {ex.Message}"); }
+        var file = FileFor(instanceId);
+        foreach (var f in new[] { file, file + ".bak", file + ".tmp" })
+            try { File.Delete(f); } catch (Exception ex) { Log.Warn($"Storage delete failed: {ex.Message}"); }
     }
 
     void MarkDirty(string instanceId)
