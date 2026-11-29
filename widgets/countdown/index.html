@@ -10,7 +10,7 @@
       <span class="title w-title" id="title"></span>
       <button class="w-btn edit" id="edit" data-no-drag></button>
     </div>
-    <div class="big"><span class="w-display num" id="num"></span><span class="unit" id="unit"></span></div>
+    <div class="big"><span class="pre" id="pre"></span><span class="w-display num" id="num"></span><span class="unit" id="unit"></span></div>
     <div class="meta w-label" id="meta"></div>
     <div class="dots" id="dots"></div>
     <div class="stamp" id="stamp"></div>
@@ -19,8 +19,20 @@
   <form class="setup" id="setup" hidden>
     <label class="w-label" for="f-title" id="l-title"></label>
     <input class="w-input" id="f-title" maxlength="40" autocomplete="off">
-    <label class="w-label" for="f-date" id="l-date"></label>
-    <input class="w-input" id="f-date" type="date" required>
+    <label class="w-label" for="f-kind" id="l-date"></label>
+    <div class="pair">
+      <select class="w-input" id="f-kind"></select>
+      <select class="w-input" id="f-repeat"></select>
+    </div>
+    <span></span>
+    <div class="when">
+      <input class="w-input" id="f-date" type="date">
+      <div class="lunar" id="f-lunar" hidden>
+        <select class="w-input" id="f-ly"></select>
+        <select class="w-input" id="f-lm"></select>
+        <select class="w-input" id="f-ld"></select>
+      </div>
+    </div>
     <div class="actions">
       <button class="w-btn" type="button" id="cancel"></button>
       <button class="w-btn is-primary" type="submit" id="save"></button>

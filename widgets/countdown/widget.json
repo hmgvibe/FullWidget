@@ -1,8 +1,8 @@
 {
   "id": "fullwidget.countdown",
   "name": { "zh-TW": "倒數日", "zh-CN": "倒数日", "en": "Countdown" },
-  "description": { "zh-TW": "距離重要的日子還有幾天", "zh-CN": "距离重要的日子还有几天", "en": "Days until a date that matters" },
-  "version": "1.1.0",
+  "description": { "zh-TW": "距離重要的日子還有幾天，或已經過了幾天；可每年、每月重複，可用農曆", "zh-CN": "距离重要的日子还有几天，或已经过了几天；可每年、每月重复，可用农历", "en": "Days until a date that matters, or since it; yearly or monthly, Gregorian or lunar" },
+  "version": "1.2.0",
   "author": "FullWidget",
   "entry": "index.html",
   "icon": "icon.svg",
@@ -13,6 +13,13 @@
   "settings": [
     { "key": "title", "type": "text", "label": { "zh-TW": "名稱", "zh-CN": "名称", "en": "Name" },
       "default": { "zh-TW": "重要的日子", "zh-CN": "重要的日子", "en": "The big day" } },
-    { "key": "date", "type": "date", "label": { "zh-TW": "日期", "zh-CN": "日期", "en": "Date" }, "default": "" }
+    { "key": "date", "type": "date", "label": { "zh-TW": "日期", "zh-CN": "日期", "en": "Date" }, "default": "" },
+    { "key": "repeat", "type": "select", "label": { "zh-TW": "重複", "zh-CN": "重复", "en": "Repeat" }, "default": "none",
+      "options": [
+        { "value": "none", "label": { "zh-TW": "不重複", "zh-CN": "不重复", "en": "Once" } },
+        { "value": "monthly", "label": { "zh-TW": "每月", "zh-CN": "每月", "en": "Monthly" } },
+        { "value": "yearly", "label": { "zh-TW": "每年", "zh-CN": "每年", "en": "Yearly" } }
+      ] },
+    { "key": "lunar", "type": "toggle", "label": { "zh-TW": "按農曆算", "zh-CN": "按农历算", "en": "By the lunar calendar" }, "default": false }
   ]
 }

@@ -9,8 +9,9 @@ body:hover .edit { opacity: 1; }
 
 .big { display: flex; align-items: baseline; gap: 0.3rem; margin: auto 0 0.15rem; }
 .num { font-size: min(42cqh, 30cqw); }
-.unit { font-size: 0.93rem; color: var(--w-fg-muted); }
-.meta { white-space: nowrap; }
+.pre, .unit { font-size: 0.93rem; color: var(--w-fg-muted); }
+.pre:empty { display: none; }
+.meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* time as dots: filled = gone by, hollow = still to come */
 .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; margin-top: 0.7rem; }
@@ -20,15 +21,20 @@ body:hover .edit { opacity: 1; }
 .stamp { display: none; }
 @container (max-height: 110px) { .dots { display: none; } }
 
-.setup { height: 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.5rem 0.6rem; align-content: center; }
+.setup { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem 0.6rem; align-content: center; overflow-y: auto; scrollbar-width: none; }
 .setup .actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.4rem; }
 .setup input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(var(--w-invert, 1)); opacity: 0.6; }
+.setup select.w-input { padding: 5px 4px; min-width: 0; }
+.setup .pair, .setup .lunar { display: flex; gap: 0.35rem; min-width: 0; }
+.setup .pair select { flex: 1; }
+.setup .lunar select { flex: 1.1; }
+.setup .lunar select + select { flex: 1; }
 
 /* ── 玻璃上的字: the number is the whole widget ── */
 html[data-theme="type"] .dots { display: none; }
 html[data-theme="type"] .num { font-size: min(62cqh, 40cqw); }
 html[data-theme="type"] .big { margin-top: 0.2rem; }
-html[data-theme="type"] .unit { font-size: 1.07rem; font-weight: 600; color: var(--w-fg); }
+html[data-theme="type"] .unit, html[data-theme="type"] .pre { font-size: 1.07rem; font-weight: 600; color: var(--w-fg); }
 html[data-theme="type"] .head { order: 3; }
 html[data-theme="type"] .meta { order: 4; }
 
