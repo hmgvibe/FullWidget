@@ -79,7 +79,11 @@ async function refresh() {
       ? e.message : t({ "zh-TW": "暫時取不到空氣品質", "zh-CN": "暂时取不到空气质量", en: "Air quality unavailable" }), true);
   }
   if (data) render();
+  return !failed; // false: keepFresh tries again soon
 }
+
+let fresh = null; // widget.keepFresh: every REFRESH, sooner after a failure, and on waking up
+const again = () => (fresh ? fresh.run() : refresh());
 
 function showMessage(text, retry) {
   $("aq").hidden = true;
@@ -112,11 +116,11 @@ function render() {
 }
 
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在取得空氣品質…", "zh-CN": "正在获取空气质量…", en: "Loading…" }), false); refresh(); };
+$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在取得空氣品質…", "zh-CN": "正在获取空气质量…", en: "Loading…" }), false); again(); };
 widget.settings.onChange((s) => {
   const moved = (s.city || "") !== (opts.city || "");
   opts = s;
-  if (moved) refresh(); else if (data) render();
+  if (moved) again(); else if (data) render();
 });
 widget.appearance.onChange(() => data && render());
 
@@ -124,6 +128,5 @@ widget.appearance.onChange(() => data && render());
   data = await widget.storage.get("last");
   if (data) render();
   else showMessage(t({ "zh-TW": "正在取得空氣品質…", "zh-CN": "正在获取空气质量…", en: "Loading…" }), false);
-  if (!data || Date.now() - data.at > REFRESH) await refresh();
-  setInterval(refresh, REFRESH);
+  fresh = widget.keepFresh(refresh, { every: REFRESH, last: data && data.at });
 })();

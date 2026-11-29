@@ -86,10 +86,11 @@ async function refresh() {
       showMessage(e.message === "not a feed" || e.message === "no items"
         ? t({ "zh-TW": "這個網址不是 RSS 或 Atom", "zh-CN": "这个网址不是 RSS 或 Atom", en: "That address isn't an RSS or Atom feed" })
         : t({ "zh-TW": "暫時取不到新聞", "zh-CN": "暂时取不到新闻", en: "Can't load the feed right now" }), true);
-      return;
+      return e.message === "not a feed" || e.message === "no items" ? undefined : false; // false: try again soon
     }
   }
   render();
+  return !failed;
 }
 
 function showMessage(text, retry) {
@@ -130,12 +131,14 @@ $("items").addEventListener("click", (e) => {
   }
 });
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = refresh;
+$("retry").onclick = () => fresh.run();
 
-let timer = 0;
+/** widget.keepFresh with the interval from settings: sooner after a failure, and on waking up.
+ *  A feed we already have waits until it is due; a new address loads at once. */
+let fresh = null;
 function schedule() {
-  clearInterval(timer);
-  timer = setInterval(refresh, (Number(opts.refresh) || 30) * 60e3);
+  if (fresh) fresh.stop();
+  fresh = widget.keepFresh(refresh, { every: (Number(opts.refresh) || 30) * 60e3, last: feed ? feed.at : 0 });
 }
 // relative times ("5 minutes ago") move on
 setInterval(() => feed && render(), 60e3);
@@ -143,7 +146,7 @@ setInterval(() => feed && render(), 60e3);
 widget.settings.onChange((s) => {
   const moved = s.feed !== opts.feed || (s.url || "") !== (opts.url || "");
   opts = s;
-  if (moved) { feed = null; refresh(); }
+  if (moved) feed = null;
   schedule();
 });
 widget.appearance.onChange(render);
@@ -152,6 +155,5 @@ widget.appearance.onChange(render);
   const last = await widget.storage.get("last");
   if (last && last.url === address()) { feed = last; render(); }
   else showMessage(t({ "zh-TW": "正在載入…", "zh-CN": "正在加载…", en: "Loading…" }), false);
-  if (!feed || Date.now() - feed.at > (Number(opts.refresh) || 30) * 60e3) await refresh();
   schedule();
 })();

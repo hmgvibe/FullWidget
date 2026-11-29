@@ -68,7 +68,11 @@ async function refresh() {
     if (!data) showMessage(e instanceof places.NotFound || e.message.startsWith("permission") ? e.message : t({ "zh-TW": "暫時取不到天氣", "zh-CN": "暂时取不到天气", en: "Weather unavailable" }), true);
   }
   if (data) render();
+  return !failed; // false: keepFresh tries again soon
 }
+
+let fresh = null; // widget.keepFresh: every REFRESH, sooner after a failure, and on waking up
+const again = () => (fresh ? fresh.run() : refresh());
 
 function showMessage(text, retry) {
   $("wx").hidden = true;
@@ -143,16 +147,15 @@ function render() {
 }
 
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在取得天氣…", "zh-CN": "正在获取天气…", en: "Loading…" }), false); refresh(); };
+$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在取得天氣…", "zh-CN": "正在获取天气…", en: "Loading…" }), false); again(); };
 
 new ResizeObserver(() => data && drawCurve(nextHours(data.forecast))).observe($("chart"));
-widget.settings.onChange((s) => { opts = s; refresh(); });
+widget.settings.onChange((s) => { opts = s; again(); });
 widget.appearance.onChange(() => data && render());
 
 (async () => {
   data = await widget.storage.get("last");
   if (data) render();
   else showMessage(t({ "zh-TW": "正在取得天氣…", "zh-CN": "正在获取天气…", en: "Loading…" }), false);
-  if (!data || Date.now() - data.at > REFRESH) await refresh();
-  setInterval(refresh, REFRESH);
+  fresh = widget.keepFresh(refresh, { every: REFRESH, last: data && data.at });
 })();

@@ -83,6 +83,7 @@ function moonSvg(phase, r, south) {
 /** Where to show: the city from settings, or the network's location (see /__fw/places.js). */
 const locate = () => places.locate(opts.city);
 
+/** Finds the place; false when it couldn't (keepFresh then tries again soon). */
 async function load() {
   try {
     place = await locate();
@@ -94,10 +95,14 @@ async function load() {
     if (place) render();
     else showMessage(err instanceof places.NotFound || err.message.startsWith("permission") ? err.message
       : t({ "zh-TW": "暫時找不到你的位置", "zh-CN": "暂时找不到你的位置", en: "Can't find where you are" }), true);
-    return;
+    return false;
   }
   widget.storage.set("last", place);
 }
+
+// The place again every 6 hours (a laptop moves), sooner after a failure, and on waking up.
+let fresh = null;
+const again = () => (fresh ? fresh.run() : load());
 
 function showMessage(text, retry) {
   $("sm").hidden = true;
@@ -179,11 +184,11 @@ function render() {
 }
 
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在定位…", "zh-CN": "正在定位…", en: "Locating…" }), false); load(); };
+$("retry").onclick = () => { showMessage(t({ "zh-TW": "正在定位…", "zh-CN": "正在定位…", en: "Locating…" }), false); again(); };
 widget.settings.onChange((s) => {
   const moved = (s.city || "") !== (opts.city || "");
   opts = s;
-  if (moved) load(); else if (place) render();
+  if (moved) again(); else if (place) render();
 });
 widget.appearance.onChange(() => place && render());
 
@@ -192,4 +197,8 @@ function tick() {
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 showMessage(t({ "zh-TW": "正在定位…", "zh-CN": "正在定位…", en: "Locating…" }), false);
-widget.storage.get("last").then((p) => { if (p) { place = p; render(); } load(); tick(); });
+widget.storage.get("last").then((p) => {
+  if (p) { place = p; render(); }
+  fresh = widget.keepFresh(load, { every: 6 * 3600e3 });
+  tick();
+});

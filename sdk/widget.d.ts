@@ -245,6 +245,27 @@ declare namespace FullWidget {
     appearance: Appearance;
     /** Locked, layer or click-through changed. */
     state: WidgetState;
+    /** The computer woke from sleep, or the internet came back (see onWake). */
+    wake: WakeInfo;
+  }
+
+  interface WakeInfo {
+    /** "resume": woke from sleep; "network": the internet came back after being away. */
+    reason: "resume" | "network";
+  }
+
+  interface KeepFreshOptions {
+    /** How often to fetch, in ms (at least 10 000). Default 30 minutes. */
+    every?: number;
+    /** When the data you already have was fetched (ms since 1970): the first fetch waits until it is `every` old. Leave out to fetch at once. */
+    last?: number | null;
+  }
+
+  interface KeepFresh {
+    /** Fetches now (a changed setting, a Retry button); while a fetch is under way, once more right after it. */
+    run(): Promise<void>;
+    /** No more fetching. */
+    stop(): void;
   }
 
   interface Widget {
@@ -272,6 +293,21 @@ declare namespace FullWidget {
     /** Host events. Returns a function that stops listening. */
     on<K extends keyof Events>(event: K, listener: (data: Events[K]) => void): () => void;
     on(event: string, listener: (data: any) => void): () => void;
+
+    /**
+     * When the computer wakes from sleep or the internet comes back, once Windows says the
+     * internet can be reached: a good moment to fetch again. Since FullWidget 1.5.1.
+     */
+    onWake(listener: (info: WakeInfo) => void): () => void;
+
+    /**
+     * Keeps fetched data fresh: runs load() now (or once `last` is `every` old), then every
+     * `every` ms. load() returns false, or throws, when it couldn't get the data: then it goes
+     * again after 1, 2, 5, 10, then every 15 minutes (never later than `every`). On waking up or
+     * when the internet comes back, it goes at once if the last try failed or `every` has passed.
+     * Since FullWidget 1.5.1.
+     */
+    keepFresh(load: () => unknown | Promise<unknown>, options?: KeepFreshOptions): KeepFresh;
 
     /** The values of "settings" in widget.json, as the user set them in the control center. */
     settings: {

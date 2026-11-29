@@ -130,6 +130,14 @@ sealed class Market(App app)
         timer.Enabled = app.Config.Data.WidgetUpdateCheck;
     }
 
+    bool checkMissed; // the last check couldn't get the list
+
+    /// The PC woke or the internet came back: a check that couldn't get through goes again.
+    public void OnWake()
+    {
+        if (checkMissed && app.Config.Data.WidgetUpdateCheck) _ = CheckUpdatesAsync();
+    }
+
     public void SetAuto(bool on)
     {
         app.Config.Data.WidgetUpdateCheck = on;
@@ -149,9 +157,11 @@ sealed class Market(App app)
         var mine = Installed().ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         bool officialPlugins = Directory.Exists(Plugins.Dir) && Directory.GetDirectories(Plugins.Dir).Any(d => Plugins.IsOfficial(Path.GetFileName(d)));
         if (mine.Count == 0 && !officialPlugins) return;
+        checkMissed = true;
         try { await ListAsync(refresh: true); }
         catch (BridgeException) { return; }
         if (offline || index == null) return;
+        checkMissed = false;
         var told = app.Config.Data.WidgetUpdatesNotified;
         var found = new List<(WidgetManifest m, string v)>();
         var pluginsFound = new List<(string id, string name, string v)>();

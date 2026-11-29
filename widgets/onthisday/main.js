@@ -14,8 +14,10 @@ const clean = (s) => String(s || "")
   .replace(/\s*\((?:[a-z ,]*\b)?pictured(?:\b[a-z ,]*)?\)/gi, "")
   .trim();
 
+/** false when it couldn't get the events (keepFresh then tries again soon). */
 async function refresh() {
   const l = lang(), day = today();
+  let ok = true;
   const host = l === "en" ? "en.wikipedia.org" : "zh.wikipedia.org";
   try {
     const [m, d] = day.split("-");
@@ -34,10 +36,18 @@ async function refresh() {
     widget.storage.set("last", data);
   } catch (e) {
     widget.log(`onthisday: ${e.message}`);
+    ok = false;
     if (!data) showMessage(t({ "zh-TW": "暫時取不到資料", "zh-CN": "暂时取不到数据", en: "Can't load it right now" }), true);
   }
   if (data) render();
+  return ok;
 }
+
+/** Today's events are fetched once a day: keepFresh looks every hour whether it needs to (sooner
+ *  after a failure, and on waking up), and a new day starts it at once. */
+const update = () => (data && data.day === today() && data.lang === lang() ? true : refresh());
+let fresh = null;
+const again = () => (fresh ? fresh.run() : refresh());
 
 function showMessage(text, retry) {
   $("ev").hidden = true;
@@ -93,7 +103,7 @@ $("more").onclick = (ev) => {
   if (e) widget.shell.open(e.link).catch(() => {});
 };
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = refresh;
+$("retry").onclick = () => again();
 
 let rotation = 0;
 function restartRotation() {
@@ -102,8 +112,9 @@ function restartRotation() {
   if (s > 0) rotation = setInterval(() => { if (data) { index++; render(); } }, s * 1000);
 }
 
-// a new day brings new events
-setInterval(() => { if (data && data.day !== today()) refresh(); }, 60e3);
+// a new day brings new events (once: a failure goes on with keepFresh's retries)
+let day = today();
+setInterval(() => { if (today() !== day) { day = today(); again(); } }, 60e3);
 
 widget.settings.onChange((s) => { opts = s; restartRotation(); });
 widget.appearance.onChange(render);
@@ -115,6 +126,7 @@ widget.appearance.onChange(render);
     data = last;
     index = Math.floor(Math.random() * data.events.length);
     render();
-  } else await refresh();
+  }
+  fresh = widget.keepFresh(update, { every: 3600e3 });
   restartRotation();
 })();

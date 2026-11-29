@@ -11,8 +11,10 @@ function market() {
 }
 const traditional = () => /^zh-(tw|hk|mo|hant)/i.test(widget.locale) || (/^zh$/i.test(widget.locale));
 
+/** false when it couldn't get the pictures (keepFresh then tries again soon). */
 async function refresh() {
   const mkt = market();
+  let ok = true;
   try {
     const r = await widget.fetch(`https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=${mkt}`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -33,10 +35,15 @@ async function refresh() {
     widget.storage.set("last", data);
   } catch (e) {
     widget.log(`dailyimage: ${e.message}`);
+    ok = false;
     if (!data) showMessage(t({ "zh-TW": "暫時取不到圖片", "zh-CN": "暂时取不到图片", en: "Can't load the picture right now" }), true);
   }
   if (data) render();
+  return ok;
 }
+
+let fresh = null; // widget.keepFresh: every 3 hours, sooner after a failure, and on waking up
+const again = () => (fresh ? fresh.run() : refresh());
 
 function showMessage(text, retry) {
   $("pic").hidden = true;
@@ -83,12 +90,12 @@ $("img").addEventListener("click", () => {
   if (im) widget.shell.open(im.link).catch(() => {});
 });
 $("retry").textContent = t({ "zh-TW": "重試", "zh-CN": "重试", en: "Retry" });
-$("retry").onclick = refresh;
+$("retry").onclick = () => again();
 
 widget.settings.onChange((s) => {
   const moved = s.region !== opts.region;
   opts = s;
-  if (moved) { index = 0; refresh(); } else render();
+  if (moved) { index = 0; again(); } else render();
 });
 widget.appearance.onChange(render);
 
@@ -97,6 +104,5 @@ widget.appearance.onChange(render);
   if (last && last.mkt === market()) { data = last; render(); }
   else showMessage(t({ "zh-TW": "正在載入…", "zh-CN": "正在加载…", en: "Loading…" }), false);
   // a new picture each day; look every 3 hours
-  if (!data || Date.now() - data.at > 3 * 3600e3) await refresh();
-  setInterval(refresh, 3 * 3600e3);
+  fresh = widget.keepFresh(refresh, { every: 3 * 3600e3, last: data && data.at });
 })();

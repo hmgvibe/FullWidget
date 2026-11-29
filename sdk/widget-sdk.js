@@ -423,6 +423,40 @@
     send("ready");
   });
 
+  // ── keeping fetched data fresh ─────────────────────────────
+  // After a failure, how soon to try again: 1, 2, 5, 10, then every 15 minutes (never later than `every`).
+  const RETRY = [60e3, 120e3, 300e3, 600e3, 900e3];
+
+  /** keepFresh(load, { every, last }): runs load() now and then every `every` ms (at least 10 s).
+      load() returns false, or throws, when it couldn't get the data: then it goes again after
+      1, 2, 5, 10, 15 minutes. When the computer wakes from sleep or the internet comes back, it
+      goes at once if the last try failed or `every` has passed. `last` (ms since 1970) is when the
+      data you already have was fetched: the first run waits until that is `every` old.
+      → { run(), stop() }: run() fetches now (a changed setting, a Retry button); while one is
+      under way, it fetches once more right after. */
+  function keepFresh(load, options) {
+    const every = Math.max(10e3, Number(options && options.every) || 30 * 60e3);
+    let good = Number(options && options.last) || 0;
+    let failures = 0, timer = 0, busy = null, queued = null, stopped = false;
+    const later = (ms) => { clearTimeout(timer); if (!stopped) timer = setTimeout(run, Math.max(0, ms)); };
+    function run() {
+      if (stopped) return Promise.resolve();
+      if (busy) return (queued = queued || busy.then(() => { queued = null; return run(); }));
+      clearTimeout(timer);
+      busy = (async () => {
+        let ok;
+        try { ok = (await load()) !== false; }
+        catch (e) { ok = false; console.error(e); }
+        if (ok) { failures = 0; good = Date.now(); later(every); }
+        else later(Math.min(every, RETRY[Math.min(failures++, RETRY.length - 1)]));
+      })().finally(() => { busy = null; });
+      return busy;
+    }
+    const off = on("wake", () => { if (failures > 0 || Date.now() - good >= every) run(); });
+    later(good ? good + every - Date.now() : 0);
+    return Object.freeze({ run, stop() { stopped = true; clearTimeout(timer); off(); } });
+  }
+
   // ── public API ─────────────────────────────────────────────
   const widget = Object.freeze({
     apiVersion: 1,
@@ -443,6 +477,12 @@
 
     /** Listen to host events: "settings", "appearance", "state", or custom ones. Returns an unsubscribe function. */
     on,
+
+    /** fn({ reason: "resume" | "network" }) when the computer wakes from sleep or the internet comes back: a good moment to fetch again. Returns an unsubscribe function. */
+    onWake: (fn) => on("wake", fn),
+
+    /** Runs load() now and every `every` ms; sooner again after a failure, and on wake. See keepFresh below. */
+    keepFresh,
 
     settings: Object.freeze({
       /** get() → all settings; get(key) → one value. Synchronous. */

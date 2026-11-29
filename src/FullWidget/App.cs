@@ -72,7 +72,8 @@ sealed class App : ApplicationContext
             // from the bottom up: each one goes on top of the ones before, so the order stays
             foreach (var w in BottomUp(windows.Values)) w.SettleDesktopLayer();
         });
-        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); showDesktop.Check(); };
+        wake = new Shell.Wake(OnWake);
+        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); showDesktop.Check(); wake.Tick(); };
         fullscreenWatch.Start();
         _ = StartAsync(startupCommand);
     }
@@ -105,6 +106,18 @@ sealed class App : ApplicationContext
 
     /// Show desktop (Win+D) has the desktop in front of every app: desktop-layer widgets go on top.
     public bool DesktopShown => showDesktop?.Shown == true;
+
+    readonly Shell.Wake wake;
+
+    /// The PC woke from sleep, or the internet came back: widgets that fetch things try again now
+    /// (widget.onWake, widget.keepFresh), and so do the update checks that couldn't get through.
+    void OnWake(string reason)
+    {
+        Log.Info($"Wake ({reason}): telling {windows.Count} widget(s)");
+        foreach (var w in windows.Values) w.Send("wake", new { reason });
+        Market.OnWake();
+        Updater.OnWake();
+    }
 
     /// The widgets in their stacking order on screen, lowest first.
     static List<WidgetWindow> BottomUp(IEnumerable<WidgetWindow> all)
@@ -1060,6 +1073,7 @@ sealed class App : ApplicationContext
                 case "control": OpenControlCenter(a.Length > 1 ? Target().Cfg.Id : null); break;
                 case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page online", "page settings"
                 case "widget-updates": _ = Market.CheckUpdatesAsync(); break; // for testing: look for new widget versions now
+                case "wake": OnWake(a.Length > 1 ? a[1] : "resume"); break; // for testing: as if the PC had just woken up
                 case "menu": // for testing: open a menu at a point; "menu tray x y" or "menu <widget> x y"; "menu close"
                 {
                     if (Arg(1) == "close") { menu?.Dismiss(); break; }
@@ -1135,6 +1149,7 @@ sealed class App : ApplicationContext
         marginWatch.Stop();
         fullscreenWatch.Stop();
         showDesktop?.Dispose();
+        wake.Dispose();
         StopHotReload();
         foreach (var p in pendingPackages.Values) Packages.Cancel(p);
         menu?.Dispose();

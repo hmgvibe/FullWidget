@@ -406,6 +406,36 @@ await widget.fetch("https://example.com/api", {
 
 The response has `ok`, `status`, `statusText`, `url`, `headers`, `body` (text), `text()` and `json()`. For binary content such as images pass `{ as: "base64" }` and `body` holds base64 text. Up to 8 MB per response; redirects are followed, and every hop must be allowed.
 
+### Keeping data fresh: `widget.keepFresh`
+
+For widgets that fetch from the web (weather, news, rates…): it fetches on a schedule, so you don't need your own `setInterval`. When a fetch fails it tries again after 1, 2, 5 and 10 minutes, then every 15; when the computer wakes from sleep or the internet comes back, it fetches again at once.
+
+```js
+let data = await widget.storage.get("last");   // what we saved last time
+async function load() {
+  try {
+    const r = await widget.fetch("https://api.example.com/now");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    data = { at: Date.now(), value: await r.json() };
+    widget.storage.set("last", data);
+    render();
+  } catch (e) {
+    widget.log(e.message);
+    return false;             // didn't get it: try again soon
+  }
+}
+
+const fresh = widget.keepFresh(load, {
+  every: 30 * 60e3,           // every 30 minutes
+  last: data && data.at,      // data under 30 minutes old waits until it's due
+});
+
+// A setting changed, or Retry was clicked: fetch now
+widget.settings.onChange(() => fresh.run());
+```
+
+`load()` returning `false` or throwing means it didn't get the data. `fresh.stop()` stops it. Since FullWidget 1.5.1.
+
 ### Opening links: `widget.shell.open` (needs `shell.open`)
 
 ```js
@@ -501,6 +531,10 @@ widget.on("state", (s) => {});
 
 // Called up with a shortcut (the notes and to-do shortcuts, for fullwidget.notes and fullwidget.todo): focus your main input
 widget.on("summon", () => {});
+
+// The computer woke from sleep, or the internet came back (once Windows says it can be reached): { reason: "resume" | "network" }
+// Not needed if you use widget.keepFresh
+widget.onWake((w) => {});
 
 // Write to the FullWidget log
 widget.log("message", { any: "data" });

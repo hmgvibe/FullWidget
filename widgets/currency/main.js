@@ -216,5 +216,7 @@ const stale = () => !data || Date.now() - data.at > (boc() ? 30 * 60e3 : 3 * 360
     render();
   } else showMessage(t({ "zh-TW": "正在載入…", "zh-CN": "正在加载…", en: "Loading…" }), false);
   if (stale()) await refresh();
+  // a failed refresh leaves the rates stale, so this also tries again
   setInterval(() => { if (stale()) refresh(); }, 5 * 60e3);
+  widget.onWake(() => { if (stale() || failed) refresh(); });
 })();

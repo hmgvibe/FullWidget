@@ -102,13 +102,16 @@
     return p;
   }
 
-  /** The city from settings, or (empty) the network's location. Network locations are re-checked every 6 hours. */
+  /** The city from settings, or (empty) the network's location. Network locations are re-checked
+      every 6 hours; when that check fails, the last one found is used meanwhile. */
   async function locate(city) {
     city = String(city || "").trim();
     const key = city ? `geo2:${city}` : "geo2:ip";
     const cached = await widget.storage.get(key);
     if (cached && (city || Date.now() - cached.at < 6 * 3600e3)) return cached;
-    const p = city ? await findCity(city) : await findHere();
+    let p;
+    try { p = city ? await findCity(city) : await findHere(); }
+    catch (e) { if (cached) return cached; throw e; }
     p.at = Date.now();
     await widget.storage.set(key, p);
     return p;

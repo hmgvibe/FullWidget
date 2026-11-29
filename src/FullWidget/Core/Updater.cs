@@ -140,6 +140,7 @@ sealed class Updater
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));
             latest = Parse(doc.RootElement);
             checkedAt = DateTime.Now;
+            checkMissed = false;
             if (latest == null) { Set("error", "noAsset"); return; }
             if (!IsNewer(latest.Version)) { Set("latest"); return; }
             Log.Info($"Update: {latest.Version} is out ({latest.Asset})");
@@ -156,7 +157,16 @@ sealed class Updater
         {
             Log.Warn($"Update: checking failed: {ex.Message}");
             Set(manual ? "error" : "idle", manual ? "offline" : null);
+            checkMissed = !manual;
         }
+    }
+
+    bool checkMissed; // the last automatic check couldn't get through
+
+    /// The PC woke or the internet came back: an automatic check that failed goes again.
+    public void OnWake()
+    {
+        if (checkMissed && app.Config.Data.AutoUpdateCheck) _ = CheckAsync(manual: false);
     }
 
     /// The release's version and the file for this kind of copy, with its SHA-256.

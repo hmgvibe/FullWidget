@@ -96,4 +96,10 @@ widget.appearance.onChange(render);
   pingLoop();
   setInterval(readAdapters, 30e3);
   setInterval(() => opts.showPublic && readPublicIp().then(render), 10 * 60e3);
+  // woken up or back online: the adapter and the public address may be new
+  widget.onWake(async () => {
+    await readAdapters();
+    render();
+    if (opts.showPublic) readPublicIp().then(render);
+  });
 })();
