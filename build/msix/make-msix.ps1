@@ -17,6 +17,8 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $dist = Join-Path $root 'dist'
 [xml]$csproj = Get-Content (Join-Path $root 'src\FullWidget\FullWidget.csproj')
 $version = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+# previews (2.0.0-preview.1) come from GitHub only; the Store gets the stable versions
+if ($version -like '*-*') { throw "$version is a preview: the Store only gets stable versions" }
 
 if ($Test) {
   $id = @{ Name = 'FullWidget.Test'; Publisher = 'CN=FullWidget Test'; PublisherDisplayName = 'FullWidget (test)' }

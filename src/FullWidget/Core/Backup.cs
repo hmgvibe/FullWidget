@@ -32,9 +32,11 @@ static class Backup
 
     // ───────────────────────── making one ─────────────────────────
 
-    /// Writes a backup of the data as it is on disk now (save config and storage first).
-    public static void Create(string file)
+    /// Writes a backup of the data as it is on disk now (save config and storage first), or of
+    /// another data folder (a preview copying the stable FullWidget's).
+    public static void Create(string file, string? fromDir = null)
     {
+        fromDir ??= Paths.DataDir;
         var tmp = file + ".tmp";
         File.Delete(tmp);
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
@@ -42,10 +44,11 @@ static class Backup
             var manifest = zip.CreateEntry(ManifestName);
             using (var s = manifest.Open())
                 JsonSerializer.Serialize(s, new { app = "FullWidget", format = Format, version = App.Version, created = DateTimeOffset.Now }, Json.File);
-            if (File.Exists(Paths.ConfigFile)) Add(zip, Paths.ConfigFile, "config.json");
+            var config = Path.Combine(fromDir, "config.json");
+            if (File.Exists(config)) Add(zip, config, "config.json");
             foreach (var folder in Folders)
             {
-                var dir = Path.Combine(Paths.DataDir, folder);
+                var dir = Path.Combine(fromDir, folder);
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
                 {
@@ -141,8 +144,39 @@ static class Backup
 
     // ───────────────────────── restoring one ─────────────────────────
 
+    /// What ApplyStaged returns when the data came from the stable FullWidget (StageStable).
+    public const string FromStable = "<stable>";
+
+    /// A preview copy: the stable FullWidget's data, packed the way a backup is and unpacked next
+    /// to this copy's, to be swapped in at the next start like a restore. The stable copy's own
+    /// folder is only read.
+    public static void StageStable(string stableDir)
+    {
+        Directory.CreateDirectory(SafetyDir);
+        var file = Path.Combine(SafetyDir, $"from-stable-{DateTime.Now:yyyyMMdd-HHmmss}{Extension}");
+        try
+        {
+            Create(file, stableDir);
+            Stage(file, FromStable);
+        }
+        finally { try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// What the stable FullWidget's data folder holds, for the user to confirm copying it.
+    public static Summary InspectStable(string stableDir, Func<string, string?> nameOf)
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), $"FullWidget-stable-{Environment.ProcessId}{Extension}");
+        try
+        {
+            Create(tmp, stableDir);
+            return Inspect(tmp, nameOf) with { File = stableDir, Version = "", Created = File.GetLastWriteTime(Path.Combine(stableDir, "config.json")) };
+        }
+        finally { try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+    }
+
     /// Checks and unpacks a backup next to the data, to be swapped in at the next start.
-    public static void Stage(string file)
+    /// label: what ApplyStaged returns afterwards (the file's name unless given).
+    public static void Stage(string file, string? label = null)
     {
         try
         {
@@ -160,7 +194,7 @@ static class Backup
                     e.ExtractToFile(to, overwrite: true);
                 }
             }
-            File.WriteAllText(Path.Combine(Staging, ".ready"), Path.GetFileName(file));
+            File.WriteAllText(Path.Combine(Staging, ".ready"), label ?? Path.GetFileName(file));
             Log.Info($"Backup: {file} unpacked, to be restored at the next start");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)

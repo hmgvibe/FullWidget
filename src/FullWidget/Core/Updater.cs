@@ -19,9 +19,18 @@ namespace FullWidget.Core;
 /// The installer is run silently and opens FullWidget again when it's done. A zip is unpacked
 /// next to the data, and the new FullWidget.exe from it, started with --apply-update, waits for
 /// this one to quit, swaps the files (see Apply) and starts the new copy.
+///
+/// Preview versions (GitHub pre-releases, "2.0.0-preview.1"; Core/Channel.cs) are looked at by a
+/// preview copy, and by a stable one whose user turned on "收到預覽版". A stable copy doesn't turn
+/// into a preview: the preview goes next to it (its installer has an id of its own and installs
+/// to "FullWidget Preview"; a zip goes to a "FullWidget Preview" folder beside this one), with
+/// data folders of its own. A preview copy that finds a newer stable version only points to it:
+/// the stable FullWidget is installed on its own, and the preview's settings stay where they are.
 sealed class Updater
 {
-    public const string DefaultFeed = "https://api.github.com/repos/hmgvibe/FullWidget/releases/latest";
+    /// The releases, newest first: /releases/latest would leave out the pre-releases.
+    public const string DefaultFeed = "https://api.github.com/repos/hmgvibe/FullWidget/releases?per_page=30";
+    public const string PreviewFolder = "FullWidget Preview";
     const long MaxDownload = 300L << 20;
     static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1), Every = TimeSpan.FromHours(12);
 
@@ -45,7 +54,7 @@ sealed class Updater
     CancellationTokenSource? download;
     long lastNotify;
 
-    sealed record Release(string Version, string Page, string Asset, string Url, long Size, string Sha256);
+    internal sealed record Release(string Version, string Page, string Asset, string Url, long Size, string Sha256, bool Prerelease);
 
     public Updater(App app)
     {
@@ -58,7 +67,7 @@ sealed class Updater
         File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe")) ? "installer"
         : File.Exists(Path.Combine(AppContext.BaseDirectory, "hostfxr.dll")) ? "full" : "zip";
 
-    /// FULLWIDGET_UPDATE_FEED (for testing) or GitHub's latest release.
+    /// FULLWIDGET_UPDATE_FEED (for testing; a list of releases, or one) or GitHub's releases.
     static Uri Feed => Environment.GetEnvironmentVariable("FULLWIDGET_UPDATE_FEED") is { Length: > 0 } s && Uri.TryCreate(s, UriKind.Absolute, out var u) && Allowed(u) ? u : new Uri(DefaultFeed);
 
     /// https only; plain http just for a test feed on this PC.
@@ -96,6 +105,28 @@ sealed class Updater
         if (!on) timer.Stop();
     }
 
+    /// Look at preview versions too, or stop. What was found before is forgotten, so the next
+    /// check says what's newest for the new choice.
+    public void SetPreviews(bool on)
+    {
+        if (app.Config.Data.PreviewUpdates == on) return;
+        app.Config.Data.PreviewUpdates = on;
+        app.Config.SaveSoon();
+        if (status is "downloading" or "applying") return;
+        latest = null;
+        Set("idle");
+    }
+
+    /// Whether the check looks at preview versions.
+    bool Previews => Channel.IsPreview || app.Config.Data.PreviewUpdates;
+
+    /// The other kind of copy: "preview" when a stable copy found a preview (it installs next to
+    /// this one), "stable" when a preview found a stable version (installed on its own); null
+    /// when it simply replaces this copy.
+    internal static string? CrossFor(Release r, bool thisIsPreview) =>
+        r.Prerelease && !thisIsPreview ? "preview" : !r.Prerelease && thisIsPreview ? "stable" : null;
+    string? Cross => latest is { } r ? CrossFor(r, Channel.IsPreview) : null;
+
     public object State() => new
     {
         status,
@@ -109,6 +140,9 @@ sealed class Updater
         auto = app.Config.Data.AutoUpdateCheck,
         kind = StorePackage.IsPackaged ? "store" : Kind,
         blocked = Blocked(),
+        channel = Channel.IsPreview ? "preview" : "stable",
+        previews = app.Config.Data.PreviewUpdates,
+        cross = Cross,
     };
 
     /// A newer version is out (the tray menu offers it).
@@ -121,8 +155,7 @@ sealed class Updater
         app.Config.Notify();
     }
 
-    static bool IsNewer(string v) =>
-        Version.TryParse(v, out var a) && Version.TryParse(App.Version, out var b) && a > b;
+    static bool IsNewer(string v) => SemVer.Valid(v) && SemVer.Compare(v, App.Version) > 0;
 
     // ───────────────────────── check ─────────────────────────
 
@@ -138,7 +171,7 @@ sealed class Updater
             using var res = await Http.SendAsync(req, cts.Token);
             res.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));
-            latest = Parse(doc.RootElement);
+            latest = Pick(doc.RootElement, Previews, Kind);
             checkedAt = DateTime.Now;
             checkMissed = false;
             if (latest == null) { Set("error", "noAsset"); return; }
@@ -169,14 +202,41 @@ sealed class Updater
         if (checkMissed && app.Config.Data.AutoUpdateCheck) _ = CheckAsync(manual: false);
     }
 
-    /// The release's version and the file for this kind of copy, with its SHA-256.
-    static Release? Parse(JsonElement r)
+    /// The newest release to look at (a list of releases, as GitHub gives them, or one), with the
+    /// file for this kind of copy; null when the newest has no such file. Drafts are skipped, and
+    /// pre-releases unless previews is true.
+    internal static Release? Pick(JsonElement feed, bool previews, string kind)
+    {
+        var all = feed.ValueKind == JsonValueKind.Array ? feed.EnumerateArray().ToList() : [feed];
+        JsonElement? best = null;
+        string? bestVersion = null;
+        foreach (var r in all)
+        {
+            if (r.ValueKind != JsonValueKind.Object) continue;
+            if (r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) continue;
+            string? v = VersionOf(r);
+            if (v == null) continue;
+            bool pre = (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) || SemVer.IsPrerelease(v);
+            if (pre && !previews) continue;
+            if (bestVersion == null || SemVer.Compare(v, bestVersion) > 0) { best = r; bestVersion = v; }
+        }
+        return best is { } b ? Parse(b, kind) : null;
+    }
+
+    static string? VersionOf(JsonElement r)
     {
         string tag = r.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
         string version = tag.TrimStart('v', 'V');
-        if (!Version.TryParse(version, out _)) return null;
+        return SemVer.Valid(version) ? version : null;
+    }
+
+    /// The release's version and the file for this kind of copy, with its SHA-256.
+    static Release? Parse(JsonElement r, string kind)
+    {
+        if (VersionOf(r) is not string version) return null;
+        bool pre = (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) || SemVer.IsPrerelease(version);
         string page = r.TryGetProperty("html_url", out var h) ? h.GetString() ?? "" : "";
-        string want = Kind switch
+        string want = kind switch
         {
             "installer" => $"FullWidget-{version}-setup.exe",
             "full" => $"FullWidget-{version}-win-x64-full.zip",
@@ -191,7 +251,7 @@ sealed class Updater
             long size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
             // without a checksum there is nothing to check the download against
             if (!digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !Allowed(uri)) return null;
-            return new Release(version, page, want, url, size, digest[7..].ToLowerInvariant());
+            return new Release(version, page, want, url, size, digest[7..].ToLowerInvariant(), pre);
         }
         return null;
     }
@@ -203,7 +263,11 @@ sealed class Updater
         if (status is "downloading" or "applying") return;
         if (latest == null || !IsNewer(latest.Version)) { await CheckAsync(manual: true); if (status != "available") return; }
         var rel = latest!;
-        if (Blocked() is { } why) { Set("error", why); return; }
+        string? cross = CrossFor(rel, Channel.IsPreview);
+        // a preview doesn't turn itself into the stable copy: that one is installed on its own
+        if (cross == "stable") { OpenPage(); return; }
+        // a preview beside this copy needs the folder beside it, not this one (PreparePreviewFolder)
+        if (Blocked() is { } why && (cross == null || why == "dev")) { Set("error", why); return; }
 
         download = new CancellationTokenSource();
         progress = 0;
@@ -223,9 +287,10 @@ sealed class Updater
         Set("applying");
         try
         {
+            // the preview's installer goes to a folder of its own by itself (build/installer)
             if (rel.Asset.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) RunInstaller(file);
-            else await Task.Run(() => StartSwap(file, rel.Version));
-            Log.Info($"Update: installing {rel.Version}, quitting");
+            else await Task.Run(() => StartSwap(file, rel.Version, cross == "preview" ? PreparePreviewFolder() : AppContext.BaseDirectory.TrimEnd('\\')));
+            Log.Info($"Update: installing {rel.Version}{(cross == "preview" ? " next to this copy" : "")}, quitting");
             app.ExitThread();
         }
         catch (Exception ex)
@@ -302,8 +367,24 @@ sealed class Updater
             ?? throw new UpdateException("failed", "the installer did not start");
     }
 
-    /// Unpacks the zip and starts the new FullWidget.exe from it, which swaps the files once this copy has quit.
-    void StartSwap(string zip, string version)
+    /// Where a stable copy from a zip puts a preview: a "FullWidget Preview" folder beside its own,
+    /// made portable too when this copy is. A preview put there before is replaced.
+    static string PreparePreviewFolder()
+    {
+        string here = AppContext.BaseDirectory.TrimEnd('\\');
+        string target = Path.Combine(Path.GetDirectoryName(here) ?? here, PreviewFolder);
+        try
+        {
+            Directory.CreateDirectory(target);
+            if (Paths.Portable && !File.Exists(Path.Combine(target, "portable"))) File.WriteAllText(Path.Combine(target, "portable"), "");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new UpdateException("readonly", $"{target}: {ex.Message}"); }
+        return target;
+    }
+
+    /// Unpacks the zip and starts the new FullWidget.exe from it, which puts its files in target
+    /// (this copy's folder, or a preview's beside it) once this copy has quit.
+    void StartSwap(string zip, string version, string target)
     {
         string stage = Path.Combine(Dir, version);
         if (Directory.Exists(stage)) Directory.Delete(stage, true);
@@ -315,11 +396,16 @@ sealed class Updater
         string exe = Path.Combine(root, "FullWidget.exe"), dll = Path.Combine(root, "FullWidget.dll");
         CheckSigner(exe);
         if (File.Exists(dll)) CheckSigner(dll);
-        var v = FileVersionInfo.GetVersionInfo(File.Exists(dll) ? dll : exe).FileVersion;
-        if (v == null || !Version.TryParse(v, out var fv) || fv.ToString(3) != version)
+        // the product version carries the pre-release part ("2.0.0-preview.1+…"); the file version only numbers
+        var v = FileVersionInfo.GetVersionInfo(File.Exists(dll) ? dll : exe).ProductVersion?.Split('+')[0];
+        if (v == null || SemVer.Compare(v, version) != 0 || !SemVer.Valid(v))
             throw new UpdateException("verify", $"the download says version {v}, not {version}");
 
-        string args = $"\"--apply-update={AppContext.BaseDirectory.TrimEnd('\\')}\" --wait-pid={Environment.ProcessId}" + (app.DataDirArg != null ? $" \"--data-dir={app.DataDirArg}\"" : "");
+        // a test profile stays one; a preview beside this copy gets one of its own next to it, as
+        // it gets data folders of its own otherwise
+        string? dataDir = app.DataDirArg is not { } d ? null
+            : target.Equals(AppContext.BaseDirectory.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ? d : d.TrimEnd('\\', '/') + " Preview";
+        string args = $"\"--apply-update={target}\" --wait-pid={Environment.ProcessId}" + (dataDir != null ? $" \"--data-dir={dataDir}\"" : "");
         _ = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = root })
             ?? throw new UpdateException("failed", "the new version did not start");
     }
@@ -373,7 +459,7 @@ sealed class Updater
         var copied = new List<string>();
         bool ok = false;
         string from = "?";
-        try { if (Version.TryParse(FileVersionInfo.GetVersionInfo(Path.Combine(target, "FullWidget.dll")).FileVersion, out var fv)) from = fv.ToString(3); }
+        try { if (FileVersionInfo.GetVersionInfo(Path.Combine(target, "FullWidget.dll")).ProductVersion?.Split('+')[0] is { } pv && SemVer.Valid(pv)) from = pv; }
         catch (FileNotFoundException) { }
         try
         {
@@ -414,7 +500,7 @@ sealed class Updater
             }
         }
 
-        if (ok)
+        if (ok && from != "?") // a new folder (a preview beside the stable copy) has nothing to say "updated" about
         {
             try
             {

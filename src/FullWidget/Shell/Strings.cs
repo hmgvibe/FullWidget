@@ -107,6 +107,7 @@ static class Strings
     public static string BackupFailed => T("沒有備份成功：{0}", "没有备份成功：{0}", "The backup didn't work: {0}");
     public static string Restored(string file) => string.Format(T("已從備份「{0}」還原。還原前的樣子也備份了一份，在控制中心的設定裏。", "已从备份“{0}”还原。还原前的样子也备份了一份，在控制中心的设置里。", "Restored from \"{0}\". What you had before was backed up too: see Settings in the Control Center."), file);
     public static string RestoreFailed => T("沒有還原成功，設定和組件都沒有改變。", "没有还原成功，设置和组件都没有改变。", "The restore didn't work; nothing was changed.");
+    public static string CopiedFromStable => T("已複製正式版的設定和組件。正式版那邊沒有改變。", "已复制正式版的设置和组件。正式版那边没有改变。", "The stable FullWidget's settings and widgets are copied over. The stable copy itself is unchanged.");
 
     // ── layouts (App.SwitchLayout) ──
     public static string Layouts => T("佈局方案", "布局方案", "Layouts");

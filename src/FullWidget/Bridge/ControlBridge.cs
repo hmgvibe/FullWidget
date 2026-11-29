@@ -37,6 +37,8 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             activeLayout = cfg.ActiveLayout,
             backupDir = Backup.SafetyDir,
             update = app.Updater.State(),
+            // a preview copy (Core/Channel.cs): whether there's a stable FullWidget to copy from, and whether to ask
+            preview = Channel.IsPreview ? new { stable = Paths.StableDataDir != null, offer = app.OfferCopyFromStable } : null,
             widgetUpdateAuto = cfg.WidgetUpdateCheck,
             plugins = app.Plugins.State(),
             pluginsDir = Plugins.Dir,
@@ -278,6 +280,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "app.updateInstall": _ = app.Updater.InstallAsync(); break;
             case "app.updateCancel": app.Updater.Cancel(); break;
             case "app.updateAuto": app.Updater.SetAuto(On()); break;
+            case "app.updatePreviews": app.Updater.SetPreviews(On()); break;
             case "app.widgetUpdateAuto": app.Market.SetAuto(On()); break;
             case "app.updatePage": app.Updater.OpenPage(); break;
             case "app.hotkeysPause": app.Keys?.Pause(On()); break;
@@ -299,14 +302,14 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             {
                 var file = window?.PickBackup();
                 if (file == null) return Done(null);
-                var s = Backup.Inspect(file, id => app.Catalog.Find(id)?.DisplayName);
-                return Done(new
-                {
-                    file = s.File, name = Path.GetFileName(s.File), created = s.Created.ToUnixTimeMilliseconds(), version = s.Version,
-                    widgets = s.Widgets, off = s.Off, names = s.Names, saved = s.Saved, ownWidgets = s.OwnWidgets, plugins = s.Plugins, bytes = s.Bytes,
-                });
+                return Done(BackupFacts(Backup.Inspect(file, id => app.Catalog.Find(id)?.DisplayName), fromStable: false));
             }
             case "backup.restore": app.RestoreBackup(Req(p, "file")); break;
+            // a preview copy: the stable FullWidget's settings and widgets (App.CopyFromStable)
+            case "preview.inspectStable":
+                return Done(Paths.StableDataDir is { } stable ? BackupFacts(Backup.InspectStable(stable, id => app.Catalog.Find(id)?.DisplayName), fromStable: true) : null);
+            case "preview.copyStable": app.CopyFromStable(); break;
+            case "preview.answered": app.CopyFromStableAnswered(); break;
             case "backup.folder":
                 Directory.CreateDirectory(Backup.SafetyDir);
                 Process.Start("explorer.exe", $"\"{Backup.SafetyDir}\"");
@@ -346,6 +349,14 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
     }
 
     static Task<object?> Done(object? r) => Task.FromResult(r);
+
+    /// What a backup (or the stable copy's data folder) holds, for the restore sheet.
+    static object BackupFacts(Backup.Summary s, bool fromStable) => new
+    {
+        file = s.File, name = Path.GetFileName(s.File), created = s.Created.ToUnixTimeMilliseconds(), version = s.Version,
+        widgets = s.Widgets, off = s.Off, names = s.Names, saved = s.Saved, ownWidgets = s.OwnWidgets, plugins = s.Plugins, bytes = s.Bytes,
+        fromStable,
+    };
 
     static string? Str(JsonElement p, string key) =>
         p.ValueKind == JsonValueKind.Object && p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

@@ -331,6 +331,17 @@ const PHRASES = [
   ["到網站下載", "到网站下载", "Download"],
   ["新版本說明", "新版本说明", "What's new"],
   ["安裝中…", "安装中…", "Installing…"],
+  // previews (Core/Channel.cs)
+  ["收到預覽版", "接收预览版", "Get previews"],
+  ["檢查更新時也看 GitHub 上的預覽版。預覽版裝在另一個資料夾，設定也是另一份，不影響這份 FullWidget。", "检查更新时也看 GitHub 上的预览版。预览版装在另一个文件夹，设置也是另一份，不影响这份 FullWidget。", "Also look at preview versions on GitHub when checking for updates. A preview installs in a folder of its own with settings of its own, and leaves this copy of FullWidget as it is."],
+  ["預覽版 v{v} 可以安裝了，下載約 {size}。它裝在另一個資料夾、用另一份設定；裝好後打開預覽版，這份先關掉。", "预览版 v{v} 可以安装了，下载约 {size}。它装在另一个文件夹、用另一份设置；装好后打开预览版，这份先关掉。", "Preview v{v} is out: about {size} to download. It installs in a folder of its own with settings of its own; once it's in, the preview opens and this copy closes."],
+  ["正式版 v{v} 發佈了。正式版要另外安裝，預覽版的設定留在這裏。", "正式版 v{v} 发布了。正式版要另外安装，预览版的设置留在这里。", "v{v} is out. The stable version installs on its own; the preview's settings stay here."],
+  ["預覽版說明", "预览版说明", "About this preview"],
+  ["安裝預覽版 v{v}", "安装预览版 v{v}", "Install preview v{v}"],
+  ["預覽版", "预览版", "Preview"],
+  ["這是預覽版，設定和組件與正式版分開放，互不影響。想用正式版的，可以複製一份過來。", "这是预览版，设置和组件与正式版分开放，互不影响。想用正式版的，可以复制一份过来。", "This is a preview. Its settings and widgets are kept apart from the stable version's, and neither touches the other. To use the stable version's, copy them over."],
+  ["這是預覽版，設定和組件與正式版分開放，互不影響。", "这是预览版，设置和组件与正式版分开放，互不影响。", "This is a preview. Its settings and widgets are kept apart from the stable version's, and neither touches the other."],
+  ["從正式版複製…", "从正式版复制…", "Copy from the stable version…"],
   ["剛剛", "刚刚", "just now"],
   ["{n} 分鐘前", "{n} 分钟前", "{n} min ago"],
   ["{n} 小時前", "{n} 小时前", "{n} h ago"],
@@ -412,7 +423,7 @@ const PHRASES = [
   ["還原", "还原", "Restore"],
   ["用備份檔案換掉現在的設定和組件，FullWidget 會重新啟動。換掉之前，現在的樣子會先自動備份一份。", "用备份文件换掉现在的设置和组件，FullWidget 会重新启动。换掉之前，现在的样子会先自动备份一份。", "Replaces your settings and widgets with a backup's, and restarts FullWidget. What you have now is backed up first."],
   ["從檔案還原…", "从文件还原…", "Restore from a file…"],
-  ["還原前的備份", "还原前的备份", "Backups before restores"],
+  ["自動備份", "自动备份", "Automatic backups"],
   ["從這個備份還原？", "从这个备份还原？", "Restore this backup?"],
   ["（{m} 個已關閉）", "（{m} 个已关闭）", " ({m} turned off)"],
   ["{n} 個組件保存的內容", "{n} 个组件保存的内容", "What {n} widgets keep"],
@@ -420,6 +431,11 @@ const PHRASES = [
   ["{n} 個插件", "{n} 个插件", "{n} plugins"],
   ["現在的設定、組件和它們保存的內容都會被換掉，FullWidget 會重新啟動。換掉之前會先自動備份一份；想回到現在的樣子，可以再從那份還原。", "现在的设置、组件和它们保存的内容都会被换掉，FullWidget 会重新启动。换掉之前会先自动备份一份；想回到现在的样子，可以再从那份还原。", "Your settings, widgets and what they keep will be replaced, and FullWidget restarts. What you have now is backed up first; restore that one to come back to it."],
   ["還原並重新啟動", "还原并重新启动", "Restore and restart"],
+  ["從正式版複製設定和組件？", "从正式版复制设置和组件？", "Copy the stable version's settings and widgets?"],
+  ["正式版的設定", "正式版的设置", "The stable version's settings"],
+  ["這些會複製到預覽版，換掉預覽版現在的設定和組件，FullWidget 會重新啟動。正式版那邊不會改變。", "这些会复制到预览版，换掉预览版现在的设置和组件，FullWidget 会重新启动。正式版那边不会改变。", "These are copied into the preview, in place of its own settings and widgets, and FullWidget restarts. The stable version stays as it is."],
+  ["從空白開始", "从空白开始", "Start fresh"],
+  ["複製並重新啟動", "复制并重新启动", "Copy and restart"],
 ];
 
 const DICT = { "zh-CN": new Map(), en: new Map() };

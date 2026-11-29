@@ -1,0 +1,47 @@
+# 測試
+
+兩種：
+
+- **`FullWidget.Tests/`**：測 FullWidget 自己的邏輯，不開視窗：設定格式升級和升級前的備份、版本號比較、更新器挑哪個版本、預覽版從正式版複製資料。GitHub Actions 在每個 pull request 上跑（`.github/workflows/test.yml`），正式版和預覽版各跑一次。
+- **`e2e/`**：在這台電腦上開真的 FullWidget，用 WebView2 的開發者協定（CDP）操作控制中心和組件頁。每次用一個測試設定檔（`--data-dir`，放在 `.tools/qa/e2e-*`，不進 git），不碰自己正在用的設定。要有桌面，所以不在 GitHub 上跑，改了相關的東西就手動跑一次。
+
+## 跑法
+
+```powershell
+dotnet test tests/FullWidget.Tests
+dotnet test tests/FullWidget.Tests -p:Version=2.0.0-preview.0   # 當成預覽版再跑一次
+```
+
+```powershell
+dotnet build src/FullWidget          # e2e 用的是 Debug 版
+node tests/e2e/upgrade-16.mjs        # 1.6 的設定和備份在這一版打開，和原來一樣，升級前自動備份
+node tests/e2e/preview.mjs           # 預覽版和正式版並存：複製設定、同時運行、從正式版裝預覽版
+```
+
+- e2e 要 Node 22 以上。跑的時候組件會出現在桌面上，跑完自己關掉。
+- `upgrade-16.mjs` 要 1.6.0 的程式：在 `v1.6.0` 上跑 `build/publish.ps1` 會放到 `dist/FullWidget-1.6.0-win-x64`，或者用 `FW16` 指到它的 `FullWidget.exe`。
+- `preview.mjs` 會把這份原始碼編成 `2.0.0-preview.0` 放在 `.tools/qa/e2e-build`，用本機的小伺服器假裝 GitHub 的版本清單。
+- 中途失敗留下還開着的測試副本時：`FullWidget.exe --data-dir=<那個設定檔> --exit`。
+
+## 寫新的 e2e
+
+`e2e/lib.mjs` 管開關程式和連頁面：
+
+```js
+import { Profile, check, finish, widgetHost } from "./lib.mjs";
+
+const p = new Profile("mytest").reset();      // .tools/qa/e2e-mytest，清空
+await p.start();                               // 等到組件都起來
+p.cmd("add fullwidget.clock");                 // App.Execute 的測試命令
+const cc = await p.control("settings");        // 控制中心，cc.call(...) 呼叫它的 API
+const clock = await p.page(widgetHost("fullwidget.clock"));
+check(await clock.eval("widget.theme") === "instrument", "預設主題");
+await p.stop();
+finish();
+```
+
+- 操作用 CDP 和 `--cmd`，不用真的滑鼠：桌面層的組件在別的視窗下面，點下去可能點到別的程式。
+- 打字用 `page.insertText()`，不要用 SendKeys：中文輸入法會吃掉空格和 Enter。
+- 設定改了以後 0.6 秒才存檔，讀 `config.json` 前用 `await p.savedConfig()`。
+- 控制中心的狀態是在呼叫的回覆之後才送到頁面的，要等狀態變了再檢查。
+- 截圖只截自己的測試頁面，看完就刪。

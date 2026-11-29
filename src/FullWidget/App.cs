@@ -15,7 +15,8 @@ namespace FullWidget;
 /// The running application: owns config, the WebView2 environment, every widget window and the tray.
 sealed class App : ApplicationContext
 {
-    public static readonly string Version = typeof(App).Assembly.GetName().Version!.ToString(3);
+    /// "1.6.0", or with its pre-release part for a preview ("2.0.0-preview.1", see Core/Channel.cs).
+    public static readonly string Version = Channel.Version;
 
     public ConfigStore Config { get; } = new();
     public Catalog Catalog { get; } = new();
@@ -190,14 +191,22 @@ sealed class App : ApplicationContext
             var restored = Backup.ApplyStaged(out bool restoreFailed);
             Config.Load();
             ApplyLanguage();
-            if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
+            if (restored == Backup.FromStable)
+            {
+                // the stable copy's settings don't know this one asked already
+                Config.Data.CopyFromStableAsked = true;
+                Config.SaveSoon();
+                Post(() => tray.Balloon(Strings.CopiedFromStable));
+            }
+            else if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
             else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
             Themes.Load();
             Packages.CleanStaging();
             AutoStart.Repair();
             Catalog.Scan();
-            // Test profiles (--data-dir) never claim the file type for themselves.
-            if (Config.Data.FileAssociation && dataDirArg == null) FileAssociation.Register(null);
+            // Test profiles (--data-dir) never claim the file type for themselves, and a preview
+            // only when the user turns it on there (Shell/FileAssociation.cs).
+            if (Config.Data.FileAssociation && dataDirArg == null && !Channel.IsPreview) FileAssociation.Register(null, takeOver: false);
 
             try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
             catch (WebView2RuntimeNotFoundException)
@@ -230,6 +239,8 @@ sealed class App : ApplicationContext
                 Config.SaveSoon();
                 tray.Balloon(Strings.FirstRun);
             }
+            // a preview's first start next to a stable FullWidget: ask whether to copy its settings
+            if (OfferCopyFromStable) Post(() => OpenControlCenter(page: "settings"));
             foreach (var inst in Config.Data.Instances.ToList()) Open(inst);
             Log.Info($"Started with {windows.Count} widget(s)");
             Keys = new Hotkeys(RunShortcut);
@@ -811,6 +822,31 @@ sealed class App : ApplicationContext
     {
         Backup.Stage(file);
         Log.Info($"Restoring {file}: restarting");
+        Post(Restart);
+    }
+
+    // ── a preview copy next to the stable FullWidget (Core/Channel.cs) ──
+
+    /// Still to ask whether to copy the stable copy's settings and widgets.
+    public bool OfferCopyFromStable => Paths.StableDataDir != null && !Config.Data.CopyFromStableAsked;
+
+    /// The user answered (either way): not asked again; the button in Settings stays.
+    public void CopyFromStableAnswered()
+    {
+        if (Config.Data.CopyFromStableAsked) return;
+        Config.Data.CopyFromStableAsked = true;
+        Config.SaveSoon();
+    }
+
+    /// Copies the stable copy's settings, widgets and what they saved over this copy's, which is
+    /// backed up first (like a restore), then restarts. The stable copy's folder is only read.
+    public void CopyFromStable()
+    {
+        var from = Paths.StableDataDir ?? throw new BridgeException(Strings.NotABackup);
+        CopyFromStableAnswered();
+        Config.SaveNow();
+        Backup.StageStable(from);
+        Log.Info($"Copying the stable FullWidget's data from {from}: restarting");
         Post(Restart);
     }
 

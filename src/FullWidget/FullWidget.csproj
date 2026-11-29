@@ -27,6 +27,11 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
 
+  <!-- tests/FullWidget.Tests tests the internal classes -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="FullWidget.Tests" />
+  </ItemGroup>
+
   <!-- The same icon for the tray and windows (Shell/AppIcon.cs). -->
   <ItemGroup>
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />

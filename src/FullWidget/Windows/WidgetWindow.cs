@@ -906,7 +906,10 @@ sealed class WidgetWindow : NativeWindow
     }
 
     /// backdrop: the snapshot card's picture (Shell/Backdrop.cs), or null.
-    sealed record AppearanceInfo(string theme, string themeHref, string style, bool shadow, int margin,
+    /// theme: what data-theme and widget.theme say, the built-in theme in use or the one a custom
+    /// theme builds on (so html[data-theme="paper"] keeps working); themeBase: that built-in theme,
+    /// "" for a custom theme that stands alone; themeId: the theme itself.
+    sealed record AppearanceInfo(string theme, string themeBase, string themeId, string themeHref, string style, bool shadow, int margin,
                                  string themeCss, string userCss, Dictionary<string, JsonElement> values, string? backdrop);
 
     AppearanceInfo AppearancePayload()
@@ -916,7 +919,8 @@ sealed class WidgetWindow : NativeWindow
         var theme = Appearance.ThemeOf(app.Config.Data, Cfg);
         string style = Appearance.Style(look);
         string? backdrop = style == "snapshot" && Backdrop.Version(Cfg.Id) is long v ? $"/__backdrop.png?v={v}" : null;
-        return new AppearanceInfo(theme.Id, theme.CssHref, style, Appearance.Shadow(look),
+        // all themes are built in for now: each is its own base (custom themes come in 2.0, stage 2)
+        return new AppearanceInfo(theme.Id, theme.Id, theme.Id, theme.CssHref, style, Appearance.Shadow(look),
             Appearance.MarginDip(look), themeCss, userCss, look, backdrop);
     }
 

@@ -16,20 +16,34 @@
   #define OutputDir "."
 #endif
 
+; A preview ("2.0.0-preview.1", see src/FullWidget/Core/Channel.cs) is a program of its own: its
+; own id, folder, name and startup entry, so it installs next to the stable FullWidget and
+; uninstalls without touching it. Windows' version fields only take numbers.
+#if Pos("-", AppVersion) > 0
+  #define AppTitle "FullWidget Preview"
+  #define TheAppId "{{2C8E4B71-9A3D-4F06-B5E2-7D1C6A9F3E48}"
+  #define NumVersion Copy(AppVersion, 1, Pos("-", AppVersion) - 1)
+#else
+  #define AppTitle "FullWidget"
+  #define TheAppId "{{6F1C2A0E-5B7D-4E39-9C61-8E2F4D1A7B35}"
+  #define NumVersion AppVersion
+#endif
+
 [Setup]
-AppId={{6F1C2A0E-5B7D-4E39-9C61-8E2F4D1A7B35}
-AppName=FullWidget
+AppId={#TheAppId}
+AppName={#AppTitle}
 AppVersion={#AppVersion}
-AppVerName=FullWidget {#AppVersion}
+AppVerName={#AppTitle} {#AppVersion}
 AppPublisher=hmgvibe
 AppPublisherURL=https://github.com/hmgvibe/FullWidget
 AppSupportURL=https://github.com/hmgvibe/FullWidget/issues
 AppUpdatesURL=https://github.com/hmgvibe/FullWidget/releases
-VersionInfoVersion={#AppVersion}
-VersionInfoProductName=FullWidget
+VersionInfoVersion={#NumVersion}
+VersionInfoProductName={#AppTitle}
+VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription=FullWidget Setup
 VersionInfoCopyright=Copyright (C) 2026 hmgvibe. Licensed under the GPL-3.0.
-DefaultDirName={autopf}\FullWidget
+DefaultDirName={autopf}\{#AppTitle}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
@@ -41,7 +55,7 @@ OutputBaseFilename=FullWidget-{#AppVersion}-setup
 SetupIconFile=..\..\src\FullWidget\app.ico
 WizardSmallImageFile=header-55.bmp,header-64.bmp,header-69.bmp,header-83.bmp,header-92.bmp,header-110.bmp,header-119.bmp,header-138.bmp
 UninstallDisplayIcon={app}\FullWidget.exe
-UninstallDisplayName=FullWidget
+UninstallDisplayName={#AppTitle}
 WizardStyle=modern
 WizardSizePercent=110
 Compression=lzma2/ultra64
@@ -62,15 +76,15 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 zhtw.DesktopIcon=在桌面建立捷徑
 zhcn.DesktopIcon=在桌面创建快捷方式
 en.DesktopIcon=Create a desktop shortcut
-zhtw.AutoStart=開機時自動啟動 FullWidget
-zhcn.AutoStart=开机时自动启动 FullWidget
-en.AutoStart=Start FullWidget with Windows
+zhtw.AutoStart=開機時自動啟動 {#AppTitle}
+zhcn.AutoStart=开机时自动启动 {#AppTitle}
+en.AutoStart=Start {#AppTitle} with Windows
 zhtw.Extras=其他：
 zhcn.Extras=其他：
 en.Extras=Extras:
-zhtw.LaunchNow=現在打開 FullWidget
-zhcn.LaunchNow=现在打开 FullWidget
-en.LaunchNow=Open FullWidget now
+zhtw.LaunchNow=現在打開 {#AppTitle}
+zhcn.LaunchNow=现在打开 {#AppTitle}
+en.LaunchNow=Open {#AppTitle} now
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Extras}"; Flags: unchecked
@@ -87,12 +101,12 @@ Type: filesandordirs; Name: "{app}\ui"
 Type: filesandordirs; Name: "{app}\templates"
 
 [Icons]
-Name: "{autoprograms}\FullWidget"; Filename: "{app}\FullWidget.exe"
-Name: "{autodesktop}\FullWidget"; Filename: "{app}\FullWidget.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\FullWidget.exe"
+Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\FullWidget.exe"; Tasks: desktopicon
 
 [Registry]
-; the same entry the control center's "Start with Windows" switch writes
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FullWidget"; ValueData: """{app}\FullWidget.exe"""; Tasks: autostart
+; the same entry the control center's "Start with Windows" switch writes (Shell/AutoStart.cs)
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppTitle}"; ValueData: """{app}\FullWidget.exe"""; Tasks: autostart
 
 [Run]
 Filename: "{app}\FullWidget.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent

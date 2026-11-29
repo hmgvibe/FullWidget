@@ -5,6 +5,8 @@
   const boot = window.__FW_BOOT__ || {};
   const host = window.chrome && window.chrome.webview;
   const root = document.documentElement;
+  // which widget this page is, for theme CSS aimed at one widget: :root[data-widget="fullwidget.clock"]
+  if (boot.widgetId) root.dataset.widget = boot.widgetId;
 
   const state = {
     settings: boot.settings || {},
@@ -103,7 +105,12 @@
 
   // ── page state ─────────────────────────────────────────────
   function applyState() {
-    root.dataset.theme = state.appearance.theme || "";
+    const a = state.appearance;
+    root.dataset.theme = a.theme || "";
+    // the built-in theme a custom one builds on ("" when it stands alone), and the theme itself;
+    // a host from before 2.0 sends neither, and every theme is built in there
+    root.dataset.themeBase = a.themeBase ?? a.theme ?? "";
+    root.dataset.themeId = a.themeId || a.theme || "";
     root.dataset.style = state.appearance.style || "transparent";
     root.dataset.shadow = state.appearance.shadow ? "on" : "off";
     // the snapshot card's blurred picture of what is behind the widget (base.css)
@@ -471,6 +478,10 @@
     get layer() { return state.layer; },
     /** Current theme id, e.g. "instrument", "type", "paper". */
     get theme() { return state.appearance.theme || ""; },
+    /** The built-in theme in use or the one a custom theme builds on; "" when it stands alone. */
+    get themeBase() { return root.dataset.themeBase || ""; },
+    /** The theme itself: a built-in id, or a custom theme's ("my.sakura"). */
+    get themeId() { return root.dataset.themeId || ""; },
 
     /** Picks the string for the user's language from { "zh-TW": ..., "zh-CN": ..., en: ... }. */
     t,

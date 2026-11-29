@@ -60,6 +60,7 @@ if (host) {
       S = msg.d;
       LANG = S.lang || "zh-TW";
       try { render(); } catch (err) { console.error(err); loadFailed(); }
+      offerStable();
     } else if (msg.ev === "stateError") {
       if (S) toast(t("沒有成功：{msg}", { msg: msg.d })); else loadFailed();
     } else if (msg.ev === "select") {
@@ -714,7 +715,7 @@ function pageSettings() {
           : "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。換電腦或重裝時用它還原。",
           `<button class="btn small" data-action="backupCreate">${t("備份到檔案…")}</button>`, { key: "backup" })}
         ${row("還原", "用備份檔案換掉現在的設定和組件，FullWidget 會重新啟動。換掉之前，現在的樣子會先自動備份一份。",
-          `<button class="btn small" data-action="backupRestore">${t("從檔案還原…")}</button><button class="btn small quiet" data-action="backupFolder">${t("還原前的備份")}</button>`, { key: "restore" })}
+          `<button class="btn small" data-action="backupRestore">${t("從檔案還原…")}</button><button class="btn small quiet" data-action="backupFolder">${t("自動備份")}</button>`, { key: "restore" })}
         <div class="group-title">${t("效能")}</div>
         ${row("全螢幕時暫停", "玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", control({ key: "pauseFullscreen", type: "toggle", label: "全螢幕時暫停" }, S.pauseFullscreen, "app"), { key: "pausefs" })}
         ${row("低資源模式", "關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", control({ key: "lowResource", type: "toggle", label: "低資源模式" }, S.lowResource, "app") , { key: "low" })}
@@ -729,6 +730,9 @@ function pageSettings() {
         <div class="group-title">${t("關於")}</div>
         ${row("版本", updateNote(), updateCtl(), { key: "ver" })}
         ${S.store ? "" : row("自動檢查更新", "每天看一兩次有沒有新版本，有的話在托盤提示。只連 GitHub，不會自己安裝。", control({ key: "updateAuto", type: "toggle", label: "自動檢查更新" }, S.update?.auto === true, "app"), { key: "upd-auto" })}
+        ${S.store || S.preview ? "" : row("收到預覽版", "檢查更新時也看 GitHub 上的預覽版。預覽版裝在另一個資料夾，設定也是另一份，不影響這份 FullWidget。", control({ key: "updatePreviews", type: "toggle", label: "收到預覽版" }, S.update?.previews === true, "app"), { key: "upd-pre" })}
+        ${S.preview ? row("預覽版", S.preview.stable ? "這是預覽版，設定和組件與正式版分開放，互不影響。想用正式版的，可以複製一份過來。" : "這是預覽版，設定和組件與正式版分開放，互不影響。",
+          S.preview.stable ? `<button class="btn small" data-action="copyStable">${t("從正式版複製…")}</button>` : "", { key: "preview" }) : ""}
         ${row("組件更新提醒", "每天看一兩次你裝的組件在市場上有沒有新版本，有的話在托盤提示。只連組件市場，不會自己更新。", control({ key: "widgetUpdateAuto", type: "toggle", label: "組件更新提醒" }, S.widgetUpdateAuto === true, "app"), { key: "wupd-auto" })}
       </div></section>
     </div>`;
@@ -820,7 +824,11 @@ function updateNote() {
   switch (u.status) {
     case "checking": return "正在檢查更新…";
     case "latest": return t("已是最新版本") + (u.checkedAt ? t("（{time}檢查）", { time: ago(u.checkedAt) }) : "");
-    case "available": return t("v{v} 可以更新了。下載約 {size}，裝好後自動重新打開。", { v: u.latest, size: kb(u.size) });
+    case "available":
+      // a preview goes next to this copy; a stable version found by a preview is installed on its own
+      if (u.cross === "preview") return t("預覽版 v{v} 可以安裝了，下載約 {size}。它裝在另一個資料夾、用另一份設定；裝好後打開預覽版，這份先關掉。", { v: u.latest, size: kb(u.size) });
+      if (u.cross === "stable") return t("正式版 v{v} 發佈了。正式版要另外安裝，預覽版的設定留在這裏。", { v: u.latest });
+      return t("v{v} 可以更新了。下載約 {size}，裝好後自動重新打開。", { v: u.latest, size: kb(u.size) });
     case "downloading": return t("正在下載 v{v}…", { v: u.latest });
     case "applying": return "正在安裝，FullWidget 會自動關閉再重新打開…";
     case "error": return UPDATE_ERRORS[u.error] || UPDATE_ERRORS.failed;
@@ -832,11 +840,15 @@ function updateCtl() {
   const u = S.update || { status: "idle", current: S.version };
   const ver = `<span class="num upd-ver">FullWidget ${esc(S.version)}</span>`;
   if (S.store) return ver;
-  const blocked = u.blocked && (u.status === "available" || u.blocked !== "dev");
+  // a preview beside this copy needs the folder beside it, not this one: only a source build stops it
+  const blocked = u.blocked && (u.status === "available" || u.blocked !== "dev") && (u.cross !== "preview" || u.blocked === "dev");
   switch (u.status) {
     case "checking":
       return `${ver}<button class="btn small" disabled>${t("檢查中…")}</button>`;
     case "available":
+      if (u.cross === "stable") return `${ver}<button class="btn small primary" data-action="updatePage">${t("到網站下載")}</button>`;
+      if (u.cross === "preview" && !blocked)
+        return `${ver}<button class="link" data-action="updatePage">${t("預覽版說明")}</button><button class="btn small primary" data-action="updateInstall">${t("安裝預覽版 v{v}", { v: esc(u.latest) })}</button>`;
       return blocked
         ? `${ver}<button class="btn small primary" data-action="updatePage">${t("到網站下載")}</button>`
         : `${ver}<button class="link" data-action="updatePage">${t("新版本說明")}</button><button class="btn small primary" data-action="updateInstall">${t("更新到 v{v}", { v: esc(u.latest) })}</button>`;
@@ -1341,6 +1353,7 @@ function onAction(a) {
       }).catch(() => {});
       break;
     case "backupRestore": api("backup.pick").then((r) => { if (r) openSheet("restore", r); }).catch(() => {}); break;
+    case "copyStable": api("preview.inspectStable").then((r) => { if (r) openSheet("restore", r); }).catch(() => {}); break;
     case "backupFolder": api("backup.folder"); break;
     case "updateCheck": api("app.updateCheck").catch(() => {}); break;
     case "updateInstall": api("app.updateInstall").catch(() => {}); break;
@@ -1353,6 +1366,14 @@ function onAction(a) {
 
 let sheet = null; // { kind, data }
 
+/** A preview's first start next to a stable FullWidget: ask once whether to copy its data. */
+let stableOffered = false;
+function offerStable() {
+  if (stableOffered || sheet || !S.preview || !S.preview.offer) return;
+  stableOffered = true;
+  call("preview.inspectStable").then((r) => { if (r && !sheet) openSheet("restore", r); }).catch(() => {});
+}
+
 function openSheet(kind, data) {
   sheet = { kind, data };
   renderSheet();
@@ -1361,6 +1382,8 @@ function openSheet(kind, data) {
 /** Closing an install without saying yes cancels it, so its unpacked files are removed. */
 function closeSheet() {
   if (sheet && sheet.kind === "install") api("package.cancel", { token: sheet.data.token }).catch(() => {});
+  // a preview starting empty: asked once, the button in Settings stays
+  if (sheet && sheet.kind === "restore" && sheet.data.fromStable) call("preview.answered").catch(() => {});
   sheet = null;
   renderSheet();
 }
@@ -1368,7 +1391,8 @@ function closeSheet() {
 const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet,
   layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore };
 
-/** Restoring a backup: what it holds, and that it replaces what's here. */
+/** Restoring a backup: what it holds, and that it replaces what's here. A preview copying the
+    stable FullWidget's data (fromStable) gets the same facts with its own words. */
 function sheetRestore(d) {
   const when = new Intl.DateTimeFormat(LANG === "en" ? "en" : LANG, { dateStyle: "medium", timeStyle: "short" }).format(d.created);
   const facts = [
@@ -1377,16 +1401,19 @@ function sheetRestore(d) {
     d.ownWidgets ? t("{n} 個自己裝的組件", { n: d.ownWidgets }) : "",
     d.plugins ? t("{n} 個插件", { n: d.plugins }) : "",
   ].filter(Boolean);
-  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${t("從這個備份還原？")}</h2>
-      <div class="meta"><span class="num">${esc(when)}</span>${d.version ? ` · FullWidget <span class="num">${esc(d.version)}</span>` : ""}</div></div></div>
+  const stable = !!d.fromStable;
+  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${t(stable ? "從正式版複製設定和組件？" : "從這個備份還原？")}</h2>
+      <div class="meta">${stable ? `${t("正式版的設定")} · ` : ""}<span class="num">${esc(when)}</span>${d.version ? ` · FullWidget <span class="num">${esc(d.version)}</span>` : ""}</div></div></div>
     <div class="sheet-body">
       <ul class="facts">${facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
       ${d.names.length ? `<p class="desc">${esc(list(d.names))}${d.widgets - d.off > d.names.length ? "…" : ""}</p>` : ""}
-      <p class="fine">${t("現在的設定、組件和它們保存的內容都會被換掉，FullWidget 會重新啟動。換掉之前會先自動備份一份；想回到現在的樣子，可以再從那份還原。")}</p>
+      <p class="fine">${t(stable
+        ? "這些會複製到預覽版，換掉預覽版現在的設定和組件，FullWidget 會重新啟動。正式版那邊不會改變。"
+        : "現在的設定、組件和它們保存的內容都會被換掉，FullWidget 會重新啟動。換掉之前會先自動備份一份；想回到現在的樣子，可以再從那份還原。")}</p>
     </div>
     <div class="sheet-foot"><span class="file num" title="${esc(d.file)}">${esc(d.name)}</span>
-      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
-      <button class="btn primary" data-action="sheetRestore">${t("還原並重新啟動")}</button></div>`;
+      <button class="btn quiet" data-action="sheetCancel">${t(stable ? "從空白開始" : "取消")}</button>
+      <button class="btn primary" data-action="${stable ? "sheetCopyStable" : "sheetRestore"}">${t(stable ? "複製並重新啟動" : "還原並重新啟動")}</button></div>`;
 }
 
 function renderSheet() {
@@ -1539,6 +1566,10 @@ function onSheetAction(a) {
     case "sheetRestore":
       a.disabled = true;
       api("backup.restore", { file: d.file }).catch(() => { a.disabled = false; });
+      break;
+    case "sheetCopyStable":
+      a.disabled = true;
+      api("preview.copyStable").catch(() => { a.disabled = false; });
       break;
     case "sheetPluginCreate": {
       const input = $("new-name");

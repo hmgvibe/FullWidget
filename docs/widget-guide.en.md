@@ -617,6 +617,14 @@ html[data-style="frosted"] .quote { letter-spacing: 0.02em; }
 html[data-locked="true"] #next { display: none; }
 ```
 
+Since FullWidget 2.0.0 there are three more, for custom themes:
+
+- `data-theme-base`: the built-in theme in use, or the one a custom theme was made from; empty for a custom theme that stands on its own.
+- `data-theme-id`: the theme itself, a custom theme's own id.
+- `data-widget`: the widget's id (`id` in `widget.json`), so a theme's CSS can aim at one widget.
+
+For a custom theme made from a built-in one, `data-theme` still names that built-in theme, so `html[data-theme="paper"]` above keeps working. `:root[data-theme-base="paper"]` is the way to write it from now on, but 1.x doesn't set it: while your widget should look right on 1.x too, keep `data-theme`. `widget.themeBase` and `widget.themeId` hold the same values.
+
 Users can also add CSS to a single widget under Look → Custom CSS in the Control Center; it comes after yours.
 
 ### Saving power: don't animate what updates every second

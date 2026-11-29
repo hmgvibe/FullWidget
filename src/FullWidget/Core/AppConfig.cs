@@ -4,6 +4,10 @@ namespace FullWidget.Core;
 
 sealed class AppConfig
 {
+    /// The format of config.json. 1.x wrote 1 (and ignores the number); 2.0 writes 2. An older one
+    /// is backed up before it's brought up to date (ConfigStore.Upgrade).
+    public const int CurrentVersion = 2;
+    /// What a file without the number is taken to be: 1.x always wrote it, as 1.
     public int Version { get; set; } = 1;
     public bool FirstRunDone { get; set; }
     /// "auto" follows Windows.
@@ -32,6 +36,11 @@ sealed class AppConfig
     public bool AutoUpdateCheck { get; set; }
     /// The newest version the user was told about, so each one is announced once.
     public string? UpdateNotified { get; set; }
+    /// The update check also looks at GitHub's preview versions, which install next to this copy
+    /// (Core/Updater.cs). A preview copy always does.
+    public bool PreviewUpdates { get; set; }
+    /// A preview copy asked once whether to copy the stable FullWidget's settings and widgets.
+    public bool CopyFromStableAsked { get; set; }
     /// Look in the widget market now and then for new versions of the widgets the user installed
     /// (Core/Market.cs), and say so from the tray. Its own switch, off unless turned on.
     public bool WidgetUpdateCheck { get; set; }
@@ -110,8 +119,40 @@ sealed class ConfigStore : IDisposable
     public void Load()
     {
         // A broken file is kept for the user and the copy before it used; only without one, a fresh start.
-        Data = Json.ReadRecovering<AppConfig>(Paths.ConfigFile, "Config") ?? new AppConfig();
+        var read = Json.ReadRecovering<AppConfig>(Paths.ConfigFile, "Config");
+        Data = read ?? new AppConfig { Version = AppConfig.CurrentVersion };
+        if (read != null) Upgrade();
         MigrateIds();
+    }
+
+    /// Where the backup made before the last upgrade went (null when there was none).
+    public string? UpgradeBackup { get; private set; }
+
+    /// Settings an older FullWidget wrote: everything is backed up first (LocalDir\backups\
+    /// before-&lt;version&gt;-….fwbackup, next to the copies made before a restore), then the
+    /// settings are brought up to this format. Without that backup they stay as they are, and the
+    /// next start tries again.
+    void Upgrade()
+    {
+        int from = Data.Version;
+        if (from > AppConfig.CurrentVersion) { Log.Warn($"Config: format {from} is from a newer FullWidget; reading what this one knows"); return; }
+        if (from == AppConfig.CurrentVersion) return;
+        try
+        {
+            Directory.CreateDirectory(Backup.SafetyDir);
+            var file = Path.Combine(Backup.SafetyDir, $"before-{App.Version}-{DateTime.Now:yyyyMMdd-HHmmss}{Backup.Extension}");
+            Backup.Create(file);
+            UpgradeBackup = file;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Config: couldn't back up the format {from} settings, so they stay as they are for now", ex);
+            return;
+        }
+        // 1 → 2: nothing to convert yet; the stages of 2.0 that change the format add their steps here
+        Data.Version = AppConfig.CurrentVersion;
+        Log.Info($"Config: format {from} → {AppConfig.CurrentVersion}; the old settings are in {UpgradeBackup}");
+        SaveNow();
     }
 
     /// Built-in widgets were "deskwidgets.*" before the app was renamed; they are "fullwidget.*" now.

@@ -1,5 +1,6 @@
 # Builds the two release zips and the installer on GitHub, signs FullWidget.exe and FullWidget.dll with SignPath, and
-# puts the zips into a draft release for a tag like v1.2.0 (publish it by hand on GitHub).
+# puts the zips into a draft release for a tag like v1.2.0 (publish it by hand on GitHub). A tag like v2.0.0-preview.1
+# (with that version in FullWidget.csproj) makes a draft pre-release: see src/FullWidget/Core/Channel.cs.
 #
 # Signing runs once the repository has these settings (Settings → Secrets and variables → Actions):
 #   variable SIGNPATH_ORGANIZATION_ID   from SignPath
@@ -105,4 +106,7 @@ jobs:
 
           [Privacy](https://github.com/${{ github.repository }}#privacy)
           "@
-          gh release create $tag (Get-ChildItem dist -File | Where-Object { $_.Name -like "FullWidget-$($tag.TrimStart('v'))-*" -and $_.Extension -in '.zip', '.exe' }).FullName --draft --title "FullWidget $($tag.TrimStart('v'))" --notes $notes
+          # a preview (v2.0.0-preview.1) is a pre-release: only previews and the copies that asked for them look at it
+          $extra = @()
+          if ($tag -like '*-*') { $extra += '--prerelease' }
+          gh release create $tag (Get-ChildItem dist -File | Where-Object { $_.Name -like "FullWidget-$($tag.TrimStart('v'))-*" -and $_.Extension -in '.zip', '.exe' }).FullName --draft @extra --title "FullWidget $($tag.TrimStart('v'))" --notes $notes

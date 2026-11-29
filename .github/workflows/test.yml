@@ -1,0 +1,27 @@
+# Runs tests/FullWidget.Tests (FullWidget's own logic: settings upgrades, versions, updates, backups)
+# on every pull request, and by hand (Actions → Test → Run workflow). The end-to-end tests in
+# tests/e2e drive the real app on a desktop and are run by hand (see tests/README.md).
+name: Test
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Test
+        shell: pwsh
+        run: dotnet test tests/FullWidget.Tests --nologo
+
+      # once more as a preview build (a version with a pre-release part: src/FullWidget/Core/Channel.cs)
+      - name: Test as a preview
+        shell: pwsh
+        run: dotnet test tests/FullWidget.Tests --nologo -p:Version=2.0.0-preview.0

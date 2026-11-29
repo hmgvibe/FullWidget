@@ -212,8 +212,12 @@ declare namespace FullWidget {
   }
 
   interface Appearance {
-    /** Theme id: "instrument", "type", "paper"… */
+    /** Theme id: "instrument", "type", "paper"… For a custom theme that builds on a built-in one, that built-in one's id. */
     theme: string;
+    /** The built-in theme in use or the one a custom theme builds on; "" when it stands alone. Since FullWidget 2.0.0. */
+    themeBase?: string;
+    /** The theme itself: a built-in id, or a custom theme's. Since FullWidget 2.0.0. */
+    themeId?: string;
     themeHref: string;
     /** Card style chosen by the user. */
     style: "transparent" | "frosted";
@@ -286,6 +290,13 @@ declare namespace FullWidget {
     readonly layer: Layer;
     /** Current theme id, e.g. "instrument". Also set as <html data-theme="…">. */
     readonly theme: string;
+    /**
+     * The built-in theme in use, or the one a custom theme builds on; "" for a custom theme that
+     * stands alone. Also set as <html data-theme-base="…">. Since FullWidget 2.0.0 ("" before).
+     */
+    readonly themeBase: string;
+    /** The theme itself (a custom theme's own id). Also set as <html data-theme-id="…">. Since FullWidget 2.0.0 ("" before). */
+    readonly themeId: string;
 
     /** Picks the text for the user's language: t({ "zh-TW": "早安", en: "Morning" }). */
     t<T = string>(text: Localized<T>): T;

@@ -73,6 +73,13 @@ static class Paths
     /// The data folders were moved over from the old name (DeskWidgets) on this start.
     public static bool MovedFromOldName { get; private set; }
 
+    /// A preview copy (Core/Channel.cs) that keeps its data in the usual place: the stable
+    /// FullWidget's data folder, when that has settings, so the preview can offer to copy them.
+    /// FULLWIDGET_STABLE_DATA names another folder, for testing.
+    public static string? StableDataDir { get; private set; }
+
+    static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
     /// Before the rename the app kept its data in "DeskWidgets" folders: move them to the new name once.
     static bool MoveOldFolder(string dir)
     {
@@ -94,7 +101,7 @@ static class Paths
             // The Store copy: inside the package's folder (see Shell/StorePackage.cs).
             DataDir = Path.Combine(Shell.StorePackage.Roaming, "FullWidget");
             LocalDir = Path.Combine(Shell.StorePackage.Local, "FullWidget");
-            Shell.StorePackage.CopyFrom(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FullWidget"), DataDir);
+            Shell.StorePackage.CopyFrom(Path.Combine(AppData, "FullWidget"), DataDir);
         }
         else if (File.Exists(Path.Combine(AppContext.BaseDirectory, "portable")) || File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt")))
         {
@@ -105,9 +112,17 @@ static class Paths
         }
         else
         {
-            DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FullWidget");
-            LocalDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FullWidget");
-            MovedFromOldName = MoveOldFolder(DataDir) | MoveOldFolder(LocalDir);
+            // a preview has folders of its own, so what it saves never reaches the stable copy
+            DataDir = Path.Combine(AppData, Channel.Name);
+            LocalDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Channel.Name);
+            if (!Channel.IsPreview) MovedFromOldName = MoveOldFolder(DataDir) | MoveOldFolder(LocalDir);
+        }
+        if (Channel.IsPreview && !Portable && !Shell.StorePackage.IsPackaged)
+        {
+            string stable = Environment.GetEnvironmentVariable("FULLWIDGET_STABLE_DATA") is { Length: > 0 } t ? Path.GetFullPath(t)
+                : string.IsNullOrEmpty(overrideDir) ? Path.Combine(AppData, Channel.NameFor(false)) : "";
+            if (stable.Length > 0 && File.Exists(Path.Combine(stable, "config.json")) && !stable.Equals(DataDir, StringComparison.OrdinalIgnoreCase))
+                StableDataDir = stable;
         }
         Directory.CreateDirectory(DataDir);
         Directory.CreateDirectory(UserWidgetsDir);

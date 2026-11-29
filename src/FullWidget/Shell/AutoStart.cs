@@ -3,11 +3,12 @@ using Microsoft.Win32;
 
 namespace FullWidget.Shell;
 
-/// "Start with Windows" via the per-user Run key (no admin rights needed).
+/// "Start with Windows" via the per-user Run key (no admin rights needed). A preview copy has an
+/// entry of its own ("FullWidget Preview"), so the two can each start with Windows or not.
 static class AutoStart
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string ValueName = "FullWidget";
+    static string ValueName => Channel.Name;
     /// The entry's name before the app was renamed from DeskWidgets.
     const string LegacyValueName = "DeskWidgets";
 
@@ -40,8 +41,9 @@ static class AutoStart
     public static void Repair()
     {
         if (StorePackage.IsPackaged) { _ = StorePackage.RefreshStartup(); return; } // the package has its own
-        // Renamed from DeskWidgets: an old entry becomes ours (pointing to this exe).
-        using (var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true))
+        // Renamed from DeskWidgets: an old entry becomes ours (pointing to this exe). A preview
+        // leaves it to the stable copy.
+        using (var key = Channel.IsPreview ? null : Registry.CurrentUser.OpenSubKey(RunKey, writable: true))
             if (key?.GetValue(LegacyValueName) is string)
             {
                 key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
