@@ -20,6 +20,11 @@ body { container-type: size; display: flex; flex-direction: column; gap: 0.5rem;
 .chart { background: linear-gradient(var(--w-rule), var(--w-rule)) 0 50% / 100% 1px no-repeat; }
 @container (max-height: 120px) { .chart { display: none; } }
 
+/* upload first: before download in the row (or above it), rising above the chart's line */
+.up-first .up { order: -1; }
+.up-first .chart .u { order: -1; align-self: end; border-radius: 1px 1px 0 0; }
+.up-first .chart .d { align-self: start; border-radius: 0 0 1px 1px; }
+
 /* ── 玻璃上的字: the two speeds, big and thin ── */
 html[data-theme="type"] .chart { display: none; }
 html[data-theme="type"] .rates { flex-direction: column; gap: 0.2rem; margin-top: auto; }
@@ -37,5 +42,7 @@ html[data-theme="paper"] .down .k::before { background: var(--w-fg); }
 html[data-theme="paper"] .up .k::before { background: transparent; box-shadow: inset 0 0 0 1.2px var(--w-fg); }
 html[data-theme="paper"] .val b { font-family: var(--w-font-num); }
 html[data-theme="paper"] .up { text-align: right; }
+html[data-theme="paper"] .up-first .up { text-align: left; }
+html[data-theme="paper"] .up-first .down { text-align: right; }
 html[data-theme="paper"] .chart .d { background: var(--w-fg); }
 html[data-theme="paper"] .chart .u { background: color-mix(in srgb, var(--w-fg) 35%, transparent); }

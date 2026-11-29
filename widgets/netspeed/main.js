@@ -36,8 +36,9 @@ function render(net) {
   const [dv, du] = rate(net.down), [uv, uu] = rate(net.up);
   $("down").textContent = dv; $("down-u").textContent = du;
   $("up").textContent = uv; $("up-u").textContent = uu;
-  $("total").textContent = t({ "zh-TW": "開機以來", "zh-CN": "开机以来", en: "Since start-up" }) +
-    `  ↓ ${size(net.totalDown)}  ↑ ${size(net.totalUp)}`;
+  const totals = [`↓ ${size(net.totalDown)}`, `↑ ${size(net.totalUp)}`];
+  if (opts.upFirst) totals.reverse();
+  $("total").textContent = t({ "zh-TW": "開機以來", "zh-CN": "开机以来", en: "Since start-up" }) + `  ${totals.join("  ")}`;
   const top = scaleTop();
   cols.forEach((c, i) => {
     const h = hist[i - (N - hist.length)];
@@ -65,5 +66,8 @@ function subscribe() {
 
 $("k-down").textContent = t({ "zh-TW": "下載", "zh-CN": "下载", en: "Down" });
 $("k-up").textContent = t({ "zh-TW": "上傳", "zh-CN": "上传", en: "Up" });
-widget.settings.onChange((s) => { opts = s; if (last) render(last); });
+/** Upload first (above, or to the left), for people used to other speed meters (FullWidget#2). */
+const order = () => document.body.classList.toggle("up-first", !!opts.upFirst);
+order();
+widget.settings.onChange((s) => { opts = s; order(); if (last) render(last); });
 widget.appearance.onChange(() => last && render(last));

@@ -2,7 +2,7 @@
   "id": "fullwidget.netspeed",
   "name": { "zh-TW": "網速", "zh-CN": "网速", "en": "Network speed" },
   "description": { "zh-TW": "上傳下載速度、最近一分鐘的曲線、開機以來的用量", "zh-CN": "上传下载速度、最近一分钟的曲线、开机以来的用量", "en": "Download and upload speed, the last minute, and the total since start-up" },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "FullWidget",
   "entry": "index.html",
   "icon": "icon.svg",
@@ -15,6 +15,7 @@
       "options": [
         { "value": "bytes", "label": "MB/s" },
         { "value": "bits", "label": "Mbps" }
-      ] }
+      ] },
+    { "key": "upFirst", "type": "toggle", "label": { "zh-TW": "上傳排在下載前面", "zh-CN": "上传排在下载前面", "en": "Upload before download" }, "default": false }
   ]
 }
