@@ -9,7 +9,8 @@ namespace FullWidget.Core;
 /// (widgets on the desktop, their settings and places, themes, shortcuts, layouts), what each
 /// widget saved (storage/: notes, to-dos, habits…), the widgets you installed or wrote
 /// (widgets/), your plugins (plugins/), your themes (themes/) and the wallpapers your layouts
-/// bring along (wallpapers/: a desk's, and the one to go back to).
+/// bring along (wallpapers/: a desk's, and the one to go back to), and the AI workshop's drafts
+/// (workshop/; the keys of the AI services are in LocalDir and never go in a backup).
 ///
 /// Restoring puts a backup in place of all that. The file is checked and unpacked next to the
 /// data; FullWidget restarts and swaps it in before anything is loaded (ApplyStaged), after
@@ -19,8 +20,8 @@ static class Backup
     public const string Extension = ".fwbackup";
     const string ManifestName = "fullwidget-backup.json";
     const int Format = 1;
-    /// themes/ and wallpapers/ since 2.0 (a 1.x copy can't restore a backup that has them, and says it can't).
-    static readonly string[] Folders = { "storage", "widgets", "plugins", "themes", "wallpapers" };
+    /// themes/, wallpapers/ and workshop/ since 2.0 (a 1.x copy can't restore a backup that has them, and says it can't).
+    static readonly string[] Folders = { "storage", "widgets", "plugins", "themes", "wallpapers", "workshop" };
     const long MaxUnpacked = 1L << 30;
     const int MaxEntries = 50_000;
 

@@ -61,13 +61,31 @@ async function show(d) {
   // over the screen: what this is, and apply it from here or go back to the control center, in
   // one bar so it covers as little as it can
   document.getElementById("bar")?.remove();
+  document.getElementById("say-note")?.remove();
   if (d.bar) {
     const bar = document.createElement("div");
     bar.id = "bar";
-    bar.innerHTML = `${d.banner ? `<span class="what"><b>${esc(d.banner.title)}</b><small>${esc(d.banner.text || "")}</small></span>` : ""}
+    // the AI's desk: another sentence changes it from here (App.DeskAi.cs)
+    const say = d.say ? `<form class="say" id="say-form"><input id="say" maxlength="300" placeholder="${esc(d.say.hint)}" autocomplete="off" spellcheck="false" aria-label="${esc(d.say.hint)}">
+      <button type="submit" class="send">${esc(d.say.button)}</button></form>` : "";
+    bar.innerHTML = `${d.banner ? `<span class="what"><b>${esc(d.banner.title)}</b><small>${esc(d.banner.text || "")}</small></span>` : ""}${say}
       <button data-id="back">${esc(d.bar.back)}</button><button data-id="apply" class="primary">${esc(d.bar.apply)}</button>`;
-    bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && host) host.postMessage({ m: "action", id: b.dataset.id }); });
+    bar.addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b && host) host.postMessage({ m: "action", id: b.dataset.id }); });
     document.body.appendChild(bar);
+    if (d.say) {
+      const note = document.createElement("div");
+      note.id = "say-note";
+      note.hidden = true;
+      document.body.appendChild(note);
+      const input = document.getElementById("say");
+      input.addEventListener("mousedown", () => host && host.postMessage({ m: "focus" }));
+      document.getElementById("say-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text || bar.classList.contains("busy") || !host) return;
+        host.postMessage({ m: "say", text });
+      });
+    }
   }
 
   const banner = document.getElementById("banner");
@@ -75,6 +93,14 @@ async function show(d) {
   if (d.banner && !d.bar) {
     document.getElementById("banner-title").textContent = d.banner.title;
     document.getElementById("banner-text").textContent = d.banner.text || "";
+  }
+
+  // the bar goes where it covers less of the desk: the top, or the bottom
+  const bar = document.getElementById("bar");
+  if (bar) {
+    const w = bar.offsetWidth, h = bar.offsetHeight, x = (innerWidth - w) / 2;
+    const covered = (y) => d.items.reduce((sum, it) => sum + Math.max(0, Math.min(x + w, it.x + it.w) - Math.max(x, it.x)) * Math.max(0, Math.min(y + h, it.y + it.h) - Math.max(y, it.y)), 0);
+    bar.classList.toggle("bottom", covered(innerHeight - 18 - h) < covered(18));
   }
 
   const jobs = d.items.map(async (it, i) => {
@@ -109,8 +135,31 @@ async function show(d) {
   if (my === shown && host) host.postMessage({ m: "drawn" });
 }
 
+/** The AI is changing the desk ("busy"), or couldn't ("problem"): said under the bar. */
+function said(kind, text) {
+  const bar = document.getElementById("bar"), note = document.getElementById("say-note"), input = document.getElementById("say");
+  if (!bar || !note || !input) return;
+  const busy = kind === "busy";
+  bar.classList.toggle("busy", busy);
+  input.disabled = busy;
+  bar.querySelector(".send").disabled = busy;
+  note.textContent = text || "";
+  note.className = busy ? "" : "problem";
+  note.hidden = !text;
+  if (!busy) input.focus();
+}
+
 if (host) {
-  host.addEventListener("message", (e) => { const m = e.data || {}; if (m.ev === "show") show(m.d); });
+  host.addEventListener("message", (e) => {
+    const m = e.data || {};
+    if (m.ev === "show") show(m.d);
+    else if (m.ev === "busy" || m.ev === "problem") said(m.ev, m.d);
+  });
   host.postMessage({ m: "ready" });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.getElementById("bar")) host.postMessage({ m: "action", id: "back" }); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !document.getElementById("bar")) return;
+    // Esc in the box clears what was typed first
+    if (e.target.id === "say" && e.target.value) { e.target.value = ""; return; }
+    host.postMessage({ m: "action", id: "back" });
+  });
 }

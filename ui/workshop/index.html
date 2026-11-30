@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>FullWidget AI 工坊</title>
+  <link rel="stylesheet" href="workshop.css">
+</head>
+<body class="enter">
+  <header class="bar">
+    <button class="drafts" id="drafts-btn" data-a="drafts" aria-haspopup="menu">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
+      <span class="dname" id="d-name"></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+    </button>
+    <div class="seg mode" id="mode" role="radiogroup"></div>
+    <div class="grow"></div>
+    <button class="btn icon" data-a="undo" id="b-undo" aria-label="復原"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="btn icon" data-a="redo" id="b-redo" aria-label="重做"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="btn" data-a="submit" id="b-submit"></button>
+    <button class="btn primary" data-a="install" id="b-install"></button>
+  </header>
+  <main id="main"></main>
+  <div class="menu" id="menu" hidden></div>
+  <div class="sheet-back" id="sheet" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="i18n.js"></script>
+  <script src="workshop.js"></script>
+</body>
+</html>

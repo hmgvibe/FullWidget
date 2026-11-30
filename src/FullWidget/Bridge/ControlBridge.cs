@@ -3,6 +3,7 @@ using System.Text.Json;
 using FullWidget.Core;
 using FullWidget.Shell;
 using FullWidget.Windows;
+using FullWidget.Workshop;
 
 namespace FullWidget.Bridge;
 
@@ -13,6 +14,8 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
     public object State()
     {
         var cfg = app.Config.Data;
+        app.RefreshAiModels(); // OpenRouter's list, when it's old
+        var aiModels = app.AiModelList();
         return new
         {
             version = App.Version,
@@ -38,6 +41,18 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             }),
             activeLayout = cfg.ActiveLayout,
             backupDir = Backup.SafetyDir,
+            // the AI workshop's service (App.Workshop.cs); the key itself never comes here
+            ai = new
+            {
+                provider = cfg.Ai.Provider, baseUrl = cfg.Ai.BaseUrl, model = cfg.Ai.Model, screenshots = cfg.Ai.Screenshots,
+                hasKey = app.AiKey() != null,
+                keyElsewhere = app.AiKeyElsewhere(), // a key given for another address of this service: not sent
+                providers = app.AiProviders().Select(x => new { id = x.Id, name = x.Name, baseUrl = x.BaseUrl, model = x.Model, models = x.Models, vision = x.Vision, keyPage = x.KeyPage }),
+                canSee = app.AiCanSee(), // the model in use: a picture can go with the question
+                // the service's own list of its models (OpenRouter), and whether the model in use is on it
+                models = aiModels?.Select(m => new { id = m.Id, name = m.Name, vision = m.Vision, free = m.Free }),
+                modelFound = aiModels == null || app.AiService() is not { } svc ? (bool?)null : AiModels.Find(aiModels, svc.Model) != null,
+            },
             update = app.Updater.State(),
             // a preview copy (Core/Channel.cs): whether there's a stable FullWidget to copy from, and whether to ask
             preview = Channel.IsPreview ? new { stable = Paths.StableDataDir != null, offer = app.OfferCopyFromStable } : null,
@@ -372,6 +387,19 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "theme.cancelPending": app.CancelPendingTheme(Req(p, "token")); break;
             case "layout.theme": app.SetLayoutTheme(Req(p, "id"), Str(p, "theme")); break;
 
+            // the AI workshop (App.Workshop.cs)
+            case "workshop.open": app.Post(() => app.OpenWorkshop(Str(p, "request"))); break;
+            case "workshop.edit": { var m = Widget(); app.Post(() => app.EditWithAi(m)); break; }
+            case "ai.set":
+                app.SetAi(Str(p, "provider"), Str(p, "baseUrl"), Str(p, "model"),
+                    p.ValueKind == JsonValueKind.Object && p.TryGetProperty("screenshots", out var ss) && ss.ValueKind is JsonValueKind.True or JsonValueKind.False ? ss.GetBoolean() : null);
+                break;
+            case "ai.key": app.SetAiKey(Str(p, "key")); break;
+            case "ai.test": return app.TestAiAsync().ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "ai.keyPage":
+                if (app.AiProvider()?.KeyPage is { } kp) Process.Start(new ProcessStartInfo(kp) { UseShellExecute = true });
+                break;
+
             // desks (.fwdesk, App.Desks.cs)
             case "desk.exportInfo": return app.DeskExportInfoAsync(Str(p, "source"), Str(p, "screen")).ContinueWith(t => (object?)t.Result);
             case "desk.export":
@@ -396,6 +424,25 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "desk.apply": return app.ApplyDeskAsync(Req(p, "token"), Str(p, "screen"), On("wallpaper")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
             case "desk.cancel": app.CancelDesk(Req(p, "token")); break;
             case "desk.openLink": app.OpenDeskLink(Req(p, "token")); break;
+            // one sentence, a whole desk (App.DeskAi.cs); looking, installing, applying and
+            // cancelling go through the desk.* calls above with its token
+            case "deskAi.start": return app.DeskAiStartAsync(Str(p, "screen")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "deskAi.screen": return app.DeskAiScreenAsync(Req(p, "token"), Str(p, "screen")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "deskAi.ask": return app.DeskAiAskAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "deskAi.stop": app.DeskAiStop(Req(p, "token")); break;
+            case "deskAi.copy":
+                return app.DeskAiPromptAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t =>
+                {
+                    if (t.IsFaulted) throw t.Exception!.InnerException!;
+                    return (object?)t.Result;
+                }).ContinueWith(t =>
+                {
+                    if (t.IsFaulted) throw t.Exception!.InnerException!;
+                    Clipboard.SetText(t.Result as string ?? "");
+                    return (object?)new { chars = (t.Result as string)?.Length ?? 0 };
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+            case "deskAi.paste": return app.DeskAiPasteAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "deskAi.make": app.DeskAiMake(Req(p, "token"), Req(p, "key")); break;
             case "market.installDesk": return app.Market.InstallDeskAsync(Req(p, "id"));
             case "market.open":
             {

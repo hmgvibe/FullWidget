@@ -10,6 +10,28 @@ using static FullWidget.Native.Win32;
 
 namespace FullWidget.Windows;
 
+/// A widget shown inside another window rather than on the desktop: the AI workshop's preview
+/// (Windows/WorkshopWindow.cs). A child window its host places, with an origin and permissions of
+/// its own; no layers, dragging or menu; its page's errors and log come back to the host.
+sealed class PreviewHost
+{
+    public required IntPtr Parent { get; init; }
+    /// The page's own host name, so a draft's web storage isn't an installed widget's.
+    public required string HostName { get; init; }
+    public required Func<List<string>> Allowed { get; init; }
+    /// What shows around the card: the colour of the workshop's stage.
+    public Color Stage { get; init; } = Color.FromArgb(11, 13, 16);
+    /// widget.log lines and the page's errors: (level, text).
+    public Action<string, string>? Logged { get; init; }
+    /// The workshop's picker in the page (Workshop/pick.js), with the token it was given.
+    public Action<JsonElement>? Picked { get; init; }
+    public string PickToken { get; } = Guid.NewGuid().ToString("N");
+    /// The card's size changed (the grip): the host places it again.
+    public Action? Resized { get; init; }
+    /// The page loaded and its SDK is up (again, after each reload).
+    public Action? Ready { get; init; }
+}
+
 /// One widget on the desktop: a borderless, per-pixel transparent native window hosting a
 /// WebView2 controller. See docs/M0-技術驗證報告.md for why each window trick is used.
 sealed class WidgetWindow : NativeWindow
@@ -35,22 +57,28 @@ sealed class WidgetWindow : NativeWindow
     public CoreWebView2? Web { get; private set; }
 
     /// The declared permissions the user has allowed (all of them for built-in widgets).
-    public List<string> Allowed => Permissions.Allowed(app.Config.Data, Manifest);
+    public List<string> Allowed => Preview != null ? Preview.Allowed() : Permissions.Allowed(app.Config.Data, Manifest);
 
     /// Raised when the window was destroyed by someone else (e.g. Explorer restarting).
     public event Action<WidgetWindow>? Lost;
 
-    public WidgetWindow(App app, InstanceConfig cfg, WidgetManifest manifest)
+    public WidgetWindow(App app, InstanceConfig cfg, WidgetManifest manifest, PreviewHost? preview = null)
     {
         this.app = app;
         Cfg = cfg;
         Manifest = manifest;
+        Preview = preview;
         resizeTimer.Tick += ResizeTick;
     }
 
-    string Origin => "https://" + Manifest.HostName;
+    /// Set when this widget is a preview inside another window, not on the desktop.
+    public PreviewHost? Preview { get; }
+    public string Host => Preview?.HostName ?? Manifest.HostName;
+    string Origin => "https://" + Host;
     double Scale => dpi / 96.0;
-    bool DesktopLayer => Cfg.Layer is not ("top" or "normal");
+    bool DesktopLayer => Preview == null && Cfg.Layer is not ("top" or "normal");
+    /// DevTools, reload and the page's error bar: in developer mode, and always in a preview.
+    bool Developer => Preview != null || app.Config.Data.DeveloperMode;
     int MarginPx => (int)Math.Round(marginDip * Scale);
 
     // ───────────────────────── creation & teardown ─────────────────────────
@@ -59,6 +87,7 @@ sealed class WidgetWindow : NativeWindow
     {
         var look = Appearance.Effective(app.Config.Data, Cfg);
         marginDip = Appearance.MarginDip(look);
+        if (Preview != null) { CreatePreview(); return; }
         dpi = DpiAt(CardX, CardY);
         var r = OuterRect();
 
@@ -81,6 +110,61 @@ sealed class WidgetWindow : NativeWindow
         _ = InitWebAsync();
     }
 
+    /// A preview: a child of its host, where the host places it (PlaceIn).
+    void CreatePreview()
+    {
+        dpi = (int)GetDpiForWindow(Preview!.Parent);
+        var r = OuterRect();
+        CreateHandle(new CreateParams
+        {
+            Caption = "FullWidget preview: " + Manifest.Id,
+            X = r.X, Y = r.Y, Width = r.Width, Height = r.Height,
+            Style = WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+            Parent = Preview.Parent,
+        });
+        dpi = (int)GetDpiForWindow(Handle);
+        stageBrush = CreateSolidBrush(Preview.Stage.R | Preview.Stage.G << 8 | Preview.Stage.B << 16);
+        SetWindowPos(Handle, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowWindow(Handle, SW_SHOWNOACTIVATE);
+        _ = InitWebAsync();
+    }
+
+    IntPtr stageBrush;
+
+    /// Puts a preview's card in the middle of this part of its host (client pixels).
+    public void PlaceIn(Rectangle stage)
+    {
+        if (Preview == null || closing || Handle == IntPtr.Zero) return;
+        dpi = (int)GetDpiForWindow(Handle);
+        int w = (int)Math.Round(Cfg.Width * Scale), h = (int)Math.Round(Cfg.Height * Scale);
+        Cfg.X = stage.X + Math.Max(0, (stage.Width - w) / 2);
+        Cfg.Y = stage.Y + Math.Max(0, (stage.Height - h) / 2);
+        ApplyOuterRect();
+    }
+
+    /// Shows or hides a preview (while a dialog of its host is over it).
+    public void ShowPreview(bool show)
+    {
+        if (Preview == null || closing || Handle == IntPtr.Zero) return;
+        ShowWindow(Handle, show ? SW_SHOWNOACTIVATE : SW_HIDE);
+        if (controller != null) controller.IsVisible = show;
+    }
+
+    /// Runs a script in the page and returns its JSON result.
+    public Task<string> ExecuteAsync(string script) => Web?.ExecuteScriptAsync(script) ?? Task.FromResult("null");
+
+    /// The page as a PNG (what the web view shows, the shadow margin included).
+    public async Task<byte[]?> CaptureAsync()
+    {
+        if (Web == null) return null;
+        using var ms = new MemoryStream();
+        await Web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+        return ms.ToArray();
+    }
+
+    /// The card's top-left inside the window, in DIP: where the page's CSS pixels start.
+    public double MarginDipNow => marginDip;
+
     public void Close()
     {
         if (closing) return;
@@ -95,6 +179,7 @@ sealed class WidgetWindow : NativeWindow
         controller = null;
         Web = null;
         if (Handle != IntPtr.Zero) DestroyHandle();
+        if (stageBrush != IntPtr.Zero) { DeleteObject(stageBrush); stageBrush = IntPtr.Zero; }
     }
 
     async Task InitWebAsync()
@@ -109,7 +194,7 @@ sealed class WidgetWindow : NativeWindow
             c.IsVisible = !hidden;
 
             var web = Web = c.CoreWebView2;
-            bool dev = app.Config.Data.DeveloperMode;
+            bool dev = Developer;
             var s = web.Settings;
             s.AreDefaultContextMenusEnabled = false;
             s.AreDevToolsEnabled = dev;
@@ -129,6 +214,7 @@ sealed class WidgetWindow : NativeWindow
             web.NavigationStarting += OnNavigationStarting;
             web.NewWindowRequested += (_, e) => e.Handled = true;
             web.ProcessFailed += OnProcessFailed;
+            if (Preview != null) await WatchErrorsAsync(web);
             web.Navigate(Origin + "/" + Manifest.Entry.Replace('\\', '/'));
         }
         catch (Exception ex)
@@ -136,6 +222,54 @@ sealed class WidgetWindow : NativeWindow
             Log.Error($"WebView init failed for {Cfg.Id} ({Manifest.Id})", ex);
         }
     }
+
+    /// A preview tells its host about the page's errors: uncaught ones, console.error, and what
+    /// the browser refused or couldn't load (a host it may not reach, a missing file).
+    async Task WatchErrorsAsync(CoreWebView2 web)
+    {
+        try
+        {
+            await web.CallDevToolsProtocolMethodAsync("Runtime.enable", "{}");
+            await web.CallDevToolsProtocolMethodAsync("Log.enable", "{}");
+            web.GetDevToolsProtocolEventReceiver("Runtime.exceptionThrown").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                try
+                {
+                    var d = JsonDocument.Parse(e.ParameterObjectAsJson).RootElement.GetProperty("exceptionDetails");
+                    string text = d.TryGetProperty("exception", out var ex) && ex.TryGetProperty("description", out var desc) ? desc.GetString() ?? "" : d.GetProperty("text").GetString() ?? "";
+                    string where = d.TryGetProperty("url", out var u) ? $" ({Short(u.GetString())}:{(d.TryGetProperty("lineNumber", out var l) ? l.GetInt32() + 1 : 0)})" : "";
+                    Preview!.Logged?.Invoke("error", text.Split('\n')[0] + where);
+                }
+                catch (Exception) { }
+            };
+            web.GetDevToolsProtocolEventReceiver("Runtime.consoleAPICalled").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                try
+                {
+                    var d = JsonDocument.Parse(e.ParameterObjectAsJson).RootElement;
+                    if (d.GetProperty("type").GetString() != "error") return;
+                    var parts = d.GetProperty("args").EnumerateArray().Select(a => a.TryGetProperty("value", out var v) ? v.ToString() : a.TryGetProperty("description", out var ds) ? ds.GetString() : "");
+                    Preview!.Logged?.Invoke("error", "console.error: " + string.Join(" ", parts));
+                }
+                catch (Exception) { }
+            };
+            web.GetDevToolsProtocolEventReceiver("Log.entryAdded").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                try
+                {
+                    var d = JsonDocument.Parse(e.ParameterObjectAsJson).RootElement.GetProperty("entry");
+                    if (d.GetProperty("level").GetString() != "error") return;
+                    string url = d.TryGetProperty("url", out var u) ? " " + Short(u.GetString()) : "";
+                    Preview!.Logged?.Invoke("error", (d.GetProperty("text").GetString() ?? "") + url);
+                }
+                catch (Exception) { }
+            };
+        }
+        catch (Exception ex) { Log.Warn($"[{Manifest.Id}] preview: can't watch for errors ({ex.Message})"); }
+    }
+
+    /// "https://my-x.draft.local/main.js" → "main.js".
+    string Short(string? url) => url == null ? "" : url.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase) ? url[(Origin.Length + 1)..] : url;
 
     // ───────────────────────── geometry ─────────────────────────
 
@@ -179,6 +313,14 @@ sealed class WidgetWindow : NativeWindow
     {
         if (!GetWindowRect(Handle, out var r)) return;
         int m = MarginPx;
+        if (Preview != null)
+        {
+            // a preview's place is its host's to decide; only its size is the user's
+            Cfg.Width = Math.Round((r.Right - r.Left - 2 * m) / Scale, 1);
+            Cfg.Height = Math.Round((r.Bottom - r.Top - 2 * m) / Scale, 1);
+            Preview.Resized?.Invoke();
+            return;
+        }
         bool wasAway = Away != null;
         Away = null; // placed by hand: this is its home now
         Cfg.X = r.Left + m;
@@ -208,7 +350,7 @@ sealed class WidgetWindow : NativeWindow
     /// Snaps a card rectangle (physical pixels) that is being moved or resized, and shows the guides.
     Rectangle SnapCard(Rectangle card, SnapLayout.Edges resizing)
     {
-        if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) { SnapGuides.Hide(); return card; }
+        if (Preview != null || (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) { SnapGuides.Hide(); return card; }
         var s = Manifest.Size;
         var (result, guides) = SnapLayout.Snap(card, Screen.FromRectangle(card).WorkingArea, app.CardRects(this).ToList(),
             gap: Px(12), reach: Px(8), resizing,
@@ -309,7 +451,7 @@ sealed class WidgetWindow : NativeWindow
     {
         var look = Appearance.Effective(app.Config.Data, Cfg);
         int newMargin = Appearance.MarginDip(look);
-        ApplyFrame(look);
+        if (Preview == null) ApplyFrame(look);
         if (newMargin != marginDip)
         {
             marginDip = newMargin;
@@ -323,6 +465,7 @@ sealed class WidgetWindow : NativeWindow
 
     void ApplyClickThrough()
     {
+        if (Preview != null) return;
         // Layered whenever clicks may need to pass through: always for click-through widgets, and
         // for widgets with a shadow margin, whose invisible margin lets clicks through (see
         // SetMarginPassThrough). Frosted widgets have no margin and stay non-layered.
@@ -426,7 +569,7 @@ sealed class WidgetWindow : NativeWindow
 
     void ApplyLayer()
     {
-        if (peeking) return;
+        if (peeking || Preview != null) return;
         const uint keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
         if (DesktopLayer)
         {
@@ -532,7 +675,7 @@ sealed class WidgetWindow : NativeWindow
 
     /// Hidden by "hide all", a full-screen app, or a missing monitor (except in arrange mode);
     /// called up with a shortcut, it shows anyway.
-    bool HideNow => (userHidden || paused || (Away != null && !app.EditMode)) && !peeking;
+    bool HideNow => Preview == null && (userHidden || paused || (Away != null && !app.EditMode)) && !peeking;
 
     /// After something that decides whether it shows has changed (e.g. arrange mode).
     public void RefreshVisibility() => ApplyVisibility();
@@ -570,7 +713,7 @@ sealed class WidgetWindow : NativeWindow
     /// dx, dy: how far the pointer moved before the page asked to drag (screen pixels).
     public void BeginDrag(double dx = 0, double dy = 0)
     {
-        if (LockedNow || closing) return;
+        if (LockedNow || closing || Preview != null) return;
         GetCursorPos(out var now);
         dragGrab = Math.Abs(dx) < 200 && Math.Abs(dy) < 200
             ? new POINT { X = now.X - (int)Math.Round(dx), Y = now.Y - (int)Math.Round(dy) } : now;
@@ -619,9 +762,9 @@ sealed class WidgetWindow : NativeWindow
         switch (m.Msg)
         {
             case WM_ERASEBKGND:
-                // Black = fully transparent on the extended DWM frame.
+                // Black = fully transparent on the extended DWM frame; a preview shows its host's stage.
                 GetClientRect(Handle, out var rc);
-                FillRect(m.WParam, ref rc, GetStockObject(BLACK_BRUSH));
+                FillRect(m.WParam, ref rc, stageBrush != IntPtr.Zero ? stageBrush : GetStockObject(BLACK_BRUSH));
                 m.Result = 1;
                 return;
 
@@ -703,6 +846,10 @@ sealed class WidgetWindow : NativeWindow
                 return;
             }
 
+            case WM_DPICHANGED_AFTERPARENT:
+                if (Preview != null) { dpi = (int)GetDpiForWindow(Handle); Preview.Resized?.Invoke(); }
+                break;
+
             case WM_SETFOCUS:
                 controller?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
                 break;
@@ -756,7 +903,7 @@ sealed class WidgetWindow : NativeWindow
         try
         {
             var uri = new Uri(e.Request.Uri);
-            if (!uri.Host.Equals(Manifest.HostName, StringComparison.OrdinalIgnoreCase)) return;
+            if (!uri.Host.Equals(Host, StringComparison.OrdinalIgnoreCase)) return;
             if (e.Request.Method is not ("GET" or "HEAD"))
             {
                 e.Response = env.CreateWebResourceResponse(new MemoryStream(), 405, "Method Not Allowed", "");
@@ -952,7 +1099,7 @@ sealed class WidgetWindow : NativeWindow
         clickThrough = Cfg.ClickThrough,
         resizable = Manifest.Size.Resizable,
         size = new { width = Manifest.Size.Width, height = Manifest.Size.Height, grow = Math.Clamp(Manifest.Size.Grow, 0, 1) },
-        developer = app.Config.Data.DeveloperMode,
+        developer = Developer,
         permissions = Allowed,
     };
 
@@ -976,6 +1123,7 @@ sealed class WidgetWindow : NativeWindow
     public void OnPageReady()
     {
         pageReady = true;
+        Preview?.Ready?.Invoke();
         // a snapshot card without its picture yet (set up that way, or the picture was deleted)
         AskBackdropIfMissing(Appearance.Effective(app.Config.Data, Cfg));
         // called up before the page had loaded (a note just added by the shortcut)
@@ -1001,6 +1149,13 @@ sealed class WidgetWindow : NativeWindow
 
         bool hasId = msg.TryGetProperty("id", out var id);
         var p = msg.TryGetProperty("p", out var pEl) ? pEl : default;
+        // the workshop's picker, which the host put in the page with its token
+        if (mEl.GetString() == "__workshop")
+        {
+            if (Preview != null && p.ValueKind == JsonValueKind.Object && p.TryGetProperty("token", out var tk) && tk.GetString() == Preview.PickToken)
+                Preview.Picked?.Invoke(p.Clone());
+            return;
+        }
         try
         {
             // files dropped on the page come along as objects carrying their paths

@@ -35,6 +35,7 @@ static class Menus
         {
             Header(w.Manifest.DisplayName, $"{LayerName(layer)} · {theme}", Icons.For(w.Manifest)),
             Item(Strings.WidgetSettings, () => app.OpenControlCenter(w.Cfg.Id)),
+            Item(Strings.ChangeWithAi, () => app.EditWithAi(w.Manifest)),
             Sep,
             Toggle(Strings.Lock, w.Cfg.Locked, () => app.SetLocked(w, !w.Cfg.Locked)),
             Toggle(Strings.ClickThrough, w.Cfg.ClickThrough, () => app.SetClickThrough(w, !w.Cfg.ClickThrough)),

@@ -40,6 +40,25 @@ sealed class DeskPreview : Form
     /// A button on the page over the screen was pressed: "apply" or "back".
     public event Action<string>? ActionTaken;
 
+    /// A sentence typed on the bar (the AI's desk, App.DeskAi.cs): what to change.
+    public event Action<string>? Said;
+
+    /// The bar has a box to type in: the window takes the keyboard when it's clicked.
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool Typing
+    {
+        get => typing;
+        set
+        {
+            typing = value;
+            if (!IsHandleCreated || capture) return;
+            long ex = GetWindowLongPtr(Handle, GWL_EXSTYLE).ToInt64();
+            ex = value ? ex & ~WS_EX_NOACTIVATE : ex | WS_EX_NOACTIVATE;
+            SetWindowLongPtr(Handle, GWL_EXSTYLE, new IntPtr(ex));
+        }
+    }
+    bool typing;
+
     public DeskPreview(App app, bool capture)
     {
         this.app = app;
@@ -60,7 +79,8 @@ sealed class DeskPreview : Form
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            cp.ExStyle |= WS_EX_TOOLWINDOW;
+            if (!typing) cp.ExStyle |= WS_EX_NOACTIVATE;
             // over everything while it's being looked at
             if (!capture) cp.ExStyle |= WS_EX_TOPMOST;
             return cp;
@@ -156,16 +176,25 @@ sealed class DeskPreview : Form
         catch (Exception ex) { Log.Warn($"Desk preview: couldn't send ({ex.Message})"); }
     }
 
+    /// Something for the page over the screen: "busy" (the AI is changing it) or "problem".
+    public void Tell(string ev, string text)
+    {
+        if (!ready || capture) return;
+        try { web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { ev, d = text }, Json.Web)); }
+        catch (Exception ex) { Log.Warn($"Desk preview: couldn't tell the page ({ex.Message})"); }
+    }
+
     void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         // only the page itself, not a widget in one of its frames
         if (!e.Source.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) return;
-        string? m, id = null;
+        string? m, id = null, text = null;
         try
         {
             var root = JsonDocument.Parse(e.WebMessageAsJson).RootElement;
             m = root.GetProperty("m").GetString();
             if (root.TryGetProperty("id", out var a) && a.ValueKind == JsonValueKind.String) id = a.GetString();
+            if (root.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String) text = t.GetString();
         }
         catch { return; }
         if (m == "ready")
@@ -175,6 +204,8 @@ sealed class DeskPreview : Form
         }
         else if (m == "drawn") drawn?.TrySetResult(true);
         else if (m == "action" && !capture && id is "apply" or "back") ActionTaken?.Invoke(id);
+        else if (m == "say" && !capture && typing && text is { Length: > 0 and <= 2000 } said && said.Trim().Length > 0) Said?.Invoke(said.Trim());
+        else if (m == "focus" && !capture && typing) { SetForegroundWindow(Handle); web.Focus(); }
     }
 
     void OnResource(object? sender, CoreWebView2WebResourceRequestedEventArgs e)

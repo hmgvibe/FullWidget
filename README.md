@@ -41,6 +41,8 @@ Desktop widgets for Windows — [English below](#english).
 - **FullWidget 市場**：打開控制中心的「FullWidget 市場」時，讀取 `hmgvibe.github.io/fullwidget-market` 的清單。
 - **檢查更新**：在「設定 → 關於」按「檢查更新」時，向 GitHub 查詢最新版本號（只送出目前的版本號，放在連線的 User-Agent 裏）；按「更新」才會下載新版本。打開「自動檢查更新」後（預設關閉），啟動一分鐘後和之後每 12 小時也會查一次。
 - **第三方組件**：只能連到它安裝時列出、你同意過的網站。
+- **AI 工坊**：用 API 模式時，你寫的需求和正在做的那個組件的檔案（指了組件的某一塊時，還有那一塊的 HTML 和樣式；勾了「附上截圖」時，還有那一塊的截圖）會送到**你自己在「設定 → AI 工坊」選的服務**，用你自己的 key。組件保存的內容（便籤、待辦……）和其他組件都不送。key 用 Windows 的加密存在這台電腦上，不進設定檔、備份和記錄檔。免費模式什麼都不送：提示詞放進剪貼簿，由你自己貼到 AI 聊天裏。選了 OpenRouter 時，還會讀它公開的模型清單（`openrouter.ai/api/v1/models`，不帶 key，每隔幾小時一次），用來列出模型、知道哪個看得了圖。
+- **一句話排桌面**：用 API 模式時，你說的話、可以用的組件和主題（名稱、說明、設定項）、螢幕的大小，以及 FullWidget 在這台電腦上看桌布得到的結果（哪裏空、哪裏熱鬧、哪裏有人臉、主要的顏色）會送到同一個服務。桌布本身只在模型能看圖、你又開著「附上截圖」時，送一張縮小的；看人臉用的是 Windows 自己的人臉偵測，在這台電腦上做。組件的設定值和保存的內容都不送。免費模式同樣什麼都不送。
 
 這些服務只會收到查詢需要的內容（例如城市名稱），以及連線本身帶的 IP 位址。
 
@@ -80,5 +82,7 @@ This program will not transfer any information to other networked systems unless
 - **FullWidget Market:** the list at `hmgvibe.github.io/fullwidget-market`, when you open the FullWidget Market.
 - **Update check:** when you press Check now under Settings → About, GitHub is asked for the latest version (only the current version number is sent, in the connection's User-Agent); the new version is downloaded only when you press Update. With "Check for updates" turned on (off by default), this also happens a minute after start and every 12 hours.
 - **Third-party widgets:** only the sites listed when they were installed, which you agreed to.
+- **AI Workshop:** in API mode, what you ask for and the files of the widget you're making (when you point at part of it, that part's HTML and style too; with "send a screenshot" on, a picture of that part) go to **the service you chose under Settings → AI Workshop**, with your own key. What widgets keep (notes, to-dos…) and your other widgets aren't sent. The key is kept on this PC with Windows encryption and never goes into settings, backups or logs. Free mode sends nothing: the prompt goes to the clipboard and you paste it into an AI chat yourself. With OpenRouter chosen, FullWidget also reads its public list of models (`openrouter.ai/api/v1/models`, without the key, every few hours) to list them and know which can see pictures.
+- **One sentence, a whole desk:** in API mode, what you say, the widgets and themes you can use (their names, descriptions and settings), the screen's size, and what FullWidget found when it looked at your wallpaper on this PC (where it's calm or busy, where faces are, its main colours) go to the same service. The wallpaper itself only goes, made small, when the model can see pictures and "send a screenshot" is on; faces are found by Windows' own face detection, on this PC. Your widgets' settings and what they keep aren't sent. Free mode sends nothing here either.
 
 These services receive only what the request needs (such as a city name) and the IP address any connection carries.

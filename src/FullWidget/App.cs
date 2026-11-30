@@ -1430,6 +1430,7 @@ sealed partial class App : ApplicationContext
                 case "remove": Remove(Target().Cfg); break;
                 case "control": OpenControlCenter(a.Length > 1 ? Target().Cfg.Id : null); break;
                 case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page market", "page settings" ("online" is the market's old name)
+                case "workshop": OpenWorkshop(a.Length > 1 ? string.Join(' ', a.Skip(1)) : null); break; // for testing: the AI workshop, with a request in its box
                 case "widget-updates": _ = Market.CheckUpdatesAsync(); break; // for testing: look for new widget versions now
                 case "wake": OnWake(a.Length > 1 ? a[1] : "resume"); break; // for testing: as if the PC had just woken up
                 case "layout-new": CreateLayout(string.Join(' ', a.Skip(1))); break;
@@ -1461,6 +1462,21 @@ sealed partial class App : ApplicationContext
                     {
                         var r = await Providers.Lyrics.FindAsync(q[0], q[1], q.Length > 2 ? q[2] : "", "", q.Length > 3 ? long.Parse(q[3]) : 0);
                         File.WriteAllText(outFile, System.Text.Json.JsonSerializer.Serialize(r, Json.Web));
+                    });
+                    break;
+                }
+                case "wall-look": // for testing: "wall-look <out.json> <fit> <picture>" looks at a picture as the main screen's wallpaper
+                {
+                    string outFile = Arg(1), fit = Arg(2), pic = string.Join(' ', a.Skip(3)).Trim('"');
+                    var scr = Screen.PrimaryScreen!;
+                    _ = Task.Run(async () =>
+                    {
+                        var look = await WallLooks.AnalyzeAsync(pic, fit, scr.Bounds, scr.WorkingArea, ScaleOf(scr));
+                        File.WriteAllText(outFile, System.Text.Json.JsonSerializer.Serialize(look == null ? null : new
+                        {
+                            look.Detail, look.Light, look.Faces, look.FacesChecked, look.Colors, look.Accent, picture = look.Picture?.Length,
+                            work = new { width = scr.WorkingArea.Width / ScaleOf(scr), height = scr.WorkingArea.Height / ScaleOf(scr) },
+                        }, Json.Web));
                     });
                     break;
                 }

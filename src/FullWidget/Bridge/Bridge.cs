@@ -46,11 +46,12 @@ sealed class WidgetBridge(App app)
             case "ready": w.OnPageReady(); return null;
             case "log":
                 Log.Info($"[widget {w.Manifest.Id}/{id}] {Str(p, "level") ?? "info"}: {Str(p, "msg")}");
+                w.Preview?.Logged?.Invoke(Str(p, "level") ?? "info", Str(p, "msg") ?? "");
                 return null;
 
             case "window.drag": w.BeginDrag(Num(p, "dx") ?? 0, Num(p, "dy") ?? 0); return null;
             case "window.resize": w.BeginResize(); return null;
-            case "window.menu": app.Post(() => app.ShowInstanceMenu(w)); return null;
+            case "window.menu": if (w.Preview == null) app.Post(() => app.ShowInstanceMenu(w)); return null;
             case "window.devtools":
                 if (!app.Config.Data.DeveloperMode) throw new BridgeException("DevTools are available in developer mode only");
                 app.Post(w.OpenDevTools);

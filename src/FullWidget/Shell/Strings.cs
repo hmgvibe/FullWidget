@@ -127,6 +127,48 @@ static class Strings
     public static string FwzTypeName => T("FullWidget 組件", "FullWidget 组件", "FullWidget widget");
     public static string Allow => T("允許", "允许", "Allow");
 
+    // ── the AI workshop (Workshop/, Windows/WorkshopWindow.cs) ──
+    public static string Workshop => T("AI 工坊", "AI 工坊", "AI Workshop");
+    public static string WsFixing => T("自動修正（第 {0} 次，最多 {1} 次）：", "自动修正（第 {0} 次，最多 {1} 次）：", "Fixing ({0} of {1}):");
+    public static string WsStillWrong => T("還有問題：", "还有问题：", "Still not right:");
+    public static string WsStopped => T("已停止。", "已停止。", "Stopped.");
+    public static string WsCantStyle => T("這裏寫不進 CSS：選到的地方或填的值裏有 CSS 不能用的字", "这里写不进 CSS：选到的地方或填的值里有 CSS 不能用的字", "That can't go into the CSS: what was picked, or the value, has characters CSS can't take");
+    public static string WsBusy => T("AI 正在回答：等它寫完，或者先按停止", "AI 正在回答：等它写完，或者先按停止", "The AI is answering: wait for it, or press Stop first");
+    public static string WsFixRequest => T("修正 FullWidget 找到的問題。", "修正 FullWidget 找到的问题。", "Fix the problems FullWidget found.");
+    public static string WsMine => T("{0}（我的）", "{0}（我的）", "{0} (mine)");
+    public static string MakeWithAi => T("用 AI 做組件…", "用 AI 做组件…", "Make a widget with AI…");
+    public static string ChangeWithAi => T("用 AI 改…", "用 AI 改…", "Change it with AI…");
+    public static string AiBadAddress => T("AI 服務的地址不對，要是 https 開頭的網址", "AI 服务的地址不对，要是 https 开头的网址", "The AI service's address isn't right: it must start with https");
+    public static string AiNoModel => T("還沒選模型", "还没选模型", "No model chosen yet");
+    public static string AiKeyMoved => T("這個 AI 服務的地址換了：key 是給 {0} 填的。為了不把它送到別的地方，請在「設定 → AI 工坊」重新填一次", "这个 AI 服务的地址换了：key 是给 {0} 填的。为了不把它发到别的地方，请在“设置 → AI 工坊”重新填一次", "This AI service's address changed: the key was given for {0}. So it doesn't go anywhere else, enter it again under Settings → AI Workshop");
+    public static string AiNoKey => T("還沒填這個服務的 key（控制中心 → 設定 → AI 工坊）", "还没填这个服务的 key（控制中心 → 设置 → AI 工坊）", "No key for this service yet (Control Center → Settings → AI Workshop)");
+    public static string AiUnreachable => T("連不上 AI 服務：{0}", "连不上 AI 服务：{0}", "Can't reach the AI service: {0}");
+    public static string AiTimeout => T("AI 服務太久沒有回應", "AI 服务太久没有回应", "The AI service took too long to answer");
+    public static string AiOddAnswer => T("AI 服務的回覆看不懂", "AI 服务的回复看不懂", "The AI service's answer couldn't be read");
+    public static string AiBadKey => T("key 不對，或者沒有權限用這個模型", "key 不对，或者没有权限用这个模型", "The key isn't right, or it may not use this model");
+    public static string AiNotFound => T("找不到這個模型或地址", "找不到这个模型或地址", "That model or address wasn't found");
+    public static string AiLimit => T("用量到上限了，或者帳戶餘額不足", "用量到上限了，或者账户余额不足", "The usage limit is reached, or the account is out of credit");
+    public static string AiServer => T("AI 服務那邊出了問題，等一下再試", "AI 服务那边出了问题，等一下再试", "Something's wrong at the AI service; try again later");
+    public static string AiFailed => T("AI 服務沒有成功回覆", "AI 服务没有成功回复", "The AI service didn't answer");
+    public static string AiTooLong => T("AI 的回覆太長了（超過 200 萬字），停下來了", "AI 的回复太长了（超过 200 万字），停下来了", "The AI's answer was too long (over 2 million characters), so it was stopped");
+    public static string DraftTooBig => T("組件會超過 5 MB，沒有寫進去", "组件会超过 5 MB，没有写进去", "The widget would be over 5 MB, so nothing was written");
+    public static string NoDraft => T("這個草稿已經不在了", "这个草稿已经不在了", "That draft is gone");
+    public static string NothingInReply => T("回覆裏沒有找到檔案：每個檔案要放在一段程式碼區塊裏，區塊開頭寫檔名，例如 ```js main.js", "回复里没有找到文件：每个文件要放在一段代码块里，代码块开头写文件名，例如 ```js main.js", "No files found in the reply: each file goes in a code block that names it, like ```js main.js");
+    public static string ExportFwzTitle => T("匯出組件", "导出组件", "Export the widget");
+    public static string MarketRuleId => T("id 要寫成「你的 GitHub 帳號.組件名」，不能用 fullwidget.、user.、my. 開頭", "id 要写成“你的 GitHub 账号.组件名”，不能用 fullwidget.、user.、my. 开头", "The id must look like <github-name>.<widget>, not starting with fullwidget., user. or my.");
+    public static string MarketRuleVersion => T("version 要像 1.0.0", "version 要像 1.0.0", "version must look like 1.0.0");
+    public static string MarketRuleDescription => T("沒有 description，市場的卡片上會是空白", "没有 description，市场的卡片上会是空白", "No description: its card on the market will be blank");
+    public static string MarketRuleAnyHost => T("network:* 可以連到任何網站，審核時會被問", "network:* 可以连到任何网站，审核时会被问", "network:* may reach any website; the reviewer will ask about it");
+    public static string MarketRuleLocal => T("{0} 只給自己用的組件，市場不收", "{0} 只给自己用的组件，市场不收", "{0} is only for widgets people keep for themselves; the market doesn't take it");
+    public static string MarketRuleUnknown => T("FullWidget 不認識的權限「{0}」", "FullWidget 不认识的权限“{0}”", "Unknown permission \"{0}\"");
+    public static string MarketRuleFiles => T("檔案太多（{0} 個，最多 {1}）", "文件太多（{0} 个，最多 {1}）", "Too many files ({0}, at most {1})");
+    public static string MarketRuleSize => T("太大（{0} MB，最多 5 MB）", "太大（{0} MB，最多 5 MB）", "Too large ({0} MB, at most 5 MB)");
+    public static string MarketRuleFileKind => T("{0}：組件裏不能放這種檔案", "{0}：组件里不能放这种文件", "{0}: a widget can't hold this kind of file");
+    public static string MarketRuleRemote => T("{0}：從網上載入程式碼或樣式，市場不收，要把檔案放進組件裏", "{0}：从网上加载代码或样式，市场不收，要把文件放进组件里", "{0}: loads code or styles from the web, which the market doesn't take; put the file in the widget");
+    public static string MarketRuleEval => T("{0}：用了 eval 或 new Function，審核時會被問", "{0}：用了 eval 或 new Function，审核时会被问", "{0}: uses eval or new Function; the reviewer will ask about it");
+    public static string MarketRuleIcon => T("沒有圖標，市場上會顯示名稱的第一個字", "没有图标，市场上会显示名称的第一个字", "No icon: the market shows the name's first letter");
+    public static string MarketRuleGrow => T("size 裏沒有 grow，拉大時內容不會跟著變大", "size 里没有 grow，拉大时内容不会跟着变大", "No grow in size: the content won't grow with the card");
+
     // ── desks (.fwdesk, Core/Desks.cs) ──
     public static string FwdeskTypeName => T("FullWidget 桌面方案", "FullWidget 桌面方案", "FullWidget desk");
     public static string DeskFilter => T("FullWidget 桌面方案 (*.fwdesk)|*.fwdesk", "FullWidget 桌面方案 (*.fwdesk)|*.fwdesk", "FullWidget desk (*.fwdesk)|*.fwdesk");
@@ -147,6 +189,15 @@ static class Strings
     public static string DeskLookText => T("虛線框是方案裏的組件，現在桌面上的組件不會動。", "虚线框是方案里的组件，现在桌面上的组件不会动。", "Dashed outlines are the desk's widgets; the ones on your desktop stay as they are.");
     public static string DeskApply => T("套用", "应用", "Apply");
     public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
+
+    // ── one sentence, a whole desk (App.DeskAi.cs) ──
+    public static string DeskAiName => T("AI 排的桌面", "AI 排的桌面", "AI desk");
+    public static string DeskAiLookText => T("虛線框是 AI 排的組件，現在桌面上的組件不會動。", "虚线框是 AI 排的组件，现在桌面上的组件不会动。", "Dashed outlines are the widgets the AI chose; the ones on your desktop stay as they are.");
+    public static string DeskAiSayHint => T("再說一句來改，例如「時鐘大一點」", "再说一句来改，例如“时钟大一点”", "Say what to change, e.g. \"a bigger clock\"");
+    public static string DeskAiSay => T("改", "改", "Change");
+    public static string DeskAiChanging => T("AI 正在改…", "AI 正在改…", "The AI is changing it…");
+    public static string DeskAiNoPlan => T("AI 的回答裏沒有能用的桌面。再試一次，或者換個說法。", "AI 的回答里没有能用的桌面。再试一次，或者换个说法。", "The AI's answer had no desk FullWidget can use. Try again, or say it another way.");
+    public static string DeskAiNoRequest => T("先說說想要什麼樣的桌面", "先说说想要什么样的桌面", "Say what kind of desk you want first");
     public static string DeskNotInstalled => T("還沒安裝", "还没安装", "Not installed yet");
 
     // ── errors shown in the control center ──

@@ -7,6 +7,7 @@ using FullWidget.Core;
 using FullWidget.Shell;
 using FullWidget.Windows;
 using static FullWidget.Providers.WinRt;
+using static FullWidget.Providers.WinRtAsync;
 
 namespace FullWidget.Providers;
 
@@ -334,48 +335,6 @@ sealed class MediaSession : IDisposable
         : b.Length > 12 && b[0] == 'B' && b[1] == 'M' ? "image/bmp"
         : "image/jpeg";
 
-    /// Waits for a WinRT IAsyncOperation and returns its result object (or zero). Takes over `op`.
-    static async Task<IntPtr> AwaitPtr(IntPtr op)
-    {
-        if (op == IntPtr.Zero) return IntPtr.Zero;
-        try
-        {
-            if (!await Completed(op)) return IntPtr.Zero;
-            return Ptr(op, 8); // GetResults
-        }
-        finally { Release(op); }
-    }
-
-    static async Task<bool> AwaitBool(IntPtr op)
-    {
-        if (op == IntPtr.Zero) return false;
-        try
-        {
-            if (!await Completed(op)) return false;
-            return Bool(op, 8);
-        }
-        finally { Release(op); }
-    }
-
-    /// Asks IAsyncInfo until the operation is done. These finish within milliseconds, so a few
-    /// short waits are simpler than a completion callback.
-    static async Task<bool> Completed(IntPtr op)
-    {
-        var iid = new Guid("00000036-0000-0000-C000-000000000046"); // IAsyncInfo
-        if (Marshal.QueryInterface(op, in iid, out var info) < 0) return false;
-        try
-        {
-            for (int i = 0; i < 200; i++)
-            {
-                int st = I32(info, 7); // get_Status: 0 started, 1 completed, 2 canceled, 3 error
-                if (st != 0) return st == 1;
-                await Task.Delay(i < 20 ? 5 : 25);
-            }
-            return false;
-        }
-        finally { Release(info); }
-    }
-
     // The four TypedEventHandler<,> delegates. Their IDs are the WinRT "parameterized" IDs,
     // worked out from the type names as Windows does.
     [ComImport, Guid("228bd0ed-1fa2-5e9b-a6ec-42566173103b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -422,7 +381,55 @@ sealed class MediaSession : IDisposable
     }
 }
 
-/// Calls into WinRT objects by method number, for MediaSession.
+/// Waits for WinRT's asynchronous operations, for MediaSession and Faces.
+static class WinRtAsync
+{
+    /// Waits for a WinRT IAsyncOperation and returns its result object (or zero). Takes over `op`.
+    public static async Task<IntPtr> AwaitPtr(IntPtr op, int maxMs = 4600)
+    {
+        if (op == IntPtr.Zero) return IntPtr.Zero;
+        try
+        {
+            if (!await Completed(op, maxMs)) return IntPtr.Zero;
+            return Ptr(op, 8); // GetResults
+        }
+        finally { Release(op); }
+    }
+
+    public static async Task<bool> AwaitBool(IntPtr op)
+    {
+        if (op == IntPtr.Zero) return false;
+        try
+        {
+            if (!await Completed(op)) return false;
+            return Bool(op, 8);
+        }
+        finally { Release(op); }
+    }
+
+    /// Asks IAsyncInfo until the operation is done (or maxMs went by). These finish within
+    /// milliseconds, so a few short waits are simpler than a completion callback.
+    public static async Task<bool> Completed(IntPtr op, int maxMs = 4600)
+    {
+        var iid = new Guid("00000036-0000-0000-C000-000000000046"); // IAsyncInfo
+        if (Marshal.QueryInterface(op, in iid, out var info) < 0) return false;
+        try
+        {
+            for (int i = 0, waited = 0; waited <= maxMs; i++)
+            {
+                int st = I32(info, 7); // get_Status: 0 started, 1 completed, 2 canceled, 3 error
+                if (st != 0) return st == 1;
+                int ms = i < 20 ? 5 : 25;
+                await Task.Delay(ms);
+                waited += ms;
+            }
+            return false;
+        }
+        finally { Release(info); }
+    }
+}
+
+/// Calls into WinRT objects by method number, for MediaSession and Faces.
 static unsafe class WinRt
 {
     public static void** V(IntPtr o) => *(void***)o;

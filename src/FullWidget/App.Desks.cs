@@ -339,6 +339,8 @@ sealed partial class App
             var d = Desks.Open(file, fromMarket);
             foreach (var old in pendingDesks.Values) Desks.Drop(old);
             pendingDesks.Clear();
+            deskAi?.Asking?.Cancel();
+            deskAi = null;
             pendingDesks[d.Token] = d;
             foreach (var (id, pkg) in d.Themes)
                 try { d.ThemeInfos[id] = ThemePackages.UnpackTo(File.ReadAllBytes(pkg), Path.Combine(d.Dir, "theme-" + id), id); }
@@ -369,9 +371,16 @@ sealed partial class App
         catch (InvalidDataException ex) { Log.Warn($"Desk: its widget {id} can't be installed ({ex.Message})"); return null; }
     }
 
-    /// Where the desk's cards would go on a screen, in DIP from its work area's corner.
+    /// Where the desk's cards would go on a screen, in DIP from its work area's corner. The AI's
+    /// desk is laid out from its plan for that screen (App.DeskAi.cs).
     List<DeskLayout.RectD> PlaceDesk(PendingDesk d, Screen scr, out int crowded)
     {
+        if (deskAi is { } ai && ai.Desk == d)
+        {
+            if (ai.Screen != scr.DeviceName) { ai.Screen = scr.DeviceName; RebuildDeskAi(ai); }
+            crowded = ai.Crowded;
+            return ai.Rects;
+        }
         double k = ScaleOf(scr);
         var wa = scr.WorkingArea;
         var items = d.Desk.Widgets.Select(x =>
@@ -385,6 +394,14 @@ sealed partial class App
     /// The import sheet's facts, sent to the control center (again after each change).
     async Task PostDeskAsync(PendingDesk d, string? screen)
     {
+        if (deskAi is { } ai && ai.Desk == d)
+        {
+            // widgets installed meanwhile: their own settings and sizes now
+            if (screen != null) ai.Screen = ScreenNamed(screen).DeviceName;
+            RebuildDeskAi(ai);
+            await PostDeskAiAsync(ai);
+            return;
+        }
         try { controlCenter?.Post("deskImport", await DeskInfoAsync(d, ScreenNamed(screen))); }
         catch (Exception ex) { Log.Error("Desk: couldn't show it", ex); }
     }
@@ -518,15 +535,20 @@ sealed partial class App
         {
             deskOverlay = new DeskPreview(this, capture: false);
             deskOverlay.ActionTaken += OnDeskOverlay;
+            deskOverlay.Said += text => _ = DeskAiSaidAsync(text);
         }
         deskWallpaperShown = wallpaper && d.WallpaperFile != null;
         deskOverlay.WallpaperFile = deskWallpaperShown ? d.WallpaperFile : null;
+        // the AI's desk: another sentence can change it from here (with the AI service set up)
+        bool ai = deskAi?.Desk == d;
+        deskOverlay.Typing = ai && AiKey() != null;
         var show = new
         {
             mode = "overlay", width = Math.Round(wa.Width / k, 1), height = Math.Round(wa.Height / k, 1), locale = Strings.Lang,
             wallpaper = deskWallpaperShown, fit = d.Desk.Wallpaper?.Fit ?? "fill",
-            banner = new { title = Strings.DeskLookTitle(d.Desk.Name), text = Strings.DeskLookText },
+            banner = new { title = Strings.DeskLookTitle(d.Desk.Name), text = ai ? Strings.DeskAiLookText : Strings.DeskLookText },
             bar = new { apply = Strings.DeskApply, back = Strings.DeskBack },
+            say = deskOverlay.Typing ? new { hint = Strings.DeskAiSayHint, button = Strings.DeskAiSay } : null,
             items = await DeskCards(d.Desk, rects, d, deskOverlay),
         };
         controlCenter?.StepAside(true);
@@ -557,6 +579,11 @@ sealed partial class App
     {
         HideDeskOverlay();
         if (pendingDesks.Remove(token, out var d)) Desks.Drop(d);
+        if (deskAi is { } ai && ai.Desk.Token == token)
+        {
+            ai.Asking?.Cancel();
+            deskAi = null;
+        }
     }
 
     /// A free layout name made from a desk's ("Cozy", "Cozy 2"…).
@@ -655,6 +682,7 @@ sealed partial class App
         SwitchLayout(l.Id);
         pendingDesks.Remove(token);
         Desks.Drop(d);
+        if (deskAi?.Desk == d) deskAi = null;
         Log.Info($"Desk: applied '{d.Desk.Name}' as layout {l.Id} '{l.Name}' on {scr.DeviceName}: {added} widget(s), {skipped} not installed, {crowded} crowded{(l.Wallpaper != null ? ", with its wallpaper" : "")}; before: {before.Id} '{before.Name}'");
         return new { id = l.Id, name = l.Name, before = before.Id, beforeName = before.Name, added, skipped, crowded };
     }

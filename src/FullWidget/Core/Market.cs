@@ -352,6 +352,19 @@ sealed class Market(App app)
         return e.ValueKind == JsonValueKind.Object ? e : null;
     }
 
+    /// The market's widget and theme entries (for "one sentence, a whole desk"), or null when it
+    /// can't be reached and nothing was saved from before.
+    public async Task<(List<JsonElement> Widgets, List<JsonElement> Themes)?> EntriesAsync()
+    {
+        try { await ListAsync(false); }
+        catch (BridgeException) { return null; }
+        var root = index!.Value;
+        var widgets = root.GetProperty("widgets").EnumerateArray().Where(w => Str(w, "id") is { Length: > 0 } id && WidgetManifest.IdPattern.IsMatch(id)).ToList();
+        var themes = root.TryGetProperty("themes", out var th) && th.ValueKind == JsonValueKind.Array
+            ? th.EnumerateArray().Where(x => Themes.ValidId(Str(x, "id"))).ToList() : new List<JsonElement>();
+        return (widgets, themes);
+    }
+
     /// The ids of the widgets on the market, or null when it can't be reached.
     public async Task<HashSet<string>?> WidgetIdsAsync()
     {
@@ -367,6 +380,13 @@ sealed class Market(App app)
 
     /// An address from an entry ("icon", "preview"), made absolute; null when there's none.
     public string? AddressOf(JsonElement entry, string key) => Abs(Str(entry, key));
+
+    /// The AI services the market lists ("ai": { "providers": [...] }), once its list has been read.
+    public JsonElement? AiProvidersFromIndex() =>
+        index is { } i && i.TryGetProperty("ai", out var ai) && ai.ValueKind == JsonValueKind.Object && ai.TryGetProperty("providers", out var p) ? p : null;
+
+    /// How to put something on the market: FullWidget's own market's guide, or another's site.
+    public Uri ContributingUri => IndexUri.ToString() == DefaultIndex ? new Uri("https://github.com/hmgvibe/fullwidget-market/blob/main/CONTRIBUTING.md") : SiteUri;
 
     /// The market site's origin ("https://hmgvibe.github.io"), for pages that show its pictures.
     public string Origin => IndexUri.GetLeftPart(UriPartial.Authority);

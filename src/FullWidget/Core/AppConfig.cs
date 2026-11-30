@@ -50,11 +50,24 @@ sealed class AppConfig
     public Dictionary<string, string> Hotkeys { get; set; } = FullWidget.Shell.Hotkeys.Defaults();
     /// Plugins the user allowed to run: name → SHA-256 of the plugin.json they saw (Core/Plugins.cs).
     public Dictionary<string, string> PluginApprovals { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// The AI workshop's service (Workshop/Ai.cs). Its key isn't here: Workshop/AiKeys.cs.
+    public AiSettings Ai { get; set; } = new();
     public List<InstanceConfig> Instances { get; set; } = new();
     /// Layouts ("work", "games", "clean"…): which widgets are on and where (App.SwitchLayout).
     public List<LayoutConfig> Layouts { get; set; } = new();
     /// The layout in use: what changes on the desktop belongs to it. Null when none is.
     public string? ActiveLayout { get; set; }
+}
+
+sealed class AiSettings
+{
+    /// A provider's id (Workshop/AiProviders), or null before one is picked.
+    public string? Provider { get; set; }
+    /// The address, for "custom"; the others use their own unless this is set.
+    public string? BaseUrl { get; set; }
+    public string? Model { get; set; }
+    /// Point-and-edit sends a picture of the part pointed at, when the model can see.
+    public bool Screenshots { get; set; }
 }
 
 /// A layout: for each widget instance, on or off, and its place and size.

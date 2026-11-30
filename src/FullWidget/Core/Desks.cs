@@ -104,7 +104,7 @@ sealed class PendingDesk
     public string Token { get; } = Guid.NewGuid().ToString("N")[..12];
     public required string File { get; init; }
     public required string Dir { get; init; }
-    public required DeskFile Desk { get; init; }
+    public required DeskFile Desk { get; set; }
     /// It came from the FullWidget market (its widgets come from there too).
     public bool FromMarket { get; init; }
     public string? Preview => Existing("preview.png");

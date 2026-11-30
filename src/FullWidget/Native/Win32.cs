@@ -7,6 +7,8 @@ internal static class Win32
     // Window styles
     public const int WS_POPUP = unchecked((int)0x80000000);
     public const int WS_CLIPCHILDREN = 0x02000000;
+    public const int WS_CHILD = 0x40000000;
+    public const int WS_CLIPSIBLINGS = 0x04000000;
     public const int WS_EX_TOPMOST = 0x00000008;
     public const int WS_EX_TRANSPARENT = 0x00000020;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -33,6 +35,7 @@ internal static class Win32
     public const int VK_CONTROL = 0x11;
     public const int DWMWA_CAPTION_COLOR = 35;
     public const int WM_DPICHANGED = 0x02E0;
+    public const int WM_DPICHANGED_AFTERPARENT = 0x02E3;
     public const int HTCAPTION = 2;
     public const int WA_INACTIVE = 0;
 
@@ -88,6 +91,8 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateSolidBrush(int colorRef);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
     [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
     [DllImport("user32.dll")] public static extern bool FillRect(IntPtr hdc, ref RECT r, IntPtr brush);

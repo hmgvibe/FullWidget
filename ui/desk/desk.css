@@ -52,3 +52,21 @@ body.capture { background: #14161c radial-gradient(120% 90% at 30% 20%, #2b3140 
 #bar button:hover { background: rgba(255, 255, 255, 0.16); }
 #bar button.primary { background: #4cc2ff; color: #06121c; font-weight: 600; }
 #bar button.primary:hover { background: #74d1ff; }
+
+/* the AI's desk: a box on the bar to say what to change */
+#bar .say { display: flex; align-items: center; gap: 6px; flex: 1 1 280px; min-width: 200px; margin: 0 6px 0 2px; }
+#bar .say input { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; color: #f2f4f7; background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; padding: 8px 11px; outline: none; transition: border-color 0.15s ease, background 0.15s ease; }
+#bar .say input::placeholder { color: rgba(242, 244, 247, 0.5); }
+#bar .say input:focus { border-color: #4cc2ff; background: rgba(255, 255, 255, 0.1); }
+#bar .say .send { padding: 9px 14px; }
+#bar.busy .say input, #bar button:disabled { opacity: 0.55; cursor: default; }
+#say-note { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; font-size: 12.5px;
+  background: rgba(16, 18, 23, 0.92); color: rgba(242, 244, 247, 0.85); white-space: nowrap; max-width: calc(100% - 48px); overflow: hidden; text-overflow: ellipsis; }
+#say-note[hidden] { display: none; }
+#say-note.problem { color: #ffb4a8; }
+#bar.busy ~ #say-note::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #4cc2ff;
+  animation: pulse 1s ease-in-out infinite alternate; vertical-align: 1px; }
+@keyframes pulse { from { opacity: 0.25; } }
+#bar.bottom { top: auto; bottom: 18px; }
+#bar.bottom ~ #say-note { top: auto; bottom: 78px; }

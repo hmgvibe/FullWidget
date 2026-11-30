@@ -167,7 +167,15 @@ export async function connect(url) {
     const w = waiting.get(d.id);
     if (w) { waiting.delete(d.id); w(d); }
   };
+  // a page that closes (a preview replaced, a window shut) answers what was waiting with an error
+  let closed = false;
+  ws.onclose = () => {
+    closed = true;
+    for (const w of waiting.values()) w({ error: { message: "the page closed" } });
+    waiting.clear();
+  };
   const send = (method, params) => new Promise((resolve) => {
+    if (closed) return resolve({ error: { message: "the page closed" } });
     const n = ++id;
     waiting.set(n, resolve);
     ws.send(JSON.stringify({ id: n, method, params }));
