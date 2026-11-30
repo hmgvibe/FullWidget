@@ -1,8 +1,8 @@
 // 2.0 stage 1, done when: a preview and the stable FullWidget install and run side by side
 // without touching each other's settings (src/FullWidget/Core/Channel.cs).
 //   node tests/e2e/preview.mjs
-// Builds a preview (2.0.0-preview.0) of this source into .tools/qa/e2e-build, and uses the Debug
-// build (dotnet build src/FullWidget) as the stable copy. Everything stays in test profiles.
+// Builds a preview (2.0.0-preview.0) and a stable copy (1.6.0) of this source into .tools/qa/e2e-build
+// (the source itself may say a preview version, as 2.0-dev does). Everything stays in test profiles.
 //
 // 1. A preview's first start next to a stable copy (both running): it asks to copy the stable
 //    copy's settings and widgets, copies them, and the stable copy's files stay as they were.
@@ -14,9 +14,10 @@ import http from "node:http";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { Profile, ROOT, DEBUG_EXE, build, check, finish, sleep, widgetHost } from "./lib.mjs";
+import { Profile, ROOT, build, check, finish, sleep, widgetHost } from "./lib.mjs";
 
 const VERSION = "2.0.0-preview.0";
+const STABLE = "1.6.0"; // what a stable user has
 const productVersion = (file) => execFileSync("powershell", ["-NoProfile", "-Command",
   `(Get-Item '${file.replace(/'/g, "''")}').VersionInfo.ProductVersion`]).toString().trim().split("+")[0];
 /** Every file under dir (but the log and WebView2's cache), with its text. */
@@ -43,10 +44,13 @@ const previewDir = path.join(ROOT, ".tools/qa/e2e-build/preview/FullWidget");
 console.log(`== building ${VERSION}`);
 const PREVIEW_EXE = build(previewDir, VERSION);
 check(productVersion(PREVIEW_EXE) === VERSION, `the preview build says ${VERSION}`);
+console.log(`== building ${STABLE}`);
+const STABLE_BUILD = build(path.join(ROOT, ".tools/qa/e2e-build/stable/FullWidget"), STABLE);
+check(productVersion(STABLE_BUILD) === STABLE, `the stable build says ${STABLE}`);
 
 // ───────── 1. copying from the stable copy, both running ─────────
 console.log("== a preview next to a running stable copy");
-const stable = new Profile("preview-stable").reset();
+const stable = new Profile("preview-stable", { exe: STABLE_BUILD }).reset();
 const preview = new Profile("preview", { exe: PREVIEW_EXE, port: 9334 }).reset();
 
 await stable.start();
@@ -99,7 +103,7 @@ console.log("== a stable copy finds a preview and installs it beside itself");
 const upd = path.join(ROOT, ".tools/qa/e2e-update");
 fs.rmSync(upd, { recursive: true, force: true, maxRetries: 5 });
 const stableHome = path.join(upd, "FullWidget");
-fs.cpSync(path.dirname(DEBUG_EXE), stableHome, { recursive: true }); // a copy from a zip, outside the source tree
+fs.cpSync(path.dirname(STABLE_BUILD), stableHome, { recursive: true }); // a copy from a zip, outside the source tree
 const STABLE_EXE = path.join(stableHome, "FullWidget.exe");
 
 // the preview as a GitHub release gives it: a zip with a FullWidget folder, its SHA-256 in the list
@@ -148,7 +152,7 @@ const p = new Profile("update Preview", { exe: path.join(upd, "FullWidget Previe
 await until("the stable copy to quit", () => !s.running(), 60000);
 await until("the preview to start", () => fs.existsSync(p.logFile) && /Started with \d+ widget/.test(p.log()), 60000);
 check(productVersion(p.exe) === VERSION, "the preview is in a FullWidget Preview folder beside the stable copy");
-check(productVersion(STABLE_EXE) === "1.6.0" || productVersion(STABLE_EXE) === productVersion(DEBUG_EXE), "the stable copy's own files are still the stable version");
+check(productVersion(STABLE_EXE) === STABLE, "the stable copy's own files are still the stable version");
 check(p.log().includes(`data: ${p.dir}`), "the preview has a test profile of its own beside the stable one");
 cc = await p.page("app.fullwidget.local", { ready: "typeof call === 'function' && !!S" });
 check((await cc.eval("S.preview && S.preview.offer")) === true, "and offers to copy the stable copy's settings");
