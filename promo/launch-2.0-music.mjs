@@ -305,7 +305,7 @@ swell(62.4, 0.8, 0.12); impact(62.4, 0.6);
 pad(62.4, [41, 53, 57, 60, 64, 67], 6.8, 0.055, 2200, 0.08);
 bassNote(62.4, 29, 4.5, 0.5);
 [77, 81, 84, 88, 91].forEach((m, i) => bell(62.4 + i * 0.4, m, 0.05, (i % 2 ? 0.4 : -0.4), 3));
-whoosh(64.45, 0.8, 0.06, true); pop(65.25, 0.05, 900);                                      // the group photo, the address
+whoosh(64.45, 0.8, 0.06, true);                                                           // the group photo
 
 // ── the interface and the moving letters, as the picture has it (launch-2.0-scenes.js) ──
 const landed = (at, n = 1, gap = 0.035, f0 = 900, g = 0.03) => { for (let i = 0; i < n; i++) pop(at + 0.14 + i * gap, g * (0.8 + 0.2 * Math.abs(rnd())), f0 + 60 * i, rnd() * 0.4); };

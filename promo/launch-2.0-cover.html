@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>FullWidget 2.0 cover</title>
+  <!-- The cover of the 2.0 launch film (Simplified Chinese). Plain and quiet: a dark ground with one light
+       rising from below in the logo's colours (the film's last light), and in the middle only the logo,
+       FullWidget 2.0, one thin line, and the glowing prompt that is the film's hero.
+       launch-2.0-cover.html?ar=16x9|4x3 (1920×1080 or 1440×1080).
+       Render: node promo/render.mjs --cover launch-2.0-cover.html --lang zh-CN
+         → promo/out/launch-2.0-cover-cover-<ar>.zh-CN.jpg (render.mjs adds "-cover"; rename to FullWidget-2.0-cover-<ar>.zh-CN.jpg) -->
+  <link rel="stylesheet" href="update.css">
+  <link rel="stylesheet" href="launch-2.0.css">
+  <style>
+    html, body { margin: 0; background: #07080b; overflow: hidden; }
+    #c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #07080b; }
+    .r43 #c { width: 1440px; }
+
+    /* one light, rising from below the frame */
+    .rise { position: absolute; left: 50%; top: 100%; width: 2300px; height: 1250px; transform: translate(-50%, -33%); border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(255, 214, 140, 0.95) 0%, rgba(255, 143, 177, 0.78) 20%, rgba(155, 93, 229, 0.58) 42%, rgba(79, 125, 242, 0.32) 63%, rgba(76, 201, 240, 0.1) 80%, transparent 100%);
+      filter: blur(30px); opacity: 0.9; }
+    .r43 .rise { width: 1800px; height: 1150px; }
+    .haze { position: absolute; inset: 0; background: radial-gradient(60% 48% at 50% 30%, rgba(155, 93, 229, 0.1), transparent 70%); }
+    .vig { position: absolute; inset: 0; background: radial-gradient(85% 85% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
+    .grain2 { position: absolute; inset: 0; opacity: 0.22; mix-blend-mode: soft-light;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+    /* the middle: everything centred, a lot of room round it */
+    .mid { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; }
+    .mark { margin-top: 196px; width: 112px; height: 112px; }
+    .name { margin-top: 58px; font: 600 156px/1 var(--display); letter-spacing: -0.04em; color: #f6f6f8; white-space: nowrap; }
+    .name em { font-style: normal; background: linear-gradient(90deg, #4cc9f0, #9b5de5 45%, #ff8fb1 75%, #ffd166); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .line { margin-top: 40px; font: 300 46px/1 var(--cn); letter-spacing: 0.12em; color: rgba(246, 246, 248, 0.7); white-space: nowrap; }
+    .pw { position: relative; margin-top: 96px; width: 820px; height: 104px; }
+    .pw .aura { left: -30px; top: -26px; width: 880px; height: 156px; opacity: 0.7; background: conic-gradient(from 200deg, #4cc9f0, #7b6cf0, #b05ee0, #ff8fb1, #b05ee0, #7b6cf0, #4cc9f0); filter: blur(52px); }
+    .pw .pill { left: 0; top: 0; width: 820px; height: 104px; font-size: 34px; padding: 0 16px 0 46px; background: #0b0c0f;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+    .pw .pill .tx { color: rgba(244, 245, 247, 0.92); }
+    .pw .pill .go { width: 72px; height: 72px; }
+
+    .r43 .mark { margin-top: 200px; width: 100px; height: 100px; }
+    .r43 .name { font-size: 136px; margin-top: 52px; }
+    .r43 .line { font-size: 42px; }
+    .r43 .pw { width: 760px; margin-top: 90px; }
+    .r43 .pw .aura { width: 820px; }
+    .r43 .pw .pill { width: 760px; font-size: 32px; }
+  </style>
+</head>
+<body>
+  <div id="c">
+    <div class="haze"></div>
+    <div class="rise"></div>
+    <div class="vig"></div>
+    <div class="grain2"></div>
+    <div class="mid">
+      <img class="mark" src="../build/logo/logo.svg" alt="">
+      <div class="name">FullWidget <em>2.0</em></div>
+      <div class="line">一句话，做出你的桌面</div>
+      <div class="pw"><div class="aura"></div><div class="pill"><div class="tx">帮我排一套写论文用的桌面，暗色、简洁<span class="caret"></span></div><div class="go"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="#0c0d10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+    </div>
+  </div>
+  <script>window.__errs = []; addEventListener("error", (e) => window.__errs.push(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));</script>
+  <script>
+    if (new URLSearchParams(location.search).get("ar") === "4x3") document.documentElement.classList.add("r43");
+    const images = Promise.all([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })));
+    window.PROMO_ASSET = images.then(() => document.fonts.ready).then(() => new Promise((r) => setTimeout(() => r(true), 300)));
+  </script>
+</body>
+</html>

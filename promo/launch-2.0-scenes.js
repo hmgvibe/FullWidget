@@ -13,7 +13,7 @@
      37.1  the wall of desks, cards turning over; one taken; a theme of your own, rippling over live widgets
      48.0  还不止这些 — the page turns → dark: the market as a ring; 免费 开源 不收集任何数据 slam in
      56.3  the words run round the ring of light → 现在，轮到你了 → 你想要什么样的桌面？ → the logo bursts out of it
-     64.5  a group photo: one thing from each part flies back in round the name; the address
+     64.5  a group photo: one thing from each part flies back in round the name
    Times are script time: the film skips 32.0–36.8 of it (see CUT_AT), so from there on the film runs
    4.8 s earlier than the numbers here.
    Every picture is a function of t (engine.js); the desks' widgets are the real ones on a virtual
@@ -1170,15 +1170,15 @@
     // thing from each part of the film flown back in round it; a stage light; dust in the air
     const photo = el("div", "layer", root);
     style(photo, { transformOrigin: "50% 40%" });
-    const glow = box(photo, "stagelight", W / 2 - 800, 0, 1600, 900);
+    const glow = box(photo, "stagelight", W / 2 - 800, 50, 1600, 900);
     const group = el("div", "layer", photo);
     const pieces = logo(group, W / 2 - 96, 210);
     const ringE = box(group, "ring", 0, 0, 0, 0);
     const name = kt(group, "l light name", 460, [["FullWidget", 62.4], [" 2.0", 62.75, "g"]]);
     const sub = kt(group, "s light", 650, [["桌面，", 63.6], ["从此由你来做", 63.75]]);
     style(sub.d, { color: "rgba(255,255,255,0.82)" });
-    const url = box(group, "url2", 0, 790);
-    url.innerHTML = `<b>2.0 预览版 · 免费下载</b><span>github.com/hmgvibe/FullWidget</span>`;
+    // no address at the end: the name and its line sit a little lower, in the middle of the group photo
+    style(group, { transform: "translateY(50px)" });
     const MAKE = {
       bili: (w) => {
         const c = box(w, "bili", -280, -140);
@@ -1205,7 +1205,7 @@
         if (t < 59.9) draw(l1, t, [only(0, FX.drop(t, { h: 220 })), only(1, FX.pop(t, { stagger: 0.05 })), t >= 59.2 && FX.scatter(t, 59.2, { power: 0.8 })]);
         // 你想要什么样的桌面？, and its letters are drawn into one point, out of which the logo bursts
         vis(l2.d, t >= 59.2 && t < 61.75);
-        if (t >= 59.2 && t < 61.75) draw(l2, t, [FX.fly(t, 59.2), t >= 61.1 && FX.suck(t, 61.1, [960, 306], { stagger: 0.02, dur: 0.32 })], { build: false });
+        if (t >= 59.2 && t < 61.75) draw(l2, t, [FX.fly(t, 59.2), t >= 61.1 && FX.suck(t, 61.1, [960, 356], { stagger: 0.02, dur: 0.32 })], { build: false });
         pieces.forEach((pc, i) => {
           const u = t - (61.6 + i * 0.07), p = spring(u, 2.0, 0.42);
           style(pc.p, { opacity: f4(clamp(u / 0.06)), transformOrigin: "50% 50%", transform: `translate(${px((96 - pc.cx) * (1 - p))}, ${px((96 - pc.cy) * (1 - p))}) rotate(${((1 - p) * (i % 2 ? 140 : -140)).toFixed(1)}deg) scale(${f4(Math.max(0, lerp(0.1, 1, p)))})` });
@@ -1215,9 +1215,6 @@
         if (t >= 62.35) draw(name, t, [only(0, FX.rise(t, { stagger: 0.035, dy: 70 })), only(1, FX.punch(t, { stagger: 0.05, from: 2.3 }))]);
         vis(sub.d, t >= 63.55);
         if (t >= 63.55) draw(sub, t, [FX.drop(t, { h: 120, stagger: 0.028 })]);
-        // the address, once the group photo is in
-        style(url, { display: t >= 65.15 ? "" : "none" });
-        if (t >= 65.15) { const q = spring(t - 65.2, 2.2, 0.45); style(url, { opacity: f4(clamp((t - 65.2) / 0.08)), transform: `translateY(${px(40 * (1 - q))}) scale(${f4(lerp(0.7, 1, q))})` }); }
         // the cast flies in from both sides, turned and a little big, lands with a small press, then floats
         cast.forEach((c, i) => {
           const u = t - c.at;
