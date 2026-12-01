@@ -170,7 +170,7 @@ node promo/render.mjs --page launch-2.0.html --lang zh-CN --to 65.6 --out promo/
 node promo/launch-2.0-music.mjs --mux   # → promo/out/FullWidget-2.0-launch.music.mp4（-14 LUFS）
 ```
 
-封面（`launch-2.0-cover.html`，16:9 和 4:3）：簡潔、安靜。深色底，下面升起一道 logo 四色的光（片尾那道光）；正中只有 logo、FullWidget 2.0、一句細字「一句話，做出你的桌面」，和片中的主角，那個發光的輸入框。render.mjs 會在頁名後面再加一個 `-cover`，所以出完改個名：
+封面（`launch-2.0-cover.html`，16:9 和 4:3）：簡潔、安靜。深色底，下面升起一道 logo 四色的光（片尾那道光）；正中只有 logo、FullWidget 2.0、一句細字「一句話，AI 做出你的桌面」，和片中的主角，那個發光的輸入框。AI 用 logo 四色的四芒星帶出來：一大一小在 2.0 右上角，一顆在輸入框開頭。render.mjs 會在頁名後面再加一個 `-cover`，所以出完改個名：
 
 ```
 node promo/render.mjs --cover launch-2.0-cover.html --lang zh-CN
