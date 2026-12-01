@@ -1,160 +1,121 @@
-/* FullWidget website: languages, the widget waterfall, the "deeper as you scroll" stage. */
+/* FullWidget 2.0 website: three languages; the hero's prompt that grows into the AI workshop as you
+   scroll (each frame a function of the scroll position, so scrolling back plays it backwards); one
+   entrance per chapter; a real clock widget whose theme you can switch; the built-in widgets. */
 (function () {
   "use strict";
-  document.documentElement.classList.add("js");
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const { animate, inView, scroll, stagger } = window.Motion || {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+  const M = window.Motion;
+  // "reduce motion" (or ?still, to check that version): no pinned story, nothing moves in, everything in place
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("still");
 
   // ───────────────────────── languages ─────────────────────────
-  // Traditional Chinese is in the HTML; these are the other two.
+  // The page is written in zh-TW; these are the other two, and the words only this script shows.
   const T = {
     "zh-CN": {
-      _title: "FullWidget — 免费开源的 Windows 11 桌面小组件・桌面美化",
-      skip: "跳到内容", navLabel: "页面", navDeep: "深入自定义", navOpen: "开源", navDownload: "下载", langLabel: "语言",
-      heroTitle: '一个不一样的<br><span class="nowrap">Windows 桌面小组件</span>',
-      download: "从 Microsoft Store 安装", flowLabel: "38 个内置组件", flowPause: "暂停", flowPlay: "继续",
-      step2Title: "桌面马上有东西", step2Text: "时钟、天气和系统监控自己出现。拖动就能移动，靠近时自动对齐。",
-      step3Title: "想要更多，就添加", deepTitle: '想改多深，<span class="nowrap">就改多深。</span>', clockTitle: "时钟组件",
-      lookHead: "外观", lookAccent: "强调色", lookRadius: "圆角", lookOpacity: "背景不透明度",
-      deep1Title: "换一套主题", deep1Text: "三套主题：「量被画出来」「书桌上的纸」「玻璃上的字」。一键换掉整个桌面，也可以每个组件各用各的。",
-      deep2Title: "调外观", deep2Text: "颜色、透明度、圆角、字体和大小，在控制中心的表单里边调边看，不用写代码。",
-      deep3Title: "写一段 CSS", deep3Text: '表单不够用时，直接写 CSS 盖过去。保存就生效，只影响<span class="nowrap">这一个组件。</span>',
-      openKicker: "开源・放心", openTitle: '免费，开源，<span class="nowrap">什么都不收集。</span>',
-      z1: "账号", z2: "广告", z3: "统计", zeroTitle: "没有账号、广告、统计", zeroText: "FullWidget 不会把你的数据发到网上。只有你放上桌面、需要联网的组件（例如天气）才会联网。",
-      gplTitle: "每一行代码都公开", gplText: '源代码在 GitHub 上，谁都可以看、可以改。发布改过的版本，也要<span class="nowrap">一样开源。</span>', gplLink: "在 GitHub 上看 ↗",
-      permName: "安装「护眼提醒」", permAsk: "它要：", permNotify: "显示通知（每 20 分钟提醒你看远处 20 秒）", permNo: "不会联网，也读不到你电脑上的文件。",
-      permCancel: "取消", permOk: "安装并放到桌面",
-      mBase: "起步", mEach: "每多一个组件", mAll: '38 个全开<span class="nowrap">（实测）</span>',
-      lightTitle: "轻，而且懂得让路", lightText: "所有组件共用一个网页引擎进程；全屏玩游戏或看视频时自动暂停，不抢性能。",
-      getTitle: "下载 FullWidget", specVer: "版本", specNotes: "版本说明", specOs: "系统", specOsVal: "Windows 11 · WebView2（已内置）", specLang: "语言", specLicense: "许可",
-      ssTitle: "Windows 已保护你的电脑", ssMore: "更多信息", ssRun: "仍要运行", ssDont: "不运行",
-      helpTitle: "GitHub 版第一次打开时", help1: "点 <b>更多信息</b>", help2: "点 <b>仍要运行</b>",
-      footLabel: "页脚", footGuide: "开发文档", footPrivacy: "隐私", footNote: "© 2026 hmgvibe。「FullWidget」名称和标志不在开源许可范围内。",
-      catTitle: '38 个组件，<span class="nowrap">每天都用得上。</span>', catLabel: "分类", themeLabel: "主题", thInstrument: "量被画出来", thPaper: "书桌上的纸", thType: "玻璃上的字",
-      catMore: "显示全部 38 个", catAll: "全部", catTime: "时间", catWeather: "天气", catSystem: "系统", catProductivity: "效率", catInfo: "资讯", catMedia: "媒体与装饰",
-      _desc: "FullWidget：免费、开源的 Windows 11 桌面小组件。装好就有 38 个组件；主题、外观、CSS 随你改；还能自己写组件、接插件，或从 FullWidget 市场安装。",
-      navReady: "开箱即用", navDeep: "自定义", navExt: "扩展",
-      heroSub: '装好就有 38 个组件。<br>外观随你改，功能随你加。<span class="nowrap">免费，开源。</span>',
-      p1t: "开箱即用", p1p: "装好就有 38 个组件，点一下就放上桌面。",
-      p2t: "高度自定义", p2p: "主题、外观、CSS，连摆放和行为都由你定。",
-      p3t: "高扩展性", p3p: "自己写组件、接插件，或从 FullWidget 市场安装。",
-      readyKicker: "开箱即用", readyTitle: '装好，<span class="nowrap">就有 38 个组件可用。</span>',
-      step1Title: "下载，安装", step1Text: "从 Microsoft Store 安装，不用管理员权限，也不用注册。想开机启动，在设置里打开。",
-      step3Text: "在控制中心从 38 个组件里挑，点一下就放到桌面。",
-      catKicker: "全部组件", catSub: "时间、天气、电脑状态、待办和便签、新闻和汇率，还有放音乐、看照片的。换个主题，每个组件都跟着变。",
-      deepKicker: "高度自定义",
-      detKicker: "摆放和行为", detTitle: '放在哪、怎么待着，<span class="nowrap">也由你定。</span>',
-      c1t: "每个组件有自己的设置", c1p: "时钟选时区、天气选城市、相框选文件夹。同一个组件可以放好几个，各设各的。",
-      c2t: "靠近就对齐", c2p: "拖动时出现虚线参考线，靠近屏幕边缘或别的组件就吸过去，间距一样宽。按住 Ctrl 可以随意放。",
-      c3t: "拉大，内容跟着变大", c3p: "拖右下角改大小，文字和图表一起放大，不会只多出一片空白。",
-      c4t: "置顶，或沉到桌面", c4p: "每个组件可以选置顶、普通，或放在桌面层：被窗口盖住，不挡你做事。",
-      c5t: "卡片、毛玻璃、透明", c5p: "组件的底可以是实心卡片、毛玻璃，或完全透明只留文字；阴影也能关掉。",
-      c6t: "锁定和鼠标穿透", c6p: "锁定后就不会被误拖；开了穿透，点击会直接落到后面的桌面上。",
-      extKicker: "高扩展性", extTitle: '不够用，<span class="nowrap">就自己加。</span>',
-      extSub: "组件是一个小网页，插件用什么语言写都行。写好的组件放上 FullWidget 市场，别人点一下就能装。",
-      ext1Title: "一个组件，就是一个小网页",
-      ext1Text: "HTML、CSS、JS，用你熟悉的写法。SDK 给你系统信息、音量和媒体、文件、通知和联网；新建组件从模板开始，保存就重新加载，有类型提示和完整的开发文档。",
-      ext1Ai: "不会写也没关系：开发文档可以整份交给 AI，说出你想要什么，让它帮你写。", ext1Link: "看组件开发文档 ↗", codeLabel: "时钟组件的代码",
-      ext2Title: "接上任何程序",
-      ext2Text: "自己写的组件可以运行 PowerShell、cmd 或任何程序，把结果显示出来。还可以接插件：用 Python、Node.js、C#……写一个小程序，组件就能用它做 FullWidget 本来做不到的事。",
-      ext2Perf: "官方插件“性能数据”就是这样做的：显卡、显存、温度，还有游戏帧率。为了安全，命令和插件只给你自己写的组件用。", ext2Link: "看插件开发文档 ↗",
-      snip1: "// 运行一段 PowerShell，把结果放到组件上", snip2: "// 接上插件：官方的“性能数据”",
-      ext3Title: "分享出去，或装别人的",
-      ext3Text: "打包成 .fwz 文件发给朋友，双击就能安装；或投稿到 FullWidget 市场，大家在控制中心点一下就装，出了新版本会提醒。",
-      ext3Perm: "别人写的组件，安装前会列出它要连哪些网站、用哪些系统功能，你同意才装。组件之间互相隔离。",
-      marketLink: "打开 FullWidget 市场 ↗",
-      getSub: "免费。从 Microsoft Store 安装，会自动更新，也不会弹出安全警告。", getBtn: "从 Microsoft Store 安装",
-      filesHead: '想用安装程序或免安装版？<a href="https://github.com/hmgvibe/FullWidget/releases/latest">GitHub 下载页</a>上有三个文件：', file1: "安装程序。可以创建桌面快捷方式、设置开机启动。",
-      file2: "免安装，解压就能用，也能放进 U 盘带着走。",
-      file3: '精简版，要先安装 <a href="https://dotnet.microsoft.com/download/dotnet/9.0">.NET 9 桌面运行时</a>。',
-      helpText: "Windows 可能显示「Windows 已保护你的电脑」。这是因为程序没有代码签名，不是病毒。",
-      copied: "已复制下载链接。FullWidget 是 Windows 电脑软件，请在电脑上打开。",
+      title: "FullWidget 2.0 — 一句话，AI 做出你的桌面",
+      skip: "跳到内容", navLabel: "页面", navWorkshop: "工坊", navDesk: "桌面", navTheme: "主题", navMarket: "市场", navWidgets: "组件", navDownload: "下载", langLabel: "语言",
+      heroH1: "<span>一句话，</span><span><em>AI</em> 做出你的桌面</span>", ctaStore: "从 Microsoft Store 安装", heroMeta: "免费 · 开源 · Windows 11",
+      capA1: "说出你想要的组件", capA2: "用你自己选的 AI 服务，也可以把需求免费复制给任何 AI。",
+      capB1: "它写好、检查好", capB2: "写好文件、检查没有错误，做好的组件就在旁边跑起来。",
+      capC1: "指哪，改哪", capC2: "点一下数字，就能改它的颜色、字号和字重。不用写代码。", writing: "正在写 index.html…",
+      demoNote: "演示画面，生成结果因模型而异",
+      winName: "B站粉丝数", modeFree: "免费模式", modeApi: "API 模式", putOnDesk: "放上桌面", req: "做一个 B 站粉丝数组件，涨粉的时候闪一下",
+      ai1: "写好了 4 个文件", ai2: "检查过，没有错误", ai3: "粉丝变多时，数字会闪一下", cardHd: "B站粉丝", cardUp: "▲ 313 今天",
+      panelText: "文字", panelColor: "颜色", panelSize: "字号", panelWeight: "字重", wThin: "细", wReg: "常规", wBold: "粗",
+      deskH: "<span>一句话，</span><span>排好<em>一整套桌面</em></span>", deskP: "它先看懂你的桌布：哪里空、哪里热闹，强调色从桌布里取。组件落在空的地方；原来的桌面存成布局，随时切回来。",
+      ask: "帮我排一套写论文用的桌面，暗色、简洁", clockTitle: "时钟",
+      shareH: "<span>看到喜欢的桌面，</span><span><em>一键</em>就是你的</span>", shareP: "桌面方案把组件、它们的位置、主题和桌布打包成一个文件。分享给朋友，或放上 FullWidget 市场。",
+      themeH: "<span>主题，</span><span>也<em>自己做</em></span>", themeP: "强调色、底色、圆角、字体，一次换掉全部组件；存成新主题，也能分享出去。这个时钟是真的组件，换个主题试试。",
+      stillLabel: "AI 组件工坊", themeLabel: "主题", thInstrument: "量被画出来", thPaper: "书桌上的纸", thType: "玻璃上的字", thDusk: "黄昏 · 自己做的",
+      marketH: "FullWidget <em>市场</em>", marketP: "别人做好的组件、插件、桌面方案和主题，都是开源的。挑一个，按“安装”看看。", mkName: "FullWidget 市场", mkKinds: "种类",
+      kWidgets: "组件", kPlugins: "插件", kDesks: "桌面方案", kThemes: "主题", kPluginCode: "// 性能数据", marketLink: "打开 FullWidget 市场 ↗",
+      kWidgetsP: "B站粉丝数、桌面小植物、GitHub 贡献墙……别人做好的组件，装上就能用。", kPluginsP: "把电脑上的数据接给组件：CPU、GPU、任何程序的输出。用任何语言写。",
+      kDesksP: "别人排好的整套桌面：组件、位置、主题和桌布，一键套用。", kThemesP: "一套颜色、圆角和字体，全部组件一起换。",
+      permH: "<span>装之前，</span><span>先告诉你它要做什么</span>", permP: "每个组件都写明它要用的权限，你同意了才会装上。市场上的东西都开源，谁都能看代码。",
+      permName: "护眼提醒", permMeta: "hmgvibe · v1.0.0 · 来自 FullWidget 市场", permDesc: "每 20 分钟提醒你看远处 20 秒（20-20-20 法则）", permWants: "它要：", permNotify: "显示通知", permCancel: "取消", permInstall: "安装并放到桌面",
+      builtA: "装好就有", builtB: "个组件", builtP: "时钟、天气、日历、待办、番茄钟、系统监控……三套主题随你换。", catLabel: "分类",
+      devH: "<span>一个组件，</span><span>就是<em>一个小网页</em></span>", devP: "HTML、CSS、JavaScript，加一个 widget.json。插件可以用任何语言写，把电脑上的数据接进来。开发文档可以整份交给 AI。",
+      devWidget: "组件开发指南 ↗", devPlugin: "插件开发指南 ↗", codeLabel: "时钟组件的文件",
+      v1: "免费。", v2: "开源。", v3: "不收集任何数据。", valuesP: "没有账号、没有广告、没有统计。GPL-3.0，所有代码都在 GitHub 上。", valuesLink: "隐私说明 ↗",
+      dlH: "下载 FullWidget", dlMeta: "Windows 11 · 64 位", dlOr: "也可以从 GitHub 下载：", dlFull: "免安装版 zip", dlFullNote: "解压就能用，可以放U盘",
+      dlSlim: "精简版 zip", dlSlimNote: "要先装 .NET 9 桌面运行时", dlAll: "所有版本 ↗",
+      dlSS: "zip 版第一次打开时，Windows 可能提示“Windows 已保护你的电脑”：点“更多信息”，再点“仍要运行”。",
+      mobileNote: "FullWidget 是 Windows 电脑软件。复制链接，到电脑上打开。", copyLink: "复制链接",
+      footLabel: "页脚", footGuide: "开发文档", footPrivacy: "隐私", footNote: "© 2026 hmgvibe。“FullWidget”名称和标志不在开源许可范围内。",
     },
     en: {
-      _title: "FullWidget — Free, open-source desktop widgets for Windows 11",
-      skip: "Skip to content", navLabel: "Page", navDeep: "Make it yours", navOpen: "Open source", navDownload: "Download", langLabel: "Language",
-      heroTitle: 'A different kind of<br><span class="nowrap">Windows desktop widget</span>',
-      download: "Get it from Microsoft Store", flowLabel: "38 built-in widgets", flowPause: "Pause", flowPlay: "Play",
-      step2Title: "Your desktop fills up", step2Text: "A clock, the weather and a system monitor appear by themselves. Drag them around; they snap into line.",
-      step3Title: "Add more", deepTitle: "Go as deep as you like.", clockTitle: "Clock widget",
-      lookHead: "Look", lookAccent: "Accent", lookRadius: "Corners", lookOpacity: "Background opacity",
-      deep1Title: "Switch the theme", deep1Text: "Three themes: Instrument, Paper and Glass. Change the whole desktop at once, or give each widget its own.",
-      deep2Title: "Adjust the look", deep2Text: "Colours, opacity, corners, font and size, in a form that shows every change as you make it. No code.",
-      deep3Title: "Add some CSS", deep3Text: "When the form isn't enough, write CSS to override anything. Save and it applies, to that widget only.",
-      openKicker: "Open and safe", openTitle: "Free, open source, and it collects nothing.",
-      z1: "accounts", z2: "ads", z3: "tracking", zeroTitle: "No account, ads or tracking", zeroText: "FullWidget sends none of your data anywhere. Only widgets you put on the desktop that need the internet (the weather, say) go online.",
-      gplTitle: "Every line of code is public", gplText: "The source is on GitHub for anyone to read and change. Changed versions that are shared must be open source too.", gplLink: "See it on GitHub ↗",
-      permName: "Install “Eye break”", permAsk: "It wants to:", permNotify: "Show notifications (a reminder every 20 minutes to look far away)", permNo: "It can't go online or read files on your PC.",
-      permCancel: "Cancel", permOk: "Install and add to desktop",
-      mBase: "To start", mEach: "Each extra widget", mAll: "All 38 (measured)",
-      lightTitle: "Light, and it gets out of the way", lightText: "All widgets share one web engine process, and they pause while a game or video runs full screen.",
-      getTitle: "Download FullWidget", specVer: "Version", specNotes: "Release notes", specOs: "System", specOsVal: "Windows 11 · WebView2 (built in)", specLang: "Languages", specLicense: "License",
-      ssTitle: "Windows protected your PC", ssMore: "More info", ssRun: "Run anyway", ssDont: "Don't run",
-      helpTitle: "First start of the GitHub version", help1: "Click <b>More info</b>", help2: "Click <b>Run anyway</b>",
-      footLabel: "Footer", footGuide: "Developer guide", footPrivacy: "Privacy", footNote: "© 2026 hmgvibe. The FullWidget name and logo are not covered by the open-source license.",
-      catTitle: "38 widgets for every day.", catLabel: "Group", themeLabel: "Theme", thInstrument: "Instrument", thPaper: "Paper", thType: "Glass",
-      catMore: "Show all 38", catAll: "All", catTime: "Time", catWeather: "Weather", catSystem: "System", catProductivity: "Productivity", catInfo: "Info", catMedia: "Media & decor",
-      _desc: "FullWidget: free, open-source desktop widgets for Windows 11. 38 widgets the moment it's installed; change themes, looks and CSS; write your own widgets, add plugins, or install more from the FullWidget Market.",
-      navReady: "Ready to use", navDeep: "Make it yours", navExt: "Extend",
-      heroSub: "38 widgets the moment it's installed.<br>Change how they look, add what's missing. Free and open source.",
-      p1t: "Ready to use", p1p: "38 widgets as soon as it's installed, each a click away from your desktop.",
-      p2t: "Make it yours", p2p: "Themes, looks and CSS, down to where widgets sit and how they behave.",
-      p3t: "Extend it", p3p: "Write your own widgets, add plugins, or install more from the FullWidget Market.",
-      readyKicker: "Ready to use", readyTitle: "38 widgets, right after you install.",
-      step1Title: "Download and install", step1Text: "Install it from Microsoft Store. No admin rights, no sign-up. To start with Windows, turn it on in Settings.",
-      step3Text: "Pick from 38 widgets in the Control Center and put one on the desktop with a click.",
-      catKicker: "All widgets", catSub: "Time, weather, how your PC is doing, to-dos and notes, news and exchange rates, music and photos. Switch the theme and every widget changes with it.",
-      deepKicker: "Make it yours",
-      detKicker: "Placement and behaviour", detTitle: "Where they sit and how they behave is up to you, too.",
-      c1t: "Every widget has its own settings", c1p: "A time zone for a clock, a city for the weather, a folder for the photo frame. Put several copies of one widget out, each set up its own way.",
-      c2t: "Snaps into line", c2p: "Dashed guides appear as you drag; near a screen edge or another widget it snaps, with even gaps. Hold Ctrl to place it freely.",
-      c3t: "Bigger means bigger", c3p: "Drag the bottom-right corner to resize. Text and charts grow with it, instead of leaving empty space.",
-      c4t: "On top, or on the desktop", c4p: "Keep a widget on top, in the normal layer, or down on the desktop, where windows cover it and it never gets in the way.",
-      c5t: "Card, frosted or clear", c5p: "A widget can sit on a solid card or frosted glass, or be fully clear with only its text. Shadows can go too.",
-      c6t: "Lock and click-through", c6p: "Lock a widget so it can't be dragged by accident. With click-through on, clicks go straight to the desktop behind it.",
-      extKicker: "Extend it", extTitle: "Missing something? Add it.",
-      extSub: "A widget is a small web page, and a plugin can be written in any language. Put your widget on the FullWidget Market and others install it with a click.",
-      ext1Title: "A widget is a small web page",
-      ext1Text: "HTML, CSS and JS, written the way you already know. The SDK gives you system info, volume and media, files, notifications and the network. New widgets start from a template, reload when you save, and come with type hints and a full developer guide.",
-      ext1Ai: "Can't code? Hand the whole guide to an AI, say what you want, and let it write the widget.", ext1Link: "Read the widget guide ↗", codeLabel: "The clock widget's code",
-      ext2Title: "Hook up any program",
-      ext2Text: "Your own widgets can run PowerShell, cmd or any program and show what it prints. They can also use plugins: a small program in Python, Node.js, C# or anything else that lets a widget do what FullWidget can't do on its own.",
-      ext2Perf: "The official Performance data plugin works this way: GPU load, video memory, temperature and games' frame rates. To keep you safe, commands and plugins are only for widgets you wrote yourself.", ext2Link: "Read the plugin guide ↗",
-      snip1: "// Run some PowerShell and show the result", snip2: "// Use a plugin: the official Performance data",
-      ext3Title: "Share yours, install others'",
-      ext3Text: "Pack a widget as a .fwz file for a friend to double-click, or submit it to the FullWidget Market, where anyone installs it with a click in the Control Center and hears when there's a new version.",
-      ext3Perm: "Before you install someone else's widget, you see every site it connects to and every system feature it uses; it installs only if you agree. Widgets are kept apart from each other.",
-      marketLink: "Open the FullWidget Market ↗",
-      getSub: "Free. Microsoft Store keeps it up to date, with no security warning.", getBtn: "Get it from Microsoft Store",
-      filesHead: 'Prefer an installer or a portable copy? The <a href="https://github.com/hmgvibe/FullWidget/releases/latest">GitHub download page</a> has three files:', file1: "The installer. It can add a desktop shortcut and start with Windows.",
-      file2: "No install: unzip and run, even from a USB stick.",
-      file3: 'Small version; needs the <a href="https://dotnet.microsoft.com/download/dotnet/9.0">.NET 9 Desktop Runtime</a> first.',
-      helpText: "Windows may say “Windows protected your PC”. That's because the app isn't code-signed; it isn't a virus.",
-      copied: "Download link copied. FullWidget is a Windows PC app: open the link on your computer.",
+      title: "FullWidget 2.0 — Say it, and AI builds your desktop",
+      skip: "Skip to content", navLabel: "Page", navWorkshop: "Workshop", navDesk: "Desktops", navTheme: "Themes", navMarket: "Market", navWidgets: "Widgets", navDownload: "Download", langLabel: "Language",
+      heroH1: "<span>Say it, and</span> <span><em>AI</em> builds your desktop</span>", ctaStore: "Get it from Microsoft Store", heroMeta: "Free · Open source · Windows 11",
+      capA1: "Say what widget you want", capA2: "With the AI service you choose, or copy the request to any AI for free.",
+      capB1: "It writes it and checks it", capB2: "The files are written and checked, and the widget runs right there.",
+      capC1: "Point at it, change it", capC2: "Click the number to change its colour, size and weight. No code.", writing: "Writing index.html…",
+      demoNote: "Demo. What you get depends on the model.",
+      winName: "Bilibili followers", modeFree: "Free", modeApi: "API", putOnDesk: "Put on desktop", req: "Make a Bilibili follower counter that flashes when it goes up",
+      ai1: "Wrote 4 files", ai2: "Checked, no errors", ai3: "The number flashes when it goes up", cardHd: "Followers", cardUp: "▲ 313 today",
+      panelText: "Text", panelColor: "Colour", panelSize: "Size", panelWeight: "Weight", wThin: "Light", wReg: "Regular", wBold: "Bold",
+      deskH: "One sentence, <em>a whole desktop</em>", deskP: "It reads your wallpaper first: where it's empty, where it's busy, and takes an accent colour from it. Widgets go in the empty places, and your old desktop is kept as a layout to switch back to.",
+      ask: "A desktop for writing my thesis, dark and simple", clockTitle: "Clock",
+      shareH: "See a desktop you like? <em>One click</em>, it's yours", shareP: "A desktop plan packs the widgets, where they sit, the theme and the wallpaper into one file. Send it to a friend, or put it on the FullWidget Market.",
+      themeH: "Make a theme of <em>your own</em>", themeP: "Accent, background, corners and font, for every widget at once; save it as your own theme and share it. The clock is the real widget: try another theme.",
+      stillLabel: "The AI workshop", themeLabel: "Theme", thInstrument: "Instrument", thPaper: "Paper", thType: "Type", thDusk: "Dusk · your own",
+      marketH: "The FullWidget <em>Market</em>", marketP: "Widgets, plugins, desktop plans and themes other people made, all open source. Pick one and press Install.", mkName: "FullWidget Market", mkKinds: "Kind",
+      kWidgets: "Widgets", kPlugins: "Plugins", kDesks: "Desktop plans", kThemes: "Themes", kPluginCode: "// performance data", marketLink: "Open the FullWidget Market ↗",
+      kWidgetsP: "Bilibili followers, a desk plant, a GitHub contribution wall… widgets other people made, ready to use.", kPluginsP: "Bring your PC's data to widgets: CPU, GPU, the output of any program. Write them in any language.",
+      kDesksP: "Whole desktops other people arranged: widgets, places, theme and wallpaper, in one click.", kThemesP: "One set of colours, corners and fonts, for every widget at once.",
+      permH: "<span>Before it installs,</span> <span>it tells you what it will do</span>", permP: "Every widget lists the permissions it uses and installs only when you agree. Everything on the market is open source, so anyone can read the code.",
+      permName: "Eye break", permMeta: "hmgvibe · v1.0.0 · from the FullWidget Market", permDesc: "Every 20 minutes, a reminder to look into the distance for 20 seconds (the 20-20-20 rule)", permWants: "It wants to:", permNotify: "Show notifications", permCancel: "Cancel", permInstall: "Install and put on desktop",
+      builtA: "", builtB: "widgets, ready when you install", builtP: "Clocks, weather, calendar, to-dos, a focus timer, system monitors… in three themes.", catLabel: "Category",
+      devH: "A widget is <em>a small web page</em>", devP: "HTML, CSS and JavaScript, plus a widget.json. Plugins can be written in any language and bring in data from your PC. You can hand the whole guide to an AI.",
+      devWidget: "Widget guide ↗", devPlugin: "Plugin guide ↗", codeLabel: "The clock widget's files",
+      v1: "Free.", v2: "Open source.", v3: "Collects nothing.", valuesP: "No account, no ads, no analytics. GPL-3.0, with all the code on GitHub.", valuesLink: "Privacy ↗",
+      dlH: "Get FullWidget", dlMeta: "Windows 11 · 64-bit", dlOr: "Or download it from GitHub:", dlFull: "Portable zip", dlFullNote: "Unzip and run, even from a USB stick",
+      dlSlim: "Slim zip", dlSlimNote: "Needs the .NET 9 Desktop Runtime", dlAll: "All releases ↗",
+      dlSS: "The first time you open the zip version, Windows may say \"Windows protected your PC\": click More info, then Run anyway.",
+      mobileNote: "FullWidget is for Windows PCs. Copy the link and open it on your computer.", copyLink: "Copy link",
+      footLabel: "Footer", footGuide: "Docs", footPrivacy: "Privacy", footNote: "© 2026 hmgvibe. The FullWidget name and logo aren't covered by the open-source licence.",
     },
   };
-  const original = {}; // the Traditional Chinese text, read from the page
-  const keyed = $$("[data-i18n],[data-i18n-html],[data-i18n-aria],[data-i18n-title]");
-  for (const el of keyed) {
-    if (el.dataset.i18n) original[el.dataset.i18n] = el.textContent;
-    if (el.dataset.i18nHtml) original[el.dataset.i18nHtml] = el.innerHTML;
-    if (el.dataset.i18nAria) original[el.dataset.i18nAria] = el.getAttribute("aria-label");
-    if (el.dataset.i18nTitle) original[el.dataset.i18nTitle] = el.getAttribute("title");
-  }
-  original._title = document.title;
-  original._desc = $('meta[name="description"]').content;
-  original.flowPause = "暫停"; original.flowPlay = "繼續";
-  Object.assign(original, { snip1: "// 執行一段 PowerShell，把結果放到組件上", snip2: "// 接上插件：官方的「性能數據」", marketTitle: "FullWidget 市場上現在有 {n} 個組件" });
-  Object.assign(original, { catAll: "全部", catTime: "時間", catWeather: "天氣", catSystem: "系統", catProductivity: "效率", catInfo: "資訊", catMedia: "媒體與裝飾" });
-  original.copied = "已複製下載連結。FullWidget 是 Windows 電腦軟件，請在電腦上打開。";
-
+  // words only this script puts on the page, in all three languages
+  const J = {
+    "zh-TW": { heroAsk: "幫我排一套上班用的桌面：日曆、待辦、番茄鐘", empty: "空", busy: "熱鬧", sheetName: "黃昏工作台", sheetMeta: "4 個組件・附桌布・一鍵套用",
+      install: "安裝", fromMarket: "來自 FullWidget 市場", deskN: (n) => `${n} 個組件，附桌布`,
+      mkAll: (k, n) => `市場上共 ${n} 個${{ widgets: "組件", plugins: "插件", desks: "桌面方案", themes: "主題" }[k]} ↗`,
+      noPerm: "它不需要任何權限：只顯示自己的內容，不能連網，也讀不到你電腦上的資訊。", pluginNote: "FullWidget 官方插件。裝好以後，組件就能用它提供的資料。",
+      themeNote: "主題只改外觀，不需要任何權限。", deskNote: "套用之前，你原來的桌面會存成佈局，隨時切回來。",
+      mkToast: "這是官網上的示範。裝好 FullWidget，在控制中心的 FullWidget 市場裏就能裝它。",
+      perm: { notify: "顯示通知", system: "讀取系統資訊", launch: "打開程式和檔案", open: "打開網址", plugin: (n) => `使用官方插件「${n}」`, host: (h) => `連到 ${h}`, sub: (h) => `連到 ${h} 和它的子網域` }, showAll: (n) => `顯示全部 ${n} 個`, showLess: "收起",
+      copied: "已複製：", copyFail: "沒能複製，請手動複製：", all: "全部", codeNote: "節錄自內建的時鐘組件",
+      cats: { time: "時間", weather: "天氣", productivity: "效率", system: "系統", info: "資訊", media: "媒體" } },
+    "zh-CN": { heroAsk: "帮我排一套上班用的桌面：日程、待办、番茄钟", empty: "空", busy: "热闹", sheetName: "黄昏工作台", sheetMeta: "4 个组件 · 附桌布 · 一键套用",
+      install: "安装", fromMarket: "来自 FullWidget 市场", deskN: (n) => `${n} 个组件，附桌布`,
+      mkAll: (k, n) => `市场上共 ${n} 个${{ widgets: "组件", plugins: "插件", desks: "桌面方案", themes: "主题" }[k]} ↗`,
+      noPerm: "它不需要任何权限：只显示自己的内容，不能联网，也读不到你电脑上的信息。", pluginNote: "FullWidget 官方插件。装好以后，组件就能用它提供的数据。",
+      themeNote: "主题只改外观，不需要任何权限。", deskNote: "套用之前，你原来的桌面会存成布局，随时切回来。",
+      mkToast: "这是官网上的演示。装好 FullWidget，在控制中心的 FullWidget 市场里就能装它。",
+      perm: { notify: "显示通知", system: "读取系统信息", launch: "打开程序和文件", open: "打开网址", plugin: (n) => `使用官方插件「${n}」`, host: (h) => `连到 ${h}`, sub: (h) => `连到 ${h} 和它的子域名` }, showAll: (n) => `显示全部 ${n} 个`, showLess: "收起",
+      copied: "已复制：", copyFail: "没能复制，请手动复制：", all: "全部", codeNote: "节选自内置的时钟组件",
+      cats: { time: "时间", weather: "天气", productivity: "效率", system: "系统", info: "资讯", media: "媒体" } },
+    en: { heroAsk: "A desktop for work: calendar, to-dos and a focus timer", empty: "Empty", busy: "Busy", sheetName: "Dusk desk", sheetMeta: "4 widgets · wallpaper · one click to apply",
+      install: "Install", fromMarket: "from the FullWidget Market", deskN: (n) => `${n} widgets and a wallpaper`,
+      mkAll: (k, n) => `All ${n} ${{ widgets: "widgets", plugins: "plugins", desks: n === 1 ? "desktop plan" : "desktop plans", themes: "themes" }[k]} on the market ↗`,
+      noPerm: "It needs no permissions: it only shows its own content, can't go online and can't read anything on your PC.", pluginNote: "An official FullWidget plugin. Once it's installed, widgets can use the data it provides.",
+      themeNote: "A theme only changes how things look. It needs no permissions.", deskNote: "Before it's applied, your desktop is saved as a layout you can switch back to.",
+      mkToast: "This is a demo on the website. Get FullWidget and install it from the FullWidget Market in the Control Center.",
+      perm: { notify: "Show notifications", system: "Read system info", launch: "Open programs and files", open: "Open links", plugin: (n) => `Use the official plugin "${n}"`, host: (h) => `Connect to ${h}`, sub: (h) => `Connect to ${h} and its subdomains` }, showAll: (n) => `Show all ${n}`, showLess: "Show fewer",
+      copied: "Copied: ", copyFail: "Couldn't copy. Here's the link: ", all: "All", codeNote: "From the built-in clock widget, shortened",
+      cats: { time: "Time", weather: "Weather", productivity: "Productivity", system: "System", info: "Info", media: "Media" } },
+  };
   const supported = ["zh-TW", "zh-CN", "en"];
   function pickLang() {
     const asked = new URLSearchParams(location.search).get("lang");
     if (supported.includes(asked)) return asked;
-    try { const saved = localStorage.getItem("fw-lang"); if (supported.includes(saved)) return saved; } catch { /* private mode */ }
+    try { const saved = localStorage.getItem("fw-lang"); if (supported.includes(saved)) return saved; } catch { /* storage blocked */ }
     for (const l of navigator.languages || [navigator.language]) {
       const x = (l || "").toLowerCase();
       if (/^zh-(cn|sg|hans)/.test(x)) return "zh-CN";
@@ -164,406 +125,559 @@
     return "zh-TW";
   }
   let lang = pickLang();
-  const tr = (key) => (lang === "zh-TW" ? original[key] : T[lang][key] ?? original[key]);
+  const orig = { title: document.title };
+  for (const el of $$("[data-t]")) orig[el.dataset.t] = el.textContent;
+  for (const el of $$("[data-t-html]")) orig[el.dataset.tHtml] = el.innerHTML;
+  for (const el of $$("[data-t-aria]")) orig[el.dataset.tAria] = el.getAttribute("aria-label");
+  for (const el of $$("[data-t-title]")) orig[el.dataset.tTitle] = el.getAttribute("title");
+  const tr = (key) => (lang === "zh-TW" ? orig[key] : T[lang][key] ?? orig[key]) ?? "";
+  const j = (key) => J[lang][key];
+  const GUIDES = { widget: { "zh-TW": "組件開發指南.md", "zh-CN": "组件开发指南.md", en: "widget-guide.en.md" }, plugin: { "zh-TW": "插件開發指南.md", "zh-CN": "插件开发指南.md", en: "plugin-guide.en.md" } };
+  const langHooks = [];
 
   function applyLang() {
     document.documentElement.lang = lang === "zh-TW" ? "zh-Hant" : lang === "zh-CN" ? "zh-CN" : "en";
-    for (const el of keyed) {
-      if (el.dataset.i18n) el.textContent = tr(el.dataset.i18n);
-      if (el.dataset.i18nHtml) el.innerHTML = tr(el.dataset.i18nHtml);
-      if (el.dataset.i18nAria) el.setAttribute("aria-label", tr(el.dataset.i18nAria));
-      if (el.dataset.i18nTitle) el.setAttribute("title", tr(el.dataset.i18nTitle));
-    }
-    document.title = tr("_title");
-    if (new URLSearchParams(location.search).has("lang")) $('link[rel="canonical"]').href = `${location.origin}${location.pathname}?lang=${lang}`;
-    $('meta[name="description"]').content = tr("_desc");
-    for (const b of $$(".langs button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
-    const GUIDES = { widget: { "zh-TW": "組件開發指南.md", "zh-CN": "组件开发指南.md", en: "widget-guide.en.md" }, plugin: { "zh-TW": "插件開發指南.md", "zh-CN": "插件开发指南.md", en: "plugin-guide.en.md" } };
+    document.title = tr("title");
+    for (const el of $$("[data-t]")) el.textContent = tr(el.dataset.t);
+    for (const el of $$("[data-t-html]")) el.innerHTML = tr(el.dataset.tHtml);
+    for (const el of $$("[data-t-aria]")) el.setAttribute("aria-label", tr(el.dataset.tAria));
+    for (const el of $$("[data-t-title]")) el.setAttribute("title", tr(el.dataset.tTitle));
     for (const a of $$("[data-guide]")) a.href = a.href.replace(/docs\/.*$/, "docs/" + GUIDES[a.dataset.guide][lang]);
-    for (const img of $$("img[data-w]")) img.src = pic(img.dataset.w, img.dataset.t);
-    for (const img of $$("img[data-app]")) img.src = `assets/app/${img.dataset.app}.${lang}.webp`;
-    for (const fig of $$(".tile")) { const img = $("img", fig); img.src = pic(fig.dataset.folder, fig.dataset.theme); $("figcaption", fig).textContent = name(fig.dataset.folder); img.alt = name(fig.dataset.folder); }
-    const pause = $(".flow-pause"); if (pause) pause.textContent = tr(flowPaused ? "flowPlay" : "flowPause");
-    catLang();
-    codeLang();
+    for (const b of $$(".langs button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+    for (const img of $$("img[data-pic]")) img.src = pic(img.dataset.pic, img.dataset.theme);
+    if (new URLSearchParams(location.search).has("lang")) { const c = $('link[rel="canonical"]'); if (c) c.href = `${location.origin}${location.pathname}?lang=${lang}`; }
+    langHooks.forEach((f) => f());
   }
   for (const b of $$(".langs button")) b.addEventListener("click", () => {
     if (b.dataset.lang === lang) return;
     lang = b.dataset.lang;
-    try { localStorage.setItem("fw-lang", lang); } catch { /* private mode */ }
+    try { localStorage.setItem("fw-lang", lang); } catch { /* storage blocked */ }
     applyLang();
-    mountClock();
   });
-
   const pic = (folder, theme) => `assets/widgets/${folder}/${theme}.${lang}.webp`;
-  let widgets = [];
-  const name = (folder) => { const w = widgets.find((x) => x.folder === folder); return w ? (w.name[lang] || w.name.en) : ""; };
 
-  // ───────────────────────── top bar ─────────────────────────
-  const top = $("#top");
-  const darks = $$(".deep, .ext, .get");
-  function topState() {
-    top.classList.toggle("scrolled", scrollY > 8);
-    const y = top.offsetHeight / 2;
-    top.classList.toggle("on-dark", darks.some((s) => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; }));
-  }
-  addEventListener("scroll", topState, { passive: true });
-  topState();
+  // ───────────────────────── the bar at the top ─────────────────────────
+  const nav = $(".nav");
+  const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 
-  // ───────────────────────── ① the waterfall ─────────────────────────
-  const flow = $("#flow");
-  let flowPaused = false;
-  function columnsFor(width) { return width >= 1680 ? 6 : width >= 1180 ? 5 : width >= 760 ? 4 : 2; }
-  function buildFlow() {
-    const cols = columnsFor(innerWidth);
-    if (flow.dataset.cols === String(cols)) return;
-    flow.dataset.cols = String(cols);
-    flow.style.setProperty("--cols", cols);
-    flow.innerHTML = "";
-    // a steady mix: every theme, every category, spread over the columns
-    const themes = ["instrument", "paper", "instrument", "type"];
-    const order = [...widgets].sort((a, b) => hash(a.folder) - hash(b.folder));
-    const heights = new Array(cols).fill(0);
-    const lists = Array.from({ length: cols }, () => []);
-    order.forEach((w, i) => {
-      const c = heights.indexOf(Math.min(...heights));
-      lists[c].push({ w, theme: themes[i % themes.length], wp: i % 6 });
-      heights[c] += w.h / w.w + 0.2;
+  // ───────────────────────── the hero: the sentence is typed and sent, then the desk grows ─────────────────────────
+  const askEl = $("#ask"), send = $(".send"), prompt = $("#prompt"), heroDesk = $(".hero-desk"), heroWs = $$(".hero-desk .d-w");
+  let typedAt = 0, typed = false, landed = false, lastP = 0;
+  const press = () => { send.classList.add("pressed"); setTimeout(() => send.classList.remove("pressed"), 180); };
+  // the widgets land on the desk one after another, with weight
+  function land(instant) {
+    landed = true;
+    heroDesk.classList.add("lit");
+    heroWs.forEach((w, i) => {
+      if (instant || reduce || !M) { w.style.opacity = 1; return; }
+      M.animate(w, { opacity: [0, 1] }, { delay: 0.15 + i * 0.12, duration: 0.25, ease: "linear" });
+      M.animate(w, { y: [-60, 0], scale: [0.9, 1] }, { delay: 0.15 + i * 0.12, type: "spring", stiffness: 420, damping: 17 });
     });
-    lists.forEach((list, c) => {
-      const col = document.createElement("div");
-      col.className = "col";
-      const track = document.createElement("div");
-      track.className = "track";
-      for (let copy = 0; copy < 2; copy++) {
-        const group = document.createElement("div");
-        group.className = "copy";
-        for (const [k, item] of list.entries()) {
-          const fig = document.createElement("figure");
-          fig.className = `tile wp${item.wp}`;
-          fig.dataset.folder = item.w.folder;
-          fig.dataset.theme = item.theme;
-          if (copy) fig.setAttribute("aria-hidden", "true");
-          const img = document.createElement("img");
-          img.width = item.w.w; img.height = item.w.h;
-          img.decoding = "async";
-          if (k > 2 || copy) img.loading = "lazy";
-          img.src = pic(item.w.folder, item.theme);
-          img.alt = copy ? "" : name(item.w.folder);
-          const cap = document.createElement("figcaption");
-          cap.textContent = name(item.w.folder);
-          fig.append(img, cap);
-          group.append(fig);
-        }
-        track.append(group);
-      }
-      // about the same speed in every column, a little faster or slower each
-      const pace = [26, 21, 29, 23, 27, 20][c % 6];
-      track.style.setProperty("--dur", `${Math.round((heights[c] * 260) / pace)}s`);
-      track.style.setProperty("--delay", `${-((c * 7.3) % 20)}s`);
-      col.append(track);
-      flow.append(col);
+  }
+  function typeAsk(instant) {
+    const text = j("heroAsk"), run = ++typedAt;
+    if (instant || reduce) { askEl.textContent = text; typed = true; land(true); return; }
+    typed = false; landed = false;
+    heroDesk.classList.remove("lit");
+    heroWs.forEach((w) => { w.style.opacity = 0; });
+    let i = 0;
+    askEl.textContent = "";
+    const step = () => {
+      if (run !== typedAt) return;
+      askEl.textContent = text.slice(0, ++i);
+      askEl.parentElement.scrollLeft = askEl.parentElement.scrollWidth; // like an input: the end stays in view
+      if (i < text.length) setTimeout(step, Math.min(46, 1500 / text.length) + (i % 4 === 0 ? 30 : 0)); // a long sentence types faster
+      else setTimeout(() => { if (run === typedAt) { press(); typed = true; land(false); } }, 380);
+    };
+    setTimeout(step, 600);
+  }
+  // clicking the sentence plays it again
+  prompt.addEventListener("click", () => { if (lastP < 0.015) typeAsk(false); });
+  langHooks.push(() => typeAsk(true));
+
+  // ───────────────────────── the story: the prompt becomes the workshop ─────────────────────────
+  const story = $(".story"), stage = $(".stage"), win = $("#win"), winIn = $(".win-in"), ring = $(".win-ring");
+  const hero = $(".hero"), heroCopy = $(".hero-copy"), heroCta = $(".hero-cta"), caps = $$(".cap"), note = $(".demo-note");
+  const status = $(".w-status"), me = $(".me"), aiLines = $$(".ai li"), card = $(".card"), skel = $(".c-skel"), cardParts = [$(".c-hd"), $(".c-num"), $(".c-up"), $(".c-spark")];
+  const pick = $(".pick"), side = $(".w-side"), chat = $(".w-chat"), wStage = $(".w-stage"), sws = $$(".w-side .sw i"), slU = $(".slider u"), slB = $(".slider b"), sizeVal = $("#size-val");
+  const odo = $("#odo");
+  odo.innerHTML = Array.from("128,406").map((ch) => (ch === "," ? "<span>,</span>" : `<span class="dg"><span class="col">${"01234567890".split("").join("<br>")}</span></span>`)).join("");
+  const cols = $$(".col", odo), dgs = $$(".dg", odo);
+  let G = null;
+  // when things happen, as a share of the story's scroll
+  // (think: the request is sent and the AI thinks, a spinner in the send key, before the prompt opens into the window)
+  const AT = { out: [0.015, 0.07], erase: [0.022, 0.024], type: [0.048, 0.036], think: [0.09, 0.14], morph: [0.23, 0.11], caps: [[0.335, 0.46], [0.46, 0.66], [0.66, Infinity]],
+    write: 0.325, card: 0.44, ai: 0.455, roll: [0.47, 0.09], plus: 0.58, pick: 0.685, panel: [0.7, 0.05], pink: 0.78, size: [0.815, 0.08] };
+
+  function measure() {
+    const sw = stage.clientWidth, sh = stage.clientHeight, mobile = sw < 700;
+    winIn.classList.toggle("m", mobile);
+    const cw = mobile ? 400 : 1120, ch = mobile ? 620 : 630;
+    const top = (mobile ? 56 : 64) + 18 + (mobile ? 128 : 120) + 10;
+    const availW = sw - (mobile ? 24 : 96), availH = sh - top - (mobile ? 40 : 44);
+    const s = Math.min(availW / cw, availH / ch, 1);
+    const W = cw * s, H = ch * s, L = (sw - W) / 2, Tp = top + Math.max(0, (availH - H) / 2);
+    Object.assign(win.style, { left: `${L}px`, top: `${Tp}px`, width: `${W}px`, height: `${H}px` });
+    winIn.style.transform = `scale(${s})`;
+    // the note that this is a demo sits just under the window's corner
+    Object.assign(note.style, { top: `${Tp + H + 10}px`, right: `${sw - L - W + 4}px`, bottom: "auto" });
+    // the hero's desk: under the button, as big as fits whole on the screen
+    const deskTop = hero.offsetTop + heroCta.offsetTop + heroCta.offsetHeight + (mobile ? 30 : 36);
+    const maxW = Math.min(1080, sw - 2 * (mobile ? 20 : 24)), fitW = ((sh - deskTop - (mobile ? 20 : 26)) * 16) / 9;
+    Object.assign(heroDesk.style, { top: `${deskTop}px`, width: `${Math.round(Math.max(Math.min(maxW, fitW), Math.min(maxW, 520)))}px` });
+    fitAll();
+    G = { W, H, L, T: Tp, px: hero.offsetLeft + prompt.offsetLeft, py: hero.offsetTop + prompt.offsetTop, pw: prompt.offsetWidth, ph: prompt.offsetHeight, mobile };
+  }
+
+  const at = (p, a, d = 0.02) => clamp((p - a) / d);
+  function renderInner(p) {
+    const m = easeInOut(at(p, ...AT.morph));
+    // the request lands as the first message while the window opens
+    const q = clamp((m - 0.5) / 0.3);
+    me.style.opacity = q; me.style.transform = `translateY(${12 * (1 - q)}px)`;
+    aiLines.forEach((li, i) => { const k = at(p, AT.ai + i * 0.025); li.style.opacity = k; li.style.transform = `translateX(${-8 * (1 - k)}px)`; });
+    // it writes: a shimmering outline of the widget, then the widget; the number rolls like an odometer
+    const ci = at(p, AT.write), done = at(p, AT.card);
+    skel.style.opacity = ci * (1 - done);
+    status.style.opacity = ci * (1 - done);
+    cardParts.forEach((n) => { n.style.opacity = done; });
+    const N = 128406 * easeOut(at(p, ...AT.roll)), plus = at(p, AT.plus, 0.015);
+    cols.forEach((col, i) => {
+      const p10 = 10 ** (5 - i);
+      let v = (Math.floor(N / p10) % 10) + Math.max(0, ((N % p10) / p10) * 10 - 9); // a place turns only while the ones below it roll over
+      if (i === 5 && p >= AT.plus) v = 6 + plus;
+      col.style.transform = `translateY(${-v}em)`;
+      dgs[i].style.opacity = i === 5 || N >= p10 ? 1 : 0;
     });
-    const pause = document.createElement("button");
-    pause.type = "button";
-    pause.className = "flow-pause";
-    pause.textContent = tr(flowPaused ? "flowPlay" : "flowPause");
-    pause.addEventListener("click", () => { flowPaused = !flowPaused; flow.classList.toggle("paused", flowPaused); pause.textContent = tr(flowPaused ? "flowPlay" : "flowPause"); });
-    flow.append(pause);
-  }
-  function hash(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 997; }
-
-  // ───────────────────────── ② every widget, by group ─────────────────────────
-  const GROUPS = ["time", "weather", "system", "productivity", "info", "media"];
-  const GROUP_KEY = { time: "catTime", weather: "catWeather", system: "catSystem", productivity: "catProductivity", info: "catInfo", media: "catMedia" };
-  const GROUP_WALL = { time: 0, weather: 2, system: 5, productivity: 3, info: 1, media: 4 };
-  // the same order as the README's list
-  const ORDER = ["clock", "analogclock", "flipclock", "worldclock", "calendar", "countdown", "pomodoro", "timer", "progress",
-    "weather", "forecast", "airquality", "sunmoon",
-    "sysinfo", "usage", "netspeed", "disks", "battery", "network", "pcinfo", "recyclebin", "volume", "power",
-    "notes", "todo", "launcher", "habits", "calculator", "search",
-    "infocard", "rss", "currency", "dailyimage", "onthisday",
-    "media", "photoframe", "whitenoise", "label"];
-  const grid = $("#catGrid"), chips = $("#catChips");
-  let catGroup = "all", catTheme = "instrument";
-  const text = (o) => (o ? o[lang] || o.en : "");
-  function buildCat() {
-    const rank = (f) => { const k = ORDER.indexOf(f); return k < 0 ? 999 : k; };
-    const list = [...widgets].sort((a, b) => GROUPS.indexOf(a.category) - GROUPS.indexOf(b.category) || rank(a.folder) - rank(b.folder));
-    grid.innerHTML = "";
-    for (const w of list) {
-      const li = document.createElement("li");
-      li.className = "w-item";
-      li.dataset.folder = w.folder;
-      li.dataset.group = w.category;
-      const box = document.createElement("div");
-      box.className = `w-pic wp${GROUP_WALL[w.category] ?? 5}`;
-      const img = document.createElement("img");
-      img.width = w.w; img.height = w.h;
-      img.loading = "lazy"; img.decoding = "async"; img.alt = "";
-      box.append(img);
-      li.append(box, document.createElement("h3"), document.createElement("p"));
-      grid.append(li);
+    const fl = Math.sin(Math.PI * at(p, AT.plus, 0.04));
+    // point at the number: the frame snaps on, the panel comes in, pink, bigger
+    const pk = at(p, AT.pick, 0.015), k = easeOut(at(p, ...AT.panel));
+    const pinkQ = at(p, AT.pink, 0.015), sz = lerp(0.4, 0.78, easeInOut(at(p, ...AT.size))), sc = 1 + (sz - 0.4) * 0.55;
+    const c = [lerp(238, 255, pinkQ), lerp(241, 143, pinkQ), lerp(244, 177, pinkQ)].map(Math.round);
+    const num = cardParts[1];
+    num.style.color = `rgb(${c})`;
+    num.style.transform = `scale(${sc})`;
+    num.style.filter = fl > 0.01 ? `drop-shadow(0 0 ${14 * fl}px rgba(125,226,196,${0.85 * fl}))` : "none";
+    // the frame follows the number: it scales about its left middle (26, 94)
+    Object.assign(pick.style, { left: "16px", top: `${94 - 32 * sc - 10}px`, width: `${num.offsetWidth * sc + 20}px`, height: `${64 * sc + 20}px` });
+    pick.style.opacity = pk; pick.style.transform = `scale(${lerp(1.15, 1, pk)})`;
+    sws.forEach((s, i) => s.classList.toggle("on", i === (pinkQ > 0.5 ? 2 : 0)));
+    slU.style.width = `${sz * 100}%`; slB.style.left = `${sz * 100}%`;
+    sizeVal.textContent = `${Math.round(64 * sc)} px`;
+    if (G && G.mobile) {
+      // the panel comes up from below; the conversation makes way, and the widget rises above the panel
+      side.style.transform = `translateY(${(1 - k) * 100}%)`;
+      chat.style.opacity = 1 - k;
+      wStage.style.top = `${lerp(246, 56, k)}px`;
+      card.style.transform = `translateY(${-150 * k}px) scale(0.82)`;
+    } else {
+      side.style.transform = `translateX(${(1 - k) * 100}%)`;
+      chat.style.opacity = 1;
+      wStage.style.top = "";
+      card.style.transform = `translateX(${-150 * k}px)`;
     }
-    chips.innerHTML = "";
-    for (const g of ["all", ...GROUPS]) {
-      const n = g === "all" ? widgets.length : widgets.filter((w) => w.category === g).length;
-      if (!n) continue;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.dataset.group = g;
-      b.setAttribute("aria-pressed", String(g === catGroup));
-      b.innerHTML = '<span></span><i class="mono"></i>';
-      $("i", b).textContent = n;
-      b.addEventListener("click", () => pickGroup(g));
-      chips.append(b);
-    }
-    catLang();
-  }
-  function catLang() {
-    for (const b of $$("button", chips)) $("span", b).textContent = tr(b.dataset.group === "all" ? "catAll" : GROUP_KEY[b.dataset.group]);
-    for (const li of $$(".w-item", grid)) {
-      const w = widgets.find((x) => x.folder === li.dataset.folder);
-      $("h3", li).textContent = text(w.name);
-      $("p", li).textContent = text(w.description);
-      $("img", li).src = pic(w.folder, catTheme);
-    }
-  }
-  function pickGroup(g) {
-    if (g === catGroup) return;
-    catGroup = g;
-    for (const b of $$("button", chips)) b.setAttribute("aria-pressed", String(b.dataset.group === g));
-    const shown = [];
-    for (const li of $$(".w-item", grid)) {
-      const on = g === "all" || li.dataset.group === g;
-      li.hidden = !on;
-      if (on) shown.push(li);
-    }
-    grid.classList.toggle("short", g === "all" && grid.classList.contains("short"));
-    $("#catMore").hidden = !(g === "all" && grid.classList.contains("short"));
-    if (animate && !reduce) animate(shown, { opacity: [0, 1], y: [14, 0] }, { duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: stagger ? stagger(0.025) : 0 });
-  }
-  // on a phone the full list starts folded after eight
-  $("#catMore").addEventListener("click", () => {
-    grid.classList.remove("short");
-    $("#catMore").hidden = true;
-    const rest = $$(".w-item", grid).slice(8);
-    if (animate && !reduce) animate(rest, { opacity: [0, 1], y: [14, 0] }, { duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: stagger ? stagger(0.03) : 0 });
-  });
-  for (const b of $$("#catThemes button")) b.addEventListener("click", () => {
-    if (b.dataset.theme === catTheme) return;
-    catTheme = b.dataset.theme;
-    for (const x of $$("#catThemes button")) x.setAttribute("aria-pressed", String(x === b));
-    const imgs = $$(".w-item:not([hidden]) img", grid);
-    for (const li of $$(".w-item", grid)) $("img", li).src = pic(li.dataset.folder, catTheme);
-    if (animate && !reduce) animate(imgs, { opacity: [0.2, 1], scale: [0.96, 1] }, { duration: 0.4, ease: [0.22, 1, 0.36, 1] });
-  });
-
-  // ───────────────────────── ③ deeper as you scroll ─────────────────────────
-  const desk = $("#desk"), frame = $("#clock");
-  let clock = null, mounting = null;
-  async function mountClock() {
-    if (!window.FWHost) return;
-    const run = (mounting = (async () => {
-      const c = await FWHost.mount(frame, { folder: "clock", locale: lang, theme: "instrument" });
-      if (run === mounting) { clock = c; lastStage = ""; stage(progress); }
-    })());
+    card.style.opacity = ci;
   }
 
-  const CSS_LINES = [
-    [".colon", "color: var(--w-accent);"],
-    [".hm", "font-weight: 300;"],
-    [".sec", "opacity: .35;"],
-  ];
-  const ACCENTS = ["#7de2c4", "#ffd166", "#ff8fa3", "#4cc9f0"];
-  // the clock widget's own files, shortened (the same in every language)
-  const FILES = {
-    json: [
-      "{",
-      "  \"id\": \"fullwidget.clock\",",
-      "  \"name\": { \"zh-TW\": \"時鐘\", \"en\": \"Clock\" },",
-      "  \"entry\": \"index.html\",",
-      "  \"size\": { \"width\": 300, \"height\": 150 },",
-      "  \"permissions\": [],",
-      "  \"settings\": [",
-      "    { \"key\": \"use24h\", \"type\": \"toggle\", \"default\": true },",
-      "    { \"key\": \"showSeconds\", \"type\": \"toggle\", \"default\": true },",
-      "    { \"key\": \"timezone\", \"type\": \"select\", \"default\": \"local\" }",
-      "  ]",
-      "}",
-    ],
-    html: [
-      "<link rel=\"stylesheet\" href=\"style.css\">",
-      "<main class=\"clock\">",
-      "  <div class=\"time\">",
-      "    <span id=\"hh\"></span><span class=\"colon\">:</span><span id=\"mm\"></span>",
-      "    <span class=\"sec\" id=\"sec\"></span>",
-      "  </div>",
-      "  <div class=\"ticks\" id=\"ticks\"></div>",
-      "</main>",
-      "<script src=\"main.js\"></script>",
-    ],
-    js: [
-      "function render() {",
-      "  const { h, m, s } = partsNow();",
-      "  $(\"hh\").textContent = pad(h);",
-      "  $(\"mm\").textContent = pad(m);",
-      "  $(\"sec\").textContent = opts.showSeconds ? pad(s) : \"\";",
-      "  const cells = $(\"ticks\").children;",
-      "  for (let i = 0; i < 24; i++)",
-      "    cells[i].className = i < h ? \"past\" : i === h ? \"now\" : \"\";",
-      "}",
-      "",
-      "// Tick exactly on the second so the display never lags.",
-      "function schedule() {",
-      "  render();",
-      "  setTimeout(schedule, 1000 - (Date.now() % 1000) + 5);",
-      "}",
-      "",
-      "widget.settings.onChange((s) => { opts = s; render(); });",
-      "schedule();",
-    ],
+  function render(p) {
+    lastP = p;
+    if (!G) measure();
+    // the words and the desk make way; the prompt stays
+    const out = at(p, ...AT.out);
+    heroCopy.style.opacity = 1 - out; heroCopy.style.transform = `translateY(${-50 * out}px)`;
+    heroCta.style.opacity = 1 - clamp(out * 1.6); heroCta.style.transform = `translateY(${-30 * out}px)`;
+    heroCta.style.visibility = out >= 0.6 ? "hidden" : "";
+    heroDesk.style.opacity = 1 - out; heroDesk.style.transform = `translateX(-50%) translateY(${120 * out}px)`;
+    // the sentence in the prompt becomes the widget request: erased and typed again as you scroll, then sent
+    if (p > 0.012) {
+      if (!typed || !landed) { typedAt++; typed = true; if (!landed) land(true); } // scrolling takes over from the typing on a timer
+      const full = j("heroAsk"), req = tr("req"), e = at(p, ...AT.erase), t = at(p, ...AT.type);
+      askEl.textContent = t > 0 ? req.slice(0, Math.round(req.length * t)) : full.slice(0, Math.round(full.length * (1 - e)));
+      askEl.parentElement.scrollLeft = askEl.parentElement.scrollWidth;
+      send.classList.toggle("pressed", p > AT.think[0] - 0.004 && p < AT.think[0] + 0.004);
+      const thinking = p >= AT.think[0] && p < AT.morph[0] + 0.03;
+      send.classList.toggle("thinking", thinking);
+      prompt.classList.toggle("thinking", thinking);
+    } else {
+      if (typed) askEl.textContent = j("heroAsk");
+      send.classList.remove("thinking"); prompt.classList.remove("thinking");
+    }
+    // the prompt grows into the window: the window sits where it ends up, clipped to the prompt's shape and moved onto it,
+    // and the prompt's edge light goes with it
+    const m = easeInOut(at(p, ...AT.morph));
+    const w = lerp(G.pw, G.W, m), h = lerp(G.ph, G.H, m);
+    const tx = (G.px + G.pw / 2 - (G.L + G.W / 2)) * (1 - m), ty = (G.py + G.ph / 2 - (G.T + G.H / 2)) * (1 - m);
+    const r = lerp(G.ph / 2, 24, m), on = p > AT.morph[0];
+    win.style.opacity = on ? 1 : 0;
+    win.style.transform = `translate(${tx}px, ${ty}px)`;
+    win.style.clipPath = `inset(${(G.H - h) / 2}px ${(G.W - w) / 2}px round ${r}px)`;
+    Object.assign(ring.style, { opacity: on ? 1 - 0.65 * clamp((m - 0.8) / 0.2) : 0, width: `${w}px`, height: `${h}px`, borderRadius: `${r}px`,
+      transform: `translate(${G.L + (G.W - w) / 2 + tx}px, ${G.T + (G.H - h) / 2 + ty}px)` });
+    prompt.style.opacity = 1 - clamp((m - 0.12) / 0.25);
+    winIn.style.opacity = clamp((m - 0.35) / 0.35);
+    // the words for each step appear while the picture holds still
+    caps.forEach((cap, i) => {
+      const [a, b] = AT.caps[i], o = at(p, a) * (1 - at(p, b - 0.02));
+      cap.style.opacity = o; cap.style.transform = `translateY(${12 * (1 - at(p, a))}px)`;
+    });
+    note.style.opacity = at(p, AT.caps[0][0]);
+    renderInner(p);
+  }
+
+  // ───────────────────────── canvases at their real size, fitted to their box ─────────────────────────
+  const fitAll = () => {
+    for (const f of $$(".fit")) f.style.setProperty("--k", f.clientWidth / Number(f.dataset.w));
+    const ts = $(".theme-stage");
+    if (ts) $(".t-clock").style.setProperty("--tk", Math.min(1, (ts.clientWidth * 0.66) / 570));
   };
-  const SNIP = (c1, c2) => [
-    c1,
-    "const r = await widget.shell.run(\"git status --short\");",
-    "changes.textContent = r.stdout;",
-    "",
-    c2,
-    "const perf = widget.plugin(\"fullwidget.perf\");",
-    "perf.on(\"stats\", (stats) => show(stats));",
+  new ResizeObserver(fitAll).observe(document.body);
+
+  // ───────────────────────── chapters ─────────────────────────
+  // the desk: the grid is drawn, the tags pop, the widgets drop in
+  const tagsBox = $(".tags"), BUSY = new Set(["2,0", "2,1", "2,2", "0,2"]) // the moon and its reflection; the hill;
+  function drawTags() {
+    tagsBox.innerHTML = "";
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const busy = BUSY.has(`${c},${r}`), b = document.createElement("b");
+      b.className = busy ? "busy" : "calm"; b.textContent = j(busy ? "busy" : "empty");
+      b.style.left = `${c * 400 + 16}px`; b.style.top = `${r * 225 + 14}px`;
+      tagsBox.append(b);
+    }
+  }
+  drawTags();
+  langHooks.push(drawTags);
+
+  // the wall of desks to share
+  const WALL = [
+    ["1-mountain-dusk", "type", [["flipclock", 22, 22, 150], ["todo", 300, 120, 80]]],
+    ["2-dawn-lake", "instrument", [["clock", 23, 20, 103], ["todo", 23, 83, 76], ["calendar", 108, 83, 81], ["pomodoro", 133, 20, 81]], true],
+    ["3-green-hills", "paper", [["weather", 22, 22, 140], ["calendar", 300, 22, 78]]],
+    ["6-snow-peak", "paper", [["clock", 22, 26, 150], ["notes", 300, 30, 80]]],
+    ["4-night-sea", "type", [["analogclock", 26, 30, 110], ["forecast", 200, 140, 170]]],
+    ["5-desert", "instrument", [["sysinfo", 230, 20, 150], ["usage", 230, 125, 150]]],
   ];
-  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  function highlight(line) {
-    if (line.trim().startsWith("//")) return `<span class="c">${esc(line)}</span>`;
-    if (line.trim().startsWith("<")) return esc(line).replace(/("[^"]*")/g, '<span class="s">$1</span>').replace(/(&lt;\/?[a-z]+)/g, '<span class="k">$1</span>');
-    return esc(line).replace(/("[^"]*")/g, '<span class="s">$1</span>').replace(/\b(const|function|for|let|await)\b/g, '<span class="k">$1</span>');
+  const wall = $("#wall");
+  wall.innerHTML = WALL.map(([wp, th, ws, hl]) => `<div class="tile-w${hl ? " hl" : ""}"><div class="tile fit" data-w="400" data-h="225"><div class="fit-in">
+      <img class="wp" src="assets/wallpapers/${wp}.jpg" alt="" loading="lazy">${ws.map(([n, x, y, w]) => `<img data-pic="${n}" data-theme="${th}" style="left:${x}px;top:${y}px;width:${w}px" alt="" loading="lazy">`).join("")}
+    </div></div>${hl ? `<div class="sheet"><h5 data-j="sheetName"></h5><p data-j="sheetMeta"></p></div>` : ""}</div>`).join("");
+  const fillJ = () => { for (const el of $$("[data-j]")) el.textContent = j(el.dataset.j); };
+  langHooks.push(fillJ);
+
+  // ───────────────────────── a real clock, and themes for it ─────────────────────────
+  const THEME_ON = { instrument: "instrument", paper: "paper", type: "type",
+    dusk: { id: "my.dusk", base: "instrument", appearance: { accentColor: "#ff8fb1", background: "#3b2350", backgroundOpacity: 0.78, radius: 30 } } };
+  const clocks = {};
+  let themeNow = "instrument";
+  // the clocks show the launch film's moment, 9:41 on 3 November 2026, and keep ticking from there
+  const FIXED_NOW = '<script>(function(){var R=Date,o=new R(2026,10,3,9,41,0).getTime()-R.now();function D(){return arguments.length?new (Function.prototype.bind.apply(R,[null].concat([].slice.call(arguments))))():new R(R.now()+o);}D.now=function(){return R.now()+o};D.parse=R.parse;D.UTC=R.UTC;D.prototype=R.prototype;window.Date=D;})();<\/script>';
+  const scheme = () => { $("#theme-clock").style.colorScheme = themeNow === "paper" ? "light" : ""; };
+  async function mountClocks() {
+    if (!window.FWHost) return;
+    scheme();
+    try {
+      clocks.hero = await FWHost.mount($("#hero-clock"), { folder: "clock", locale: lang, head: FIXED_NOW, size: { width: 300, height: 150 }, theme: "instrument" });
+      clocks.desk = await FWHost.mount($("#desk-clock"), { folder: "clock", locale: lang, size: { width: 300, height: 150 }, head: FIXED_NOW, settings: { showSeconds: false },
+        theme: { id: "night", base: "type", appearance: { accentColor: "#9db8ff" } } });
+      clocks.theme = await FWHost.mount($("#theme-clock"), { folder: "clock", locale: lang, head: FIXED_NOW, size: { width: 300, height: 150 }, theme: THEME_ON[themeNow] });
+    } catch (e) { console.warn("the live clock could not start", e); }
   }
-  let codeFile = "js";
-  function codeLang() {
-    $("#extCode").innerHTML = FILES[codeFile].map(highlight).join("\n");
-    $("#extSnip").innerHTML = SNIP(tr("snip1"), tr("snip2")).map(highlight).join("\n");
+  langHooks.push(() => { if (clocks.theme) mountClocks(); });
+
+  // segmented choices: a block slides to the chosen one
+  function segmented(group, onPick) {
+    const bg = $(".chip-bg, .tab-bg", group), buttons = $$("button", group);
+    const place = (b, instant) => {
+      if (!bg || !b) return;
+      if (instant) bg.style.transition = "none";
+      bg.style.width = `${b.offsetWidth}px`;
+      bg.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop - (bg.classList.contains("tab-bg") ? 8 : 0)}px)`;
+      if (instant) requestAnimationFrame(() => { bg.style.transition = ""; });
+    };
+    const on = () => buttons.find((b) => b.getAttribute("aria-checked") === "true" || b.getAttribute("aria-selected") === "true");
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      for (const x of buttons) x.setAttribute(x.getAttribute("role") === "tab" ? "aria-selected" : "aria-checked", String(x === b));
+      place(b);
+      onPick(b);
+    }));
+    const again = () => place(on(), true);
+    new ResizeObserver(again).observe(group);
+    langHooks.push(() => requestAnimationFrame(again));
+    document.fonts && document.fonts.ready.then(again);
+    return again;
   }
-  for (const b of $$(".codewin-tabs button")) b.addEventListener("click", () => {
-    codeFile = b.dataset.file;
-    for (const x of $$(".codewin-tabs button")) x.setAttribute("aria-selected", String(x === b));
-    codeLang();
+  for (const b of $$("#theme-chips button")) b.setAttribute("aria-checked", String(b.dataset.theme === themeNow));
+  const flip = $(".t-flip");
+  let flipping = 0;
+  segmented($("#theme-chips"), (b) => {
+    themeNow = b.dataset.theme;
+    const apply = () => {
+      scheme();
+      $("#theme-wp").src = `assets/wallpapers/${themeNow === "dusk" ? "1-mountain-dusk" : "6-snow-peak"}.jpg`;
+      if (clocks.theme) clocks.theme.setTheme(THEME_ON[themeNow]);
+    };
+    if (!M || reduce) { apply(); return; }
+    const run = ++flipping;
+    M.animate(flip, { rotateY: [0, 90] }, { duration: 0.16, ease: [0.5, 0, 1, 0.6] }).then(() => {
+      if (run !== flipping) return;
+      apply();
+      M.animate(flip, { rotateY: [-90, 0] }, { type: "spring", stiffness: 260, damping: 20 });
+    });
   });
 
-
-  const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
-  let progress = 0, lastStage = "";
-  function stage(p) {
-    progress = p;
-    const steps = $$(".layer").length;
-    const x = Math.min(steps - 0.001, Math.max(0, p * steps));
-    const i = Math.floor(x), f = x - i;
-    $$(".layer").forEach((el, k) => el.classList.toggle("on", k === i));
-    const cap = $("#caption");
-    if (cap.dataset.step !== String(i) || cap.dataset.lang !== lang) {
-      cap.dataset.step = String(i); cap.dataset.lang = lang;
-      cap.innerHTML = $$(".layer")[i].innerHTML;
-      for (const a of $$("a", cap)) a.tabIndex = -1;
-    }
-    $$(".dots li").forEach((el, k) => el.classList.toggle("on", k <= i));
-    $("#panelLook").classList.toggle("on", i === 1);
-    $("#panelCss").classList.toggle("on", i === 2);
-    desk.classList.toggle("tuning", i === 1 || i === 2);
-
-    let theme = "instrument", look = "";
-    if (i === 0) theme = f < 0.34 ? "instrument" : f < 0.67 ? "paper" : "type";
-    if (i === 1) {
-      const s = f * (ACCENTS.length - 1), k = Math.min(ACCENTS.length - 2, Math.floor(s));
-      const accent = mix(ACCENTS[k], ACCENTS[k + 1], s - k);
-      const radius = Math.round(f < 0.5 ? 22 - 16 * (f / 0.5) : 6 + 26 * ((f - 0.5) / 0.5));
-      const opacity = Math.round((0.74 + 0.2 * f) * 100) / 100;
-      look = `html:root{--w-accent:${accent};--w-radius:${radius}px;--w-bg:rgba(16,18,22,${opacity});}`;
-      $("#lookSwatch").style.background = accent;
-      $("#lookHex").textContent = accent.toUpperCase();
-      $("#lookRadius").textContent = String(radius);
-      $("#lookRadiusBar").style.width = `${(radius / 32) * 100}%`;
-      $("#lookOpacity").textContent = `${Math.round(opacity * 100)}%`;
-      $("#lookOpacityBar").style.width = `${opacity * 100}%`;
-    }
-    if (i === 2) {
-      const all = CSS_LINES.map(([s, d]) => `${s} { ${d} }`);
-      const total = all.join("").length, shown = Math.round(Math.min(1, f / 0.85) * total);
-      let left = shown, html = "", done = [];
-      for (const [k, line] of all.entries()) {
-        const n = Math.min(line.length, Math.max(0, left));
-        left -= line.length;
-        if (n === line.length) done.push(k);
-        const part = line.slice(0, n), cut = part.indexOf("{");
-        html += (cut < 0 ? `<span class="k">${esc(part)}</span>` : `<span class="k">${esc(part.slice(0, cut))}</span>${esc(part.slice(cut))}`) + (n < line.length && n > 0 ? '<span class="caret"></span>' : "") + "\n";
-        if (n < line.length) break;
-      }
-      $("#cssCode").innerHTML = html;
-      look = done.map((k) => `${CSS_LINES[k][0]}{${CSS_LINES[k][1]}}`).join("");
-    }
-    desk.dataset.wall = theme;
-    const key = theme + "|" + look;
-    if (clock && key !== lastStage) { lastStage = key; clock.setTheme(theme); clock.setLook(look); }
+  // ───────────────────────── the built-in widgets ─────────────────────────
+  let widgets = [], cat = "all", picTheme = "instrument", showAll = false;
+  const gallery = $("#gallery"), catsBox = $("#cats"), more = $("#show-all"), count = $("#count");
+  const CAT_ORDER = ["time", "weather", "productivity", "system", "info", "media"];
+  const text = (o) => (o ? o[lang] || o.en || "" : "");
+  function drawCats() {
+    catsBox.innerHTML = [["all", j("all")], ...CAT_ORDER.filter((c) => widgets.some((w) => w.category === c)).map((c) => [c, j("cats")[c]])]
+      .map(([c, label]) => `<button type="button" role="radio" aria-checked="${c === cat}" data-cat="${c}">${label}</button>`).join("");
+    for (const b of $$("button", catsBox)) b.addEventListener("click", () => { cat = b.dataset.cat; drawCats(); drawGallery(true); });
   }
-
-  // ───────────────────────── entrances ─────────────────────────
-  function entrances() {
-    if (!inView || reduce) return;
-    const groups = [
-      [".pillars li"], [".easy .kicker", ".easy .h2"], [".scene"], [".scene-steps li"],
-      [".cat .kicker", ".cat .h2", ".cat .sec-sub", ".cat-bar"], [".deep .kicker", ".deep .h2"],
-      [".details-sec .kicker", ".details-sec .h2"], [".details li"],
-      [".ext .kicker", ".ext .h2", ".ext .sec-sub"], [".ext-row:nth-of-type(1) > *"], [".ext-row:nth-of-type(2) > *"], [".ext-row:nth-of-type(3) > *"],
-      [".open .kicker", ".open .h2"], [".ledger .entry"], [".get-main", ".get-help"],
-    ];
-    for (const sel of groups) {
-      const els = sel.flatMap((s) => $$(s));
-      els.forEach((el, k) => { el.classList.add("rise"); el.style.setProperty("--d", `${k * 0.07}s`); });
-      for (const el of els) inView(el, () => { el.classList.add("in"); }, { amount: 0.2 });
-    }
-    // the meters fill once they're seen
-    const meters = $(".meters");
-    for (const m of $$(".meter i", meters)) m.style.setProperty("--grow", "0");
-    inView(meters, () => { $$(".meter i", meters).forEach((m, k) => setTimeout(() => m.style.setProperty("--grow", "1"), k * 120)); }, { amount: 0.5 });
-    // the hero: title first, then the rest
-    if (animate) {
-      animate(".hero-title", { opacity: [0, 1], y: [18, 0] }, { duration: 0.7, ease: [0.22, 1, 0.36, 1] });
-      animate(".hero-row", { opacity: [0, 1], y: [14, 0] }, { duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] });
-      animate(".flow", { opacity: [0, 1] }, { duration: 0.9, delay: 0.25 });
-    }
+  function drawGallery(animated) {
+    const list = widgets.filter((w) => cat === "all" || w.category === cat);
+    const limit = cat === "all" && !showAll ? 12 : list.length;
+    gallery.innerHTML = list.slice(0, limit).map((w) => `<li><div class="g-pic ${picTheme}"><img src="${pic(w.folder, picTheme)}" alt="" loading="lazy" width="${w.w}" height="${w.h}"></div><h3>${text(w.name)}</h3><p>${text(w.description)}</p></li>`).join("");
+    more.hidden = cat !== "all";
+    more.textContent = showAll ? j("showLess") : j("showAll")(widgets.length);
+    if (animated && M && !reduce) $$("li", gallery).forEach((li, i) => M.animate(li, { opacity: [0, 1], y: [14, 0] }, { delay: Math.min(i, 12) * 0.025, duration: 0.35, ease: [0.16, 1, 0.3, 1] }));
   }
+  more.addEventListener("click", () => {
+    showAll = !showAll;
+    drawGallery(showAll);
+    if (!showAll) $("#widgets").scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+  });
+  for (const b of $$("#pic-theme button")) b.setAttribute("aria-checked", String(b.dataset.theme === picTheme));
+  segmented($("#pic-theme"), (b) => { picTheme = b.dataset.theme; drawGallery(false); });
+  fetch("widgets.json").then((r) => r.json()).then((list) => {
+    widgets = list;
+    count.textContent = widgets.length;
+    drawCats(); drawGallery(false);
+  }).catch(() => { $("#widgets").hidden = true; });
+  langHooks.push(() => { if (widgets.length) { drawCats(); drawGallery(false); } });
 
-  // ───────────────────────── downloads on a phone ─────────────────────────
-  const phone = matchMedia("(max-width: 860px) and (pointer: coarse)");
+  // ───────────────────────── a widget's own files ─────────────────────────
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  const hl = (src, rules) => rules.reduce((s, [re, cls]) => s.replace(re, (m) => `\u0001${cls}\u0002${m}\u0003`), esc(src)).replace(/\u0001(\w)\u0002/g, '<span class="$1">').replace(/\u0003/g, "</span>");
+  const FILES = [
+    [`{
+  "id": "fullwidget.clock",
+  "name": { "zh-TW": "時鐘", "en": "Clock" },
+  "entry": "index.html",
+  "size": { "width": 300, "height": 150 },
+  "permissions": [],
+  "settings": [
+    { "key": "showSeconds", "type": "toggle", "default": true }
+  ]
+}`, [[/"[^"]*"(?=\s*:)/g, "k"], [/: "[^"]*"/g, "s"]]],
+    [`<!doctype html>
+<link rel="stylesheet" href="style.css">
+<main class="clock">
+  <span class="date" id="date"></span>
+  <span class="w-display" id="time"></span>
+</main>
+<script src="main.js"></script>`, [[/&lt;\/?[a-z!]+/g, "t"], [/"[^"]*"/g, "s"]]],
+    [`let opts = widget.settings.get();
+
+function render() {
+  time.textContent = new Date().toLocaleTimeString(widget.locale, {
+    hour: "2-digit", minute: "2-digit",
+    second: opts.showSeconds ? "2-digit" : undefined,
+  });
+}
+
+widget.settings.onChange((s) => { opts = s; render(); });
+widget.appearance.onChange(render);
+setInterval(render, 1000);`, [[/\b(let|function|new|undefined)\b/g, "k"], [/"[^"]*"/g, "s"], [/\bwidget\b/g, "t"]]],
+  ];
+  const code = $("#code");
+  let fileNow = 0;
+  const drawCode = () => { const [src, rules] = FILES[fileNow]; code.innerHTML = `${hl(src, rules)}\n\n<span class="c">// ${esc(j("codeNote"))}</span>`; };
+  segmented($(".tabs"), (b) => { fileNow = Number(b.dataset.file); drawCode(); });
+  drawCode();
+  langHooks.push(drawCode);
+
+  // ───────────────────────── download on a phone, copying the link ─────────────────────────
+  const toastEl = $("#toast");
   let toastTimer = 0;
-  function toast(text) {
-    let t = $(".toast");
-    if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
-    t.textContent = text;
-    t.classList.add("on");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("on"), 3600);
-  }
-  for (const a of $$("[data-download]")) a.addEventListener("click", (e) => {
-    if (!phone.matches || !navigator.clipboard) return;
-    e.preventDefault();
-    navigator.clipboard.writeText(a.href).then(() => toast(tr("copied")), () => { location.href = a.href; });
+  const toast = (msg) => { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("on"), 3200); };
+  if (matchMedia("(pointer: coarse)").matches && !/Windows NT/.test(navigator.userAgent)) $(".mobile-note").hidden = false;
+  $("#copy-link").addEventListener("click", async () => {
+    const url = `${location.origin}${location.pathname}`;
+    try { await navigator.clipboard.writeText(url); toast(j("copied") + url); } catch { toast(j("copyFail") + url); }
   });
+
+  // ───────────────────────── the market: real things from the FullWidget Market (market.json) ─────────────────────────
+  // "Install" asks first, the way the app does: what it is, who made it, and what it will be allowed to do.
+  const MARKET_URL = "https://hmgvibe.github.io/fullwidget-market/";
+  const SHOW = ["alanblxc.grouped-launcher", "hmgvibe.bili-fans", "lizhichao008.stock-watch", "hmgvibe.plant",
+    "huantuoshen-prog.class-timetable", "hmgvibe.eyebreak", "zhangyeercj.hourly-weather", "lizhichao008.cloudbreak"];
+  const ICON = {
+    bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5h4"/>',
+    chip: '<path d="M6 6h12v12H6z"/><path d="M9.5 9.5h5v5h-5zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.6 5.2 3.6 8.5s-1 6.1-3.6 8.5c-2.6-2.4-3.6-5.2-3.6-8.5s1-6.1 3.6-8.5z"/>',
+    open: '<path d="M13 4.5h6.5V11M19.5 4.5 11 13"/><path d="M10 6.5H4.5v13h13V14"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+  const nb = (s) => s.replace(/(\d)-(?=\d)/g, "$1‑"); // "20-20-20" never breaks
+  const escA = (t) => esc(t).replace(/"/g, "&quot;");
+  let market = null, kind = "widgets", shown = [], opener = null;
+  const mk = $("#mk"), mkGrid = $("#mk-grid"), mkAll = $("#mk-all"), sheet = $("#mk-sheet"), pcCard = $(".perm-card", sheet);
+  const mkPic = (it) => (kind === "widgets" ? `assets/market/${it.id}${it.pic === "lang" ? `.${lang}` : ""}.webp`
+    : kind === "themes" ? `assets/market/theme.${it.id}.${lang}.webp` : kind === "desks" ? `assets/market/desk.${it.id}.webp` : "");
+  function permRow(p) {
+    const P = j("perm");
+    if (p === "notify") return ["bell", P.notify];
+    if (p === "system") return ["chip", P.system];
+    if (p === "shell.launch") return ["open", P.launch];
+    if (p === "shell.open") return ["open", P.open];
+    if (p.startsWith("plugin:")) { const pl = market.plugins.find((x) => x.id === p.slice(7)); return ["chip", P.plugin(pl ? pl.name[lang] : p.slice(7))]; }
+    if (p.startsWith("network:")) { const h = p.slice(8); return ["globe", h.startsWith("*.") ? P.sub(h.slice(2)) : P.host(h)]; }
+    return ["chip", p];
+  }
+  function drawMarket(animated) {
+    if (!market) return;
+    const list = market[kind];
+    shown = kind === "widgets" ? SHOW.map((id) => list.find((w) => w.id === id)).filter(Boolean) : list;
+    mkGrid.className = `mk-grid g-${kind}`;
+    mkAll.textContent = j("mkAll")(kind, list.length);
+    mkAll.href = MARKET_URL;
+    const get = (i) => `<button type="button" class="mk-get" data-i="${i}" aria-label="${escA(j("install"))}: ${escA(shown[i].name[lang])}">${esc(j("install"))}</button>`;
+    const who = (it) => `<b>${esc(it.name[lang])}</b><small>${esc(it.author)}</small>`;
+    mkGrid.innerHTML = shown.map((it, i) => {
+      if (kind === "plugins") return `<li><div class="mk-pic">${svg("chip")}</div><p class="mk-desc">${esc(it.desc[lang])}</p><div class="mk-t"><div>${who(it)}</div>${get(i)}</div></li>`;
+      if (kind === "desks") return `<li><div class="mk-pic"><img src="${mkPic(it)}" alt="" loading="lazy"></div><div class="mk-side">${who(it)}<p class="mk-desc">${esc(it.desc[lang])}</p><p class="mk-desc">${esc(j("deskN")(it.count))}</p><div class="mk-t">${get(i)}</div></div></li>`;
+      if (kind === "themes") return `<li><div class="mk-pic"><img src="${mkPic(it)}" alt="" loading="lazy"></div><p class="mk-desc">${esc(it.desc[lang])}</p><div class="mk-t"><div>${who(it)}</div>${get(i)}</div></li>`;
+      return `<li><div class="mk-pic"><img src="${mkPic(it)}" alt="" loading="lazy"></div><div class="mk-t"><div>${who(it)}</div>${get(i)}</div></li>`;
+    }).join("");
+    for (const b of $$(".mk-get", mkGrid)) b.addEventListener("click", () => openSheet(shown[Number(b.dataset.i)], b));
+    if (animated && M && !reduce) $$("li", mkGrid).forEach((li, i) => {
+      M.animate(li, { opacity: [0, 1] }, { delay: i * 0.04, duration: 0.2 });
+      M.animate(li, { y: [24, 0] }, { delay: i * 0.04, type: "spring", stiffness: 380, damping: 26 });
+    });
+  }
+  function openSheet(it, from) {
+    opener = from;
+    $("#pc-pic").innerHTML = kind === "plugins" ? svg("chip") : `<img src="${mkPic(it)}" alt="">`;
+    $("#pc-name").textContent = it.name[lang];
+    $("#pc-meta").textContent = `${it.author} · ${j("fromMarket")}`;
+    $("#pc-desc").textContent = nb(it.desc[lang]);
+    const perms = kind === "widgets" ? it.perms : [];
+    $("#pc-q").hidden = !perms.length;
+    $("#pc-perms").hidden = !perms.length;
+    $("#pc-perms").innerHTML = perms.map((p) => { const [icon, label] = permRow(p); return `<li>${svg(icon)}<span>${esc(label)}</span></li>`; }).join("");
+    const noteText = kind === "widgets" ? (perms.length ? "" : j("noPerm")) : kind === "plugins" ? j("pluginNote") : kind === "themes" ? j("themeNote") : j("deskNote");
+    $("#pc-note").hidden = !noteText;
+    $("#pc-note").textContent = noteText;
+    sheet.hidden = false;
+    if (M && !reduce) {
+      M.animate(sheet, { opacity: [0, 1] }, { duration: 0.18 });
+      M.animate(pcCard, { y: [30, 0], scale: [0.94, 1] }, { type: "spring", stiffness: 420, damping: 26 });
+    }
+    $("#pc-install").focus();
+  }
+  function closeSheet() {
+    if (sheet.hidden) return;
+    sheet.hidden = true;
+    if (opener) opener.focus();
+  }
+  $("#pc-cancel").addEventListener("click", closeSheet);
+  $("#pc-install").addEventListener("click", () => { closeSheet(); toast(j("mkToast")); });
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
+  sheet.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeSheet();
+    if (e.key === "Tab") { // keep the keyboard on the two buttons while it asks
+      const a = $("#pc-cancel"), b = $("#pc-install");
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
+    }
+  });
+  for (const b of $$("#mk-kinds button")) b.setAttribute("aria-checked", String(b.dataset.kind === kind));
+  segmented($("#mk-kinds"), (b) => { kind = b.dataset.kind; closeSheet(); drawMarket(true); });
+  fetch("market.json").then((r) => r.json()).then((d) => { market = d; drawMarket(false); }).catch(() => { mk.hidden = true; });
+  langHooks.push(() => { closeSheet(); drawMarket(false); });
+
+  // ───────────────────────── entrances (once each), and the story's scroll ─────────────────────────
+  function entrances() {
+    if (reduce) { tagsBox.hidden = true; $$(".grid").forEach((g) => { g.hidden = true; }); } // the desk as it ends up
+    if (!M || reduce) return;
+    const { animate, inView } = M;
+    const once = (el, fn, amount = 0.3) => { if (el) inView(el, () => { fn(); return undefined; }, { amount }); };
+    const spring = (stiffness, damping) => ({ type: "spring", stiffness, damping });
+    const EASE = [0.16, 1, 0.3, 1];
+    // one thing comes in: it fades in quickly while it moves the way `move` says (a spring, or a tween)
+    const enter = (el, from, delay, move) => {
+      animate(el, { opacity: [0, 1] }, { delay, duration: 0.25, ease: "linear" });
+      animate(el, from, { delay, ...move });
+    };
+    // headings rise from below, the line after them is pulled along
+    for (const head of $$(".chapter .head")) {
+      const parts = [...head.querySelectorAll("h2, p, .kinds, .chips, .links")];
+      parts.forEach((p) => { p.style.opacity = 0; });
+      once(head, () => parts.forEach((p, i) => enter(p, { y: [28, 0] }, i * 0.07, { duration: 0.7, ease: EASE })), 0.15);
+    }
+    // the desk: drawn, read, then the widgets land with weight
+    const screen = $("#desk-screen"), gl = $$(".gl", screen), dws = $$(".d-w", screen), ask = $(".d-ask", screen);
+    gl.forEach((g) => { g.style.transform = g.classList.contains("v") ? "scaleY(0)" : "scaleX(0)"; });
+    dws.forEach((d) => { d.style.opacity = 0; });
+    tagsBox.style.opacity = 0; ask.style.opacity = 0;
+    once(screen, () => {
+      enter(ask, { y: [16, 0] }, 0, { duration: 0.4, ease: EASE });
+      gl.forEach((g, i) => animate(g, g.classList.contains("v") ? { scaleY: [0, 1] } : { scaleX: [0, 1] }, { delay: 0.25 + i * 0.06, duration: 0.45, ease: EASE }));
+      tagsBox.style.opacity = 1;
+      $$(".tags b", screen).forEach((t, i) => animate(t, { scale: [0, 1] }, { delay: 0.45 + i * 0.04, ...spring(420, 16) }));
+      dws.forEach((d, i) => enter(d, { y: [-110, 0] }, 1.9 + i * 0.12, spring(460, 15)));
+      [tagsBox, ...gl].forEach((n) => animate(n, { opacity: [1, 0] }, { delay: 2.7, duration: 0.5 }));
+    }, 0.35);
+    // the wall: dealt like cards, each one pulling the next
+    const tilesW = $$(".tile-w", wall);
+    tilesW.forEach((t) => { t.style.opacity = 0; });
+    once(wall, () => tilesW.forEach((t, i) => enter(t, { y: [60, 0], rotate: [3, 0] }, i * 0.07, spring(300, 22))), 0.1);
+    // the market window opens with its shelves filled one after another
+    once(mk, () => { mk.style.opacity = 1; drawMarket(true); }, 0.25);
+    mk.style.opacity = 0;
+    // the number of widgets rolls up to its value
+    once(count, () => { const n = widgets.length || 38; animate(0, n, { duration: 0.9, ease: EASE, onUpdate: (v) => { count.textContent = Math.round(v); } }); }, 0.8);
+    // free. open. nothing collected.: one line at a time, landing hard
+    const vs = $$(".values .v");
+    vs.forEach((v) => { v.style.opacity = 0; });
+    once($(".values"), () => vs.forEach((v, i) => enter(v, { y: [50, 0], scale: [1.06, 1] }, i * 0.14, spring(420, 26))), 0.35);
+  }
+
+  function startStory() {
+    if (reduce || !M) {
+      // still: the hero on its own, then the three steps and the finished window, one under another
+      story.style.height = "100vh";
+      const still = $(".story-still");
+      still.hidden = false;
+      const steps = document.createElement("div");
+      steps.className = "steps";
+      for (const cap of caps) { cap.style.opacity = 1; cap.style.transform = "none"; cap.style.position = "static"; steps.append(cap); }
+      still.append(steps);
+      measure();
+      still.append(win);
+      Object.assign(win.style, { left: "auto", top: "auto", opacity: 1, transform: "none", clipPath: "none" });
+      winIn.style.opacity = 1;
+      renderInner(1);
+      prompt.style.opacity = 1;
+      still.append(note); // the demo note right under the window's corner
+      Object.assign(note.style, { position: "static", opacity: 1, textAlign: "right", width: win.style.width, margin: "10px auto 0" });
+      return;
+    }
+    M.scroll((p) => render(p), { target: story, offset: ["start start", "end end"] });
+    addEventListener("resize", () => { measure(); render(lastP); });
+  }
 
   // ───────────────────────── start ─────────────────────────
   applyLang();
-  fetch("widgets.json").then((r) => r.json()).then((list) => {
-    widgets = list;
-    buildFlow();
-    buildCat();
-    applyLang();
-    let t = 0;
-    addEventListener("resize", () => { clearTimeout(t); t = setTimeout(buildFlow, 150); });
-  });
-  codeLang();
-  mountClock();
-  // on a phone the stage sits pinned at the top, so each step is read lower down, below it
-  const offset = matchMedia("(max-width: 860px)").matches ? ["start end", "end end"] : ["start center", "end center"];
-  if (scroll) scroll((p) => stage(p), { target: $("#layers"), offset });
-  else stage(0);
+  fillJ();
+  document.documentElement.classList.remove("lang-wait");
+  typeAsk(false);
+  measure();
+  render(0);
+  fitAll();
+  startStory();
   entrances();
+  mountClocks();
 })();

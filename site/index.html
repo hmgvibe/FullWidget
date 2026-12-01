@@ -3,354 +3,354 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FullWidget — 免費開源的 Windows 11 桌面小組件・桌面美化</title>
-  <meta name="description" content="FullWidget：免費、開源的 Windows 11 桌面小組件。裝好就有 38 個組件；主題、外觀、CSS 隨你改；還能自己寫組件、接插件，或從 FullWidget 市場安裝。">
-  <meta property="og:title" content="FullWidget — 一個不一樣的 Windows 桌面小組件">
-  <meta property="og:description" content="免費、開源的 Windows 11 桌面小組件。裝好就有 38 個組件；主題、外觀、CSS 隨你改；還能自己寫組件、接插件，或從 FullWidget 市場安裝。">
+  <title>FullWidget 2.0 — 一句話，AI 做出你的桌面</title>
+  <meta name="description" content="FullWidget 2.0：免費、開源的 Windows 11 桌面小組件。說一句話，AI 做出你要的組件、排好一整套桌面；桌面方案和主題可以分享；FullWidget 市場裏有組件、插件、桌面方案和主題。">
+  <meta property="og:title" content="FullWidget 2.0 — 一句話，AI 做出你的桌面">
+  <meta property="og:description" content="免費、開源的 Windows 11 桌面小組件。說一句話，AI 做出你要的組件、排好一整套桌面。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://hmgvibe.github.io/FullWidget/">
   <meta property="og:image" content="https://hmgvibe.github.io/FullWidget/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#07080b">
   <link rel="canonical" href="https://hmgvibe.github.io/FullWidget/">
   <link rel="alternate" hreflang="zh-Hant" href="https://hmgvibe.github.io/FullWidget/?lang=zh-TW">
   <link rel="alternate" hreflang="zh-Hans" href="https://hmgvibe.github.io/FullWidget/?lang=zh-CN">
   <link rel="alternate" hreflang="en" href="https://hmgvibe.github.io/FullWidget/?lang=en">
   <link rel="alternate" hreflang="x-default" href="https://hmgvibe.github.io/FullWidget/">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-48.png" type="image/png" sizes="48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "FullWidget",
-    "description": "免費、開源的 Windows 11 桌面小組件：裝好就有 38 個組件，主題、外觀、CSS 隨你改，還能自己寫組件和插件。Free, open-source desktop widgets for Windows 11.",
-    "applicationCategory": "DesktopEnhancementApplication",
+    "description": "免費、開源的 Windows 11 桌面小組件：說一句話，AI 做出組件、排好桌面。Free, open-source desktop widgets for Windows 11: say it, and AI builds your widgets and your desktop.",
     "operatingSystem": "Windows 11",
+    "applicationCategory": "DesktopEnhancementApplication",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "softwareVersion": "{{VERSION}}",
-    "url": "https://hmgvibe.github.io/FullWidget/",
-    "downloadUrl": "{{STORE_URL}}",
-    "image": "https://hmgvibe.github.io/FullWidget/assets/og.png",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-    "inLanguage": ["zh-Hant", "zh-Hans", "en"],
-    "author": { "@type": "Person", "name": "hmgvibe", "url": "https://github.com/hmgvibe" },
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    "url": "https://hmgvibe.github.io/FullWidget/",
+    "downloadUrl": "{{STORE_URL}}"
   }
   </script>
-  <link rel="icon" href="assets/icon-48.png" sizes="48x48" type="image/png">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>
+    // Decide the language before the page shows, so no one sees another language first: the page is written in zh-TW;
+    // for the other two it stays hidden until app.js has put its words in (or 3 s, whichever comes first).
+    (function () {
+      var d = document.documentElement, ok = ["zh-TW", "zh-CN", "en"], l = new URLSearchParams(location.search).get("lang");
+      d.className += " js";
+      if (ok.indexOf(l) < 0) { l = null; try { l = localStorage.getItem("fw-lang"); } catch (e) { /* storage blocked */ } if (ok.indexOf(l) < 0) l = null; }
+      for (var n = navigator.languages || [navigator.language], i = 0; !l && i < n.length; i++) {
+        var x = (n[i] || "").toLowerCase();
+        l = /^zh-(cn|sg|hans)/.test(x) ? "zh-CN" : x.indexOf("zh") === 0 ? "zh-TW" : x.indexOf("en") === 0 ? "en" : null;
+      }
+      if (l && l !== "zh-TW") { d.className += " lang-wait"; setTimeout(function () { d.classList.remove("lang-wait"); }, 3000); }
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="skip" href="#main" data-i18n="skip">跳到內容</a>
+  <a class="skip" href="#main" data-t="skip">跳到內容</a>
 
-  <header class="top" id="top">
-    <div class="wrap top-in">
-      <a class="brand" href="#" aria-label="FullWidget">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="18" height="56" rx="7" fill="#4cc9f0"/><rect x="26" y="4" width="34" height="18" rx="7" fill="#9b5de5"/><rect x="26" y="26" width="20" height="16" rx="7" fill="#ffd166"/><circle cx="51.5" cy="51.5" r="8.5" fill="#06d6a0"/></svg>
-        <span>FullWidget</span>
-      </a>
-      <nav class="nav" aria-label="頁面" data-i18n-aria="navLabel">
-        <a href="#ready" data-i18n="navReady">開箱即用</a>
-        <a href="#deep" data-i18n="navDeep">自定義</a>
-        <a href="#extend" data-i18n="navExt">擴展</a>
-        <a href="#open" data-i18n="navOpen">開源</a>
-      </nav>
-      <div class="top-right">
-        <div class="langs" role="group" aria-label="語言" data-i18n-aria="langLabel">
-          <button type="button" data-lang="zh-TW">繁</button><button type="button" data-lang="zh-CN">简</button><button type="button" data-lang="en">EN</button>
-        </div>
-        <a class="icon-link" href="{{REPO_URL}}" aria-label="GitHub">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-        </a>
-        <a class="btn btn-small" href="#download" data-i18n="navDownload">下載</a>
+  <!-- the logo, the AI spark (in the logo's colours), the store mark -->
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="g-spark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4cc9f0"/><stop offset=".45" stop-color="#9b5de5"/><stop offset=".75" stop-color="#ff8fb1"/><stop offset="1" stop-color="#ffd166"/></linearGradient>
+      <symbol id="i-spark" viewBox="-1 -1 2 2"><path d="M0 -1C.08 -.3 .3 -.08 1 0C.3 .08 .08 .3 0 1C-.08 .3 -.3 .08 -1 0C-.3 -.08 -.08 -.3 0 -1Z" fill="url(#g-spark)"/></symbol>
+      <symbol id="i-logo" viewBox="0 0 64 64"><rect x="4" y="4" width="18" height="56" rx="7" fill="#4cc9f0"/><rect x="26" y="4" width="34" height="18" rx="7" fill="#9b5de5"/><rect x="26" y="26" width="20" height="16" rx="7" fill="#ffd166"/><circle cx="51.5" cy="51.5" r="8.5" fill="#06d6a0"/></symbol>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M8.4 7.2V6a3.6 3.6 0 0 1 7.2 0v1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="2.6" y="7" width="18.8" height="14.6" rx="2.6" fill="currentColor"/><rect x="8.1" y="10.3" width="3.6" height="3.6" fill="#f25022"/><rect x="12.3" y="10.3" width="3.6" height="3.6" fill="#7fba00"/><rect x="8.1" y="14.5" width="3.6" height="3.6" fill="#00a4ef"/><rect x="12.3" y="14.5" width="3.6" height="3.6" fill="#ffb900"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="FullWidget"><svg><use href="#i-logo"/></svg><span>FullWidget</span></a>
+    <nav class="nav-links" aria-label="頁面" data-t-aria="navLabel">
+      <a href="#workshop" data-t="navWorkshop">工坊</a>
+      <a href="#desk" data-t="navDesk">桌面</a>
+      <a href="#theme" data-t="navTheme">主題</a>
+      <a href="#market" data-t="navMarket">市場</a>
+      <a href="#widgets" data-t="navWidgets">組件</a>
+    </nav>
+    <div class="nav-end">
+      <div class="langs" role="group" aria-label="語言" data-t-aria="langLabel">
+        <button type="button" data-lang="zh-TW">繁</button><button type="button" data-lang="zh-CN">简</button><button type="button" data-lang="en">EN</button>
       </div>
+      <a class="icon-btn" href="{{REPO_URL}}" aria-label="GitHub"><svg><use href="#i-gh"/></svg></a>
+      <a class="btn btn-sm" href="#download" data-t="navDownload">下載</a>
     </div>
   </header>
 
   <main id="main">
-    <!-- ① 首屏：大標 + 瀑布流 -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <h1 id="hero-title" class="hero-title" data-i18n-html="heroTitle">一個不一樣的<br><span class="nowrap">Windows 桌面小組件</span></h1>
-        <div class="hero-row">
-          <p class="hero-sub" data-i18n-html="heroSub">裝好就有 38 個組件。<br>外觀隨你改，功能隨你加。<span class="nowrap">免費，開源。</span></p>
-          <div class="hero-act">
-            <a class="btn btn-main" href="{{STORE_URL}}" data-download>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span data-i18n="download">從 Microsoft Store 安裝</span>
-            </a>
-            <p class="meta mono">v{{VERSION}} · Windows 11</p>
+    <!-- ── the story: one sentence and the desktop it makes; scroll, and the prompt grows into the AI workshop ── -->
+    <section class="story" id="top" aria-labelledby="hero-title">
+      <div class="stage">
+        <div class="rise" aria-hidden="true"></div>
+
+        <!-- what the sentence makes: a desktop, with real widgets landing on it. Laid out the way FullWidget lays out
+             a plan: from the corners, lined up, 40 from the screen's edge and 16 apart -->
+        <div class="hero-desk" aria-hidden="true">
+          <div class="screen fit" data-w="1200" data-h="675" id="hero-screen">
+            <div class="fit-in">
+              <img class="wp" src="assets/wallpapers/2-dawn-lake.jpg" alt="">
+              <div class="d-w d-clock" style="left:40px;top:40px;width:420px;height:210px"><iframe scrolling="no" id="hero-clock" tabindex="-1" title=""></iframe></div>
+              <img class="d-w" data-pic="pomodoro" data-theme="instrument" style="left:789px;top:40px;width:371px" alt="">
+              <img class="d-w" data-pic="calendar" data-theme="instrument" style="left:40px;top:266px;width:209px" alt="">
+              <img class="d-w" data-pic="todo" data-theme="instrument" style="left:265px;top:266px;width:195px" alt="">
+            </div>
           </div>
         </div>
-      </div>
-      <div class="flow" id="flow" aria-label="38 個內建組件" data-i18n-aria="flowLabel"></div>
-      <div class="wrap">
-        <ol class="pillars">
-          <li><a href="#ready"><span class="mono">01</span><b data-i18n="p1t">開箱即用</b><span data-i18n="p1p">裝好就有 38 個組件，點一下就放上桌面。</span></a></li>
-          <li><a href="#deep"><span class="mono">02</span><b data-i18n="p2t">高度自定義</b><span data-i18n="p2p">主題、外觀、CSS，連擺放和行為都由你定。</span></a></li>
-          <li><a href="#extend"><span class="mono">03</span><b data-i18n="p3t">高擴展性</b><span data-i18n="p3p">自己寫組件、接插件，或從 FullWidget 市場安裝。</span></a></li>
-        </ol>
-      </div>
-    </section>
 
-    <!-- 01 開箱即用：安裝 → 桌面上就有組件 → 38 個任挑 -->
-    <section class="easy" id="ready" aria-labelledby="ready-title">
-      <div class="wrap">
-        <p class="kicker"><span class="mono">01</span><span data-i18n="readyKicker">開箱即用</span></p>
-        <h2 id="ready-title" class="h2" data-i18n-html="readyTitle">裝好，<span class="nowrap">就有 38 個組件可用。</span></h2>
-        <div class="scene" aria-hidden="true">
-          <div class="s-file">
-            <span class="s-icon"><svg viewBox="0 0 64 64"><rect x="4" y="4" width="18" height="56" rx="7" fill="#4cc9f0"/><rect x="26" y="4" width="34" height="18" rx="7" fill="#9b5de5"/><rect x="26" y="26" width="20" height="16" rx="7" fill="#ffd166"/><circle cx="51.5" cy="51.5" r="8.5" fill="#06d6a0"/></svg></span>
-            <span class="s-name mono">setup.exe</span>
-            <i class="pin mono">1</i>
+        <div class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow"><svg class="spark"><use href="#i-spark"/></svg>FullWidget <b class="grad">2.0</b></p>
+            <h1 id="hero-title" data-t-html="heroH1"><span>一句話，</span><span><em>AI</em> 做出你的桌面</span></h1>
           </div>
-          <div class="s-app">
-            <div class="s-bar"><i></i><span>FullWidget</span></div>
-            <img alt="" data-app="add" width="2212" height="1404">
-            <i class="pin mono">3</i>
+          <div class="prompt" id="prompt" aria-hidden="true">
+            <div class="aura"></div>
+            <div class="pill"><svg class="spark"><use href="#i-spark"/></svg><span class="ask"><span id="ask"></span><i class="caret"></i></span><span class="send"><svg><use href="#i-up"/></svg><i class="spin"></i></span></div>
           </div>
-          <div class="s-widgets">
-            <img alt="" data-w="clock" data-t="instrument">
-            <img alt="" data-w="weather" data-t="instrument">
-            <img alt="" data-w="sysinfo" data-t="instrument">
-            <i class="pin mono">2</i>
+          <div class="hero-cta">
+            <a class="btn btn-main big" href="{{STORE_URL}}" data-download><svg><use href="#i-store"/></svg><span data-t="ctaStore">從 Microsoft Store 安裝</span></a>
+            <p class="meta" data-t="heroMeta">免費・開源・Windows 11</p>
           </div>
         </div>
-        <ol class="scene-steps">
-          <li><span class="pin mono">1</span><div><h3 data-i18n="step1Title">下載，安裝</h3><p data-i18n="step1Text">從 Microsoft Store 安裝，不用管理員權限，也不用註冊。想開機啟動，在設定裏打開。</p></div></li>
-          <li><span class="pin mono">2</span><div><h3 data-i18n="step2Title">桌面馬上有東西</h3><p data-i18n="step2Text">時鐘、天氣和系統監控自己出現。拖動就能移動，靠近時自動對齊。</p></div></li>
-          <li><span class="pin mono">3</span><div><h3 data-i18n="step3Title">想要更多，就添加</h3><p data-i18n="step3Text">在控制中心從 38 個組件裏挑，點一下就放到桌面。</p></div></li>
-        </ol>
-      </div>
-    </section>
 
-    <section class="cat" id="widgets" aria-labelledby="cat-title">
-      <div class="wrap">
-        <p class="kicker"><span class="mono">01</span><span data-i18n="catKicker">全部組件</span></p>
-        <h2 id="cat-title" class="h2" data-i18n-html="catTitle">38 個組件，<span class="nowrap">每天都用得上。</span></h2>
-        <p class="sec-sub" data-i18n="catSub">時間、天氣、電腦狀態、待辦和便利貼、新聞和匯率，還有放音樂、看照片的。換個主題，每個組件都跟着變。</p>
-        <div class="cat-bar">
-          <div class="chips" id="catChips" role="group" aria-label="分類" data-i18n-aria="catLabel"></div>
-          <div class="seg" id="catThemes" role="group" aria-label="主題" data-i18n-aria="themeLabel">
-            <button type="button" data-theme="instrument" aria-pressed="true" data-i18n="thInstrument">量被畫出來</button><button type="button" data-theme="paper" aria-pressed="false" data-i18n="thPaper">書桌上的紙</button><button type="button" data-theme="type" aria-pressed="false" data-i18n="thType">玻璃上的字</button>
-          </div>
+        <div class="caps" id="workshop">
+          <div class="cap" data-cap="0"><h2 data-t="capA1">說出你想要的組件</h2><p data-t="capA2">用你自己選的 AI 服務，也可以把需求免費複製給任何 AI。</p></div>
+          <div class="cap" data-cap="1"><h2 data-t="capB1">它寫好、檢查好</h2><p data-t="capB2">寫好檔案、檢查沒有錯誤，做好的組件就在旁邊跑起來。</p></div>
+          <div class="cap" data-cap="2"><h2 data-t="capC1">指哪，改哪</h2><p data-t="capC2">點一下數字，就能改它的顏色、字號和字重。不用寫程式。</p></div>
         </div>
-        <ul class="cat-grid short" id="catGrid"></ul>
-        <button type="button" class="cat-more" id="catMore" data-i18n="catMore">顯示全部 38 個</button>
-      </div>
-    </section>
 
-    <!-- 02 高度自定義：越往下捲，改得越深 -->
-    <section class="deep" id="deep" aria-labelledby="deep-title">
-      <div class="wrap">
-        <p class="kicker"><span class="mono">02</span><span data-i18n="deepKicker">高度自定義</span></p>
-        <h2 id="deep-title" class="h2" data-i18n-html="deepTitle">想改多深，<span class="nowrap">就改多深。</span></h2>
-      </div>
-      <div class="wrap deep-grid">
-        <div class="stage-col">
-          <div class="stage" id="stage">
-            <div class="desk" id="desk" data-wall="instrument">
-              <div class="clock-slot" id="clockSlot">
-                <iframe id="clock" title="時鐘組件" data-i18n-title="clockTitle" tabindex="-1" scrolling="no"></iframe>
-              </div>
-              <div class="panel panel-look" id="panelLook" aria-hidden="true">
-                <p class="panel-h" data-i18n="lookHead">外觀</p>
-                <div class="row"><span data-i18n="lookAccent">強調色</span><i class="sw" id="lookSwatch"></i><code class="mono" id="lookHex">#7DE2C4</code></div>
-                <div class="row"><span data-i18n="lookRadius">圓角</span><i class="bar"><b id="lookRadiusBar"></b></i><code class="mono" id="lookRadius">22</code></div>
-                <div class="row"><span data-i18n="lookOpacity">背景不透明度</span><i class="bar"><b id="lookOpacityBar"></b></i><code class="mono" id="lookOpacity">74%</code></div>
-              </div>
-              <div class="panel panel-css" id="panelCss" aria-hidden="true">
-                <p class="panel-h mono">custom.css</p>
-                <pre class="mono" id="cssCode"></pre>
+        <div class="win" id="win" aria-hidden="true">
+          <div class="win-in">
+            <div class="w-top"><i class="w-dot"></i><b data-t="winName">B站粉絲數</b><span class="w-seg"><i data-t="modeFree">免費模式</i><i class="on" data-t="modeApi">API 模式</i></span><span class="w-grow"></span><span class="w-put" data-t="putOnDesk">放上桌面</span></div>
+            <div class="w-chat">
+              <p class="me" data-t="req">做一個 B 站粉絲數組件，漲粉的時候閃一下</p>
+              <ul class="ai"><li><b>✓</b><span data-t="ai1">寫好了 4 個檔案</span></li><li><b>✓</b><span data-t="ai2">檢查過，沒有錯誤</span></li><li><b>✓</b><span data-t="ai3">粉絲變多時，數字會閃一下</span></li></ul>
+            </div>
+            <div class="w-stage">
+              <p class="w-status mono"><i></i><span data-t="writing">正在寫 index.html…</span></p>
+              <div class="card">
+                <div class="c-skel"><i></i><i></i><i></i><i></i></div>
+                <div class="c-hd"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 3.5 10.5 7M16 3.5 13.5 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="cardHd">B站粉絲</span></div>
+                <div class="c-num" id="odo"></div>
+                <div class="c-up" data-t="cardUp">▲ 313 今天</div>
+                <svg class="c-spark" viewBox="0 0 210 80"><path d="M0 70 30 62 60 64 90 50 120 52 150 34 180 30 210 12V80H0Z" fill="rgba(125,226,196,.16)"/><path d="M0 70 30 62 60 64 90 50 120 52 150 34 180 30 210 12" fill="none" stroke="#7de2c4" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <div class="pick"><span>.count</span></div>
               </div>
             </div>
-            <ol class="dots" aria-hidden="true"><li></li><li></li><li></li></ol>
-            <div class="caption" id="caption" aria-hidden="true"></div>
+            <div class="w-side">
+              <h4 data-t="panelText">文字</h4><p class="sel">.count</p>
+              <p class="lab" data-t="panelColor">顏色</p>
+              <div class="sw"><i style="--c:#eef1f4"></i><i style="--c:#7de2c4"></i><i style="--c:#ff8fb1"></i><i style="--c:#ffd166"></i><i style="--c:#4cc9f0"></i></div>
+              <p class="lab"><span data-t="panelSize">字號</span><span class="val" id="size-val">64 px</span></p>
+              <div class="slider"><u></u><b></b></div>
+              <p class="lab" data-t="panelWeight">字重</p>
+              <div class="wt"><i data-t="wThin">細</i><i class="on" data-t="wReg">常規</i><i data-t="wBold">粗</i></div>
+            </div>
           </div>
         </div>
-        <ol class="layers" id="layers">
-          <li class="layer">
-            <p class="layer-n mono">01 / 03</p>
-            <h3 data-i18n="deep1Title">換一套主題</h3>
-            <p data-i18n="deep1Text">三套主題：「量被畫出來」「書桌上的紙」「玻璃上的字」。一鍵換掉整個桌面，也可以每個組件各用各的。</p>
-          </li>
-          <li class="layer">
-            <p class="layer-n mono">02 / 03</p>
-            <h3 data-i18n="deep2Title">調外觀</h3>
-            <p data-i18n="deep2Text">顏色、透明度、圓角、字體和大小，在控制中心的表單裏邊調邊看，不用寫代碼。</p>
-          </li>
-          <li class="layer">
-            <p class="layer-n mono">03 / 03</p>
-            <h3 data-i18n="deep3Title">寫一段 CSS</h3>
-            <p data-i18n-html="deep3Text">表單不夠用時，直接寫 CSS 蓋過去。存檔就生效，只影響<span class="nowrap">這一個組件。</span></p>
-          </li>
-        </ol>
+        <div class="win-ring" aria-hidden="true"></div>
+        <p class="demo-note" data-t="demoNote">示範畫面，生成結果因模型而異</p>
       </div>
     </section>
 
-    <section class="details-sec" id="details" aria-labelledby="details-title">
+    <!-- the same three steps, still, for "reduce motion" (app.js fills it in) -->
+    <section class="story-still" aria-label="AI 組件工坊" data-t-aria="stillLabel" hidden></section>
+
+    <!-- ── one sentence, a whole desk ── -->
+    <section class="chapter" id="desk" aria-labelledby="desk-h">
       <div class="wrap">
-        <p class="kicker"><span class="mono">02</span><span data-i18n="detKicker">擺放和行為</span></p>
-        <h2 id="details-title" class="h2" data-i18n-html="detTitle">放在哪、怎麼待着，<span class="nowrap">也由你定。</span></h2>
-        <ul class="details">
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path class="a" d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg></span><div><h3 data-i18n="c1t">每個組件有自己的設定</h3><p data-i18n="c1p">時鐘選時區、天氣選城市、相框選資料夾。同一個組件可以放好幾個，各設各的。</p></div></li>
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="8" rx="2"/><rect x="13.5" y="11" width="8" height="8" rx="2"/><path class="a" d="M12 2.5v19" stroke-dasharray="2 2.6"/></svg></span><div><h3 data-i18n="c2t">靠近就對齊</h3><p data-i18n="c2p">拖動時出現虛線參考線，靠近螢幕邊緣或別的組件就吸過去，間距一樣寬。按住 Ctrl 可以隨意放。</p></div></li>
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="3"/><path class="a" d="M14.5 20.5h6v-6M20.5 20.5l-6.5-6.5"/></svg></span><div><h3 data-i18n="c3t">拉大，內容跟着變大</h3><p data-i18n="c3p">拖右下角改大小，文字和圖表一起放大，不會只多出一片空白。</p></div></li>
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path class="a" d="m3 12.5 9 5 9-5M3 16.5l9 5 9-5"/></svg></span><div><h3 data-i18n="c4t">置頂，或沉到桌面</h3><p data-i18n="c4p">每個組件可以選置頂、普通，或放在桌面層：被視窗蓋住，不擋你做事。</p></div></li>
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17Z"/></svg></span><div><h3 data-i18n="c5t">卡片、毛玻璃、透明</h3><p data-i18n="c5p">組件的底可以是實心卡片、毛玻璃，或完全透明只留文字；陰影也能關掉。</p></div></li>
-          <li><span class="d-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path class="a" d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><div><h3 data-i18n="c6t">鎖定和滑鼠穿透</h3><p data-i18n="c6p">鎖定後就不會被誤拖；開了穿透，點擊會直接落到後面的桌面上。</p></div></li>
-        </ul>
+        <div class="head">
+          <h2 id="desk-h" data-t-html="deskH"><span>一句話，</span><span>排好<em>一整套桌面</em></span></h2>
+          <p data-t="deskP">它先看懂你的桌布：哪裏空、哪裏熱鬧，強調色從桌布裏取。組件落在空的地方；原來的桌面存成佈局，隨時切回來。</p>
+        </div>
+        <div class="screen fit" data-w="1200" data-h="675" id="desk-screen">
+          <div class="fit-in">
+            <img class="wp" src="assets/wallpapers/4-night-sea.jpg" alt="">
+            <div class="grid" aria-hidden="true">
+              <i class="gl v" style="left:400px"></i><i class="gl v" style="left:800px"></i><i class="gl h" style="top:225px"></i><i class="gl h" style="top:450px"></i>
+            </div>
+            <div class="tags" aria-hidden="true"></div>
+            <!-- the widgets keep to the empty sky, two by two on the same lines; the moon, its reflection and the hill stay clear -->
+            <div class="d-w d-clock" style="left:56px;top:46px;width:360px;height:180px"><iframe scrolling="no" id="desk-clock" tabindex="-1" title=""></iframe></div>
+            <img class="d-w" data-pic="calendar" data-theme="type" style="left:452px;top:46px;width:180px" alt="">
+            <img class="d-w" data-pic="pomodoro" data-theme="type" style="left:56px;top:228px;width:250px" alt="">
+            <img class="d-w" data-pic="todo" data-theme="type" style="left:452px;top:252px;width:170px" alt="">
+            <div class="d-ask"><svg class="spark"><use href="#i-spark"/></svg><span data-t="ask">幫我排一套寫論文用的桌面，暗色、簡潔</span></div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 03 高擴展性：寫組件 → 接上程式和插件 → 分享和 FullWidget 市場 -->
-    <section class="ext" id="extend" aria-labelledby="ext-title">
+    <!-- ── desks to share ── -->
+    <section class="chapter" id="share" aria-labelledby="share-h">
       <div class="wrap">
-        <p class="kicker"><span class="mono">03</span><span data-i18n="extKicker">高擴展性</span></p>
-        <h2 id="ext-title" class="h2" data-i18n-html="extTitle">不夠用，<span class="nowrap">就自己加。</span></h2>
-        <p class="sec-sub" data-i18n="extSub">組件是一個小網頁，插件用什麼語言寫都行。寫好的組件放上 FullWidget 市場，別人點一下就能裝。</p>
+        <div class="head">
+          <h2 id="share-h" data-t-html="shareH"><span>看到喜歡的桌面，</span><span><em>一鍵</em>就是你的</span></h2>
+          <p data-t="shareP">桌面方案把組件、它們的位置、主題和桌布打包成一個檔案。分享給朋友，或放上 FullWidget 市場。</p>
+        </div>
+        <div class="wall" id="wall"></div>
+      </div>
+    </section>
 
-        <div class="ext-row">
-          <div class="ext-txt">
-            <h3 data-i18n="ext1Title">一個組件，就是一個小網頁</h3>
-            <p data-i18n="ext1Text">HTML、CSS、JS，用你熟悉的寫法。SDK 給你系統資訊、音量和媒體、檔案、通知和連網；新建組件從模板開始，存檔就重新載入，有型別提示和完整的開發文檔。</p>
-            <p data-i18n="ext1Ai">不會寫也沒關係：開發文檔可以整份交給 AI，說出你想要什麼，讓它幫你寫。</p>
-            <a class="more" href="{{REPO_URL}}/blob/main/docs/組件開發指南.md" data-guide="widget" data-i18n="ext1Link">看組件開發文檔 ↗</a>
-          </div>
-          <div class="codewin" aria-label="時鐘組件的程式碼" data-i18n-aria="codeLabel">
-            <div class="codewin-tabs mono" role="tablist">
-              <button type="button" role="tab" data-file="json" aria-selected="false">widget.json</button><button type="button" role="tab" data-file="html" aria-selected="false">index.html</button><button type="button" role="tab" data-file="js" aria-selected="true">main.js</button>
-            </div>
-            <pre class="mono" id="extCode" role="tabpanel"></pre>
+    <!-- ── a theme of your own, on a real widget ── -->
+    <section class="chapter" id="theme" aria-labelledby="theme-h">
+      <div class="wrap split">
+        <div class="head">
+          <h2 id="theme-h" data-t-html="themeH"><span>主題，</span><span>也<em>自己做</em></span></h2>
+          <p data-t="themeP">強調色、底色、圓角、字體，一次換掉全部組件；存成新主題，也能分享出去。這個時鐘是真的組件，換個主題試試。</p>
+          <div class="chips two" role="radiogroup" aria-label="主題" data-t-aria="themeLabel" id="theme-chips">
+            <span class="chip-bg" aria-hidden="true"></span>
+            <button type="button" role="radio" data-theme="instrument" data-t="thInstrument">量被畫出來</button>
+            <button type="button" role="radio" data-theme="paper" data-t="thPaper">書桌上的紙</button>
+            <button type="button" role="radio" data-theme="type" data-t="thType">玻璃上的字</button>
+            <button type="button" role="radio" data-theme="dusk" data-t="thDusk">黃昏・自己做的</button>
           </div>
         </div>
-
-        <div class="ext-row">
-          <div class="ext-txt">
-            <h3 data-i18n="ext2Title">接上任何程式</h3>
-            <p data-i18n="ext2Text">自己寫的組件可以執行 PowerShell、cmd 或任何程式，把結果顯示出來。還可以接插件：用 Python、Node.js、C#……寫一個小程式，組件就能用它做 FullWidget 本來做不到的事。</p>
-            <p data-i18n="ext2Perf">官方插件「性能數據」就是這樣做的：顯示卡、顯存、溫度，還有遊戲幀率。為了安全，指令和插件只給你自己寫的組件用。</p>
-            <a class="more" href="{{REPO_URL}}/blob/main/docs/插件開發指南.md" data-guide="plugin" data-i18n="ext2Link">看插件開發文檔 ↗</a>
-          </div>
-          <div class="codewin" aria-hidden="true">
-            <div class="codewin-tabs mono"><span>main.js</span></div>
-            <pre class="mono" id="extSnip"></pre>
-          </div>
-        </div>
-
-        <div class="ext-row">
-          <div class="ext-txt">
-            <h3 data-i18n="ext3Title">分享出去，或裝別人的</h3>
-            <p data-i18n="ext3Text">打包成 .fwz 檔案傳給朋友，雙擊就能安裝；或投稿到 FullWidget 市場，大家在控制中心點一下就裝，出了新版本會提醒。</p>
-            <p data-i18n="ext3Perm">別人寫的組件，安裝前會列出它要連哪些網站、用哪些系統功能，你同意才裝。組件之間互相隔離。</p>
-            <a class="more" href="https://hmgvibe.github.io/fullwidget-market/" data-i18n="marketLink">打開 FullWidget 市場 ↗</a>
-          </div>
-            <div class="sheet" aria-hidden="true">
-              <div class="sheet-head"><i class="sheet-icon"></i><div><b data-i18n="permName">安裝「護眼提醒」</b><span class="mono">hmgvibe · v1.0.0</span></div></div>
-              <p data-i18n="permAsk">它要：</p>
-              <ul><li><i></i><span data-i18n="permNotify">顯示通知（每 20 分鐘提醒你看遠處 20 秒）</span></li></ul>
-              <p class="sheet-no" data-i18n="permNo">不會連網，也讀不到你電腦上的檔案。</p>
-              <div class="sheet-btns"><span data-i18n="permCancel">取消</span><b data-i18n="permOk">安裝並放到桌面</b></div>
-            </div>
+        <div class="theme-stage">
+          <img class="wp" id="theme-wp" src="assets/wallpapers/6-snow-peak.jpg" alt="">
+          <div class="t-clock"><div class="t-flip"><iframe scrolling="no" id="theme-clock" title="時鐘" data-t-title="clockTitle"></iframe></div></div>
         </div>
       </div>
     </section>
 
-    <!-- 開源・放心 -->
-    <section class="open" id="open" aria-labelledby="open-title">
+    <!-- ── the market: four kinds of things, and what installing one looks like ── -->
+    <section class="chapter" id="market" aria-labelledby="market-h">
       <div class="wrap">
-        <p class="kicker"><span data-i18n="openKicker">開源・放心</span></p>
-        <h2 id="open-title" class="h2" data-i18n-html="openTitle">免費，開源，<span class="nowrap">什麼都不收集。</span></h2>
-        <div class="ledger">
-            <article class="entry">
-              <div class="fig zeros mono" aria-hidden="true"><div><b>0</b><span data-i18n="z1">帳號</span></div><div><b>0</b><span data-i18n="z2">廣告</span></div><div><b>0</b><span data-i18n="z3">統計</span></div></div>
-              <h3 data-i18n="zeroTitle">沒有帳號、廣告、統計</h3>
-              <p data-i18n="zeroText">FullWidget 不會把你的資料送到網路上。只有你放上桌面、需要連網的組件（例如天氣）才會連網。</p>
-            </article>
-            <article class="entry">
-              <p class="gpl mono" aria-hidden="true">GPL-3.0</p>
-              <h3 data-i18n="gplTitle">每一行程式碼都公開</h3>
-              <p data-i18n-html="gplText">原始碼在 GitHub 上，誰都可以看、可以改。發佈改過的版本，也要<span class="nowrap">一樣開源。</span></p>
-              <a class="more" href="{{REPO_URL}}" data-i18n="gplLink">在 GitHub 上看 ↗</a>
-            </article>
-            <article class="entry">
-              <div class="fig meters" aria-hidden="true">
-                <div class="meter"><span data-i18n="mBase">起步</span><i style="--v:.29"></i><b class="mono">≈ 70 MB</b></div>
-                <div class="meter"><span data-i18n="mEach">每多一個組件</span><i style="--v:.02"></i><b class="mono">+5 MB</b></div>
-                <div class="meter"><span data-i18n-html="mAll">38 個全開<span class="nowrap">（實測）</span></span><i style="--v:1"></i><b class="mono">≈ 245 MB</b></div>
-              </div>
-              <h3 data-i18n="lightTitle">輕，而且懂得讓路</h3>
-              <p data-i18n="lightText">所有組件共用一個網頁引擎進程；全螢幕玩遊戲或看影片時自動暫停，不搶效能。</p>
-            </article>
+        <div class="head center">
+          <h2 id="market-h" data-t-html="marketH">FullWidget <em>市場</em></h2>
+          <p data-t="marketP">別人做好的組件、插件、桌面方案和主題，都是開源的。挑一個，按「安裝」看看。</p>
+        </div>
+        <div class="mk" id="mk">
+          <div class="mk-top">
+            <span class="mk-name"><svg aria-hidden="true"><use href="#i-logo"/></svg><b data-t="mkName">FullWidget 市場</b></span>
+            <div class="chips small" role="radiogroup" aria-label="種類" data-t-aria="mkKinds" id="mk-kinds">
+              <span class="chip-bg" aria-hidden="true"></span>
+              <button type="button" role="radio" data-kind="widgets" data-t="kWidgets">組件</button>
+              <button type="button" role="radio" data-kind="plugins" data-t="kPlugins">插件</button>
+              <button type="button" role="radio" data-kind="desks" data-t="kDesks">桌面方案</button>
+              <button type="button" role="radio" data-kind="themes" data-t="kThemes">主題</button>
+            </div>
+            <a class="mk-all" id="mk-all" href="https://hmgvibe.github.io/fullwidget-market/"></a>
+          </div>
+          <ul class="mk-grid" id="mk-grid"></ul>
+          <div class="mk-sheet" id="mk-sheet" hidden>
+            <div class="perm-card" role="dialog" aria-labelledby="pc-name">
+              <div class="pc-hd"><span class="pc-pic" id="pc-pic"></span><div><b id="pc-name"></b><small id="pc-meta"></small></div></div>
+              <p class="pc-desc" id="pc-desc"></p>
+              <p class="pc-q" id="pc-q" data-t="permWants">它要：</p>
+              <ul class="pc-perms" id="pc-perms"></ul>
+              <p class="pc-note" id="pc-note"></p>
+              <div class="pc-btns"><button type="button" class="pc-b" id="pc-cancel" data-t="permCancel">取消</button><button type="button" class="pc-b pri" id="pc-install" data-t="permInstall">安裝並放到桌面</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="perm-note">
+          <h3 data-t-html="permH"><span>裝之前，</span><span>先告訴你它要做什麼</span></h3>
+          <div>
+            <p data-t="permP">每個組件都寫明它要用的權限，你同意了才會裝上。市場上的東西都開源，誰都能看程式碼。</p>
+            <a class="more" href="https://hmgvibe.github.io/fullwidget-market/" data-t="marketLink">打開 FullWidget 市場 ↗</a>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 下載 -->
-    <section class="get" id="download" aria-labelledby="get-title">
-      <div class="wrap get-in">
-        <div class="get-main">
-          <h2 id="get-title" class="h2" data-i18n="getTitle">下載 FullWidget</h2>
-          <p class="get-sub" data-i18n="getSub">免費。從 Microsoft Store 安裝，會自動更新，也不會跳出安全警告。</p>
-          <a class="btn btn-mint" href="{{STORE_URL}}" data-download>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span data-i18n="getBtn">從 Microsoft Store 安裝</span>
-          </a>
-          <div class="files">
-            <p data-i18n-html="filesHead">想用安裝程式或免安裝版？<a href="https://github.com/hmgvibe/FullWidget/releases/latest">GitHub 下載頁</a>上有三個檔案：</p>
-            <ul>
-              <li><code class="mono">setup.exe</code><span data-i18n="file1">安裝程式。可以建立桌面捷徑、設定開機啟動。</span></li>
-              <li><code class="mono">full.zip</code><span data-i18n="file2">免安裝，解壓就能用，也能放進隨身碟帶着走。</span></li>
-              <li><code class="mono">x64.zip</code><span data-i18n-html="file3">精簡版，要先安裝 <a href="https://dotnet.microsoft.com/download/dotnet/9.0">.NET 9 桌面執行階段</a>。</span></li>
-            </ul>
+    <!-- ── the built-in widgets ── -->
+    <section class="chapter" id="widgets" aria-labelledby="widgets-h">
+      <div class="wrap">
+        <div class="head row">
+          <div>
+            <h2 id="widgets-h"><span data-t="builtA">裝好就有</span> <em class="num" id="count">38</em> <span data-t="builtB">個組件</span></h2>
+            <p data-t="builtP">時鐘、天氣、日曆、待辦、番茄鐘、系統監控……三套主題隨你換。</p>
           </div>
-          <dl class="specs mono">
-            <div><dt data-i18n="specVer">版本</dt><dd>{{VERSION}} · <a href="{{RELEASE_URL}}" data-i18n="specNotes">版本說明</a></dd></div>
-            <div><dt data-i18n="specOs">系統</dt><dd data-i18n="specOsVal">Windows 11 · WebView2（已內建）</dd></div>
-            <div><dt data-i18n="specLang">語言</dt><dd><span class="nowrap">繁體中文 ·</span> <span class="nowrap">简体中文 ·</span> English</dd></div>
-            <div><dt data-i18n="specLicense">授權</dt><dd>GPL-3.0</dd></div>
-          </dl>
+          <div class="chips small" role="radiogroup" aria-label="主題" data-t-aria="themeLabel" id="pic-theme">
+            <span class="chip-bg" aria-hidden="true"></span>
+            <button type="button" role="radio" data-theme="instrument" data-t="thInstrument">量被畫出來</button>
+            <button type="button" role="radio" data-theme="paper" data-t="thPaper">書桌上的紙</button>
+            <button type="button" role="radio" data-theme="type" data-t="thType">玻璃上的字</button>
+          </div>
         </div>
-        <div class="get-help">
-          <p class="help-h" data-i18n="helpTitle">GitHub 版第一次打開時</p>
-          <p data-i18n="helpText">Windows 可能顯示「Windows 已保護您的電腦」。這是因為程式沒有程式碼簽章，不是病毒。</p>
-          <div class="ss" aria-hidden="true">
-            <div class="ss-win">
-              <b data-i18n="ssTitle">Windows 已保護您的電腦</b>
-              <i class="ln"></i><i class="ln short"></i>
-              <span class="ss-link ring" data-i18n="ssMore">其他資訊</span>
-              <span class="ss-n mono">1</span>
-            </div>
-            <div class="ss-win">
-              <b data-i18n="ssTitle">Windows 已保護您的電腦</b>
-              <i class="ln"></i><i class="ln short"></i>
-              <span class="ss-btns"><span class="ss-btn ring" data-i18n="ssRun">仍要執行</span><span class="ss-btn" data-i18n="ssDont">不要執行</span></span>
-              <span class="ss-n mono">2</span>
-            </div>
+        <div class="cats" role="radiogroup" aria-label="分類" data-t-aria="catLabel" id="cats"></div>
+        <ul class="gallery" id="gallery"></ul>
+        <div class="center"><button type="button" class="btn btn-ghost" id="show-all"></button></div>
+      </div>
+    </section>
+
+    <!-- ── for developers ── -->
+    <section class="chapter" id="dev" aria-labelledby="dev-h">
+      <div class="wrap split">
+        <div class="head">
+          <h2 id="dev-h" data-t-html="devH"><span>一個組件，</span><span>就是<em>一個小網頁</em></span></h2>
+          <p data-t="devP">HTML、CSS、JavaScript，加一個 widget.json。插件可以用任何語言寫，把電腦上的數據接進來。開發文檔可以整份交給 AI。</p>
+          <p class="links">
+            <a class="more" href="{{REPO_URL}}/blob/main/docs/組件開發指南.md" data-guide="widget" data-t="devWidget">組件開發指南 ↗</a>
+            <a class="more" href="{{REPO_URL}}/blob/main/docs/插件開發指南.md" data-guide="plugin" data-t="devPlugin">插件開發指南 ↗</a>
+          </p>
+        </div>
+        <div class="code">
+          <div class="tabs" role="tablist" aria-label="時鐘組件的檔案" data-t-aria="codeLabel">
+            <span class="tab-bg" aria-hidden="true"></span>
+            <button type="button" role="tab" data-file="0" aria-selected="true">widget.json</button>
+            <button type="button" role="tab" data-file="1" aria-selected="false">index.html</button>
+            <button type="button" role="tab" data-file="2" aria-selected="false">main.js</button>
           </div>
-          <ol class="help-steps sr-only">
-            <li><span class="mono">1</span><span data-i18n-html="help1">按 <b>其他資訊</b></span></li>
-            <li><span class="mono">2</span><span data-i18n-html="help2">按 <b>仍要執行</b></span></li>
-          </ol>
+          <pre class="mono" id="code" role="tabpanel"></pre>
         </div>
       </div>
+    </section>
+
+    <!-- ── free, open, nothing collected ── -->
+    <section class="values" aria-labelledby="values-h">
+      <div class="wrap center">
+        <h2 id="values-h" class="v-lines"><span class="v" data-t="v1">免費。</span><span class="v" data-t="v2">開源。</span><span class="v grad" data-t="v3">不收集任何資料。</span></h2>
+        <p data-t="valuesP">沒有帳號、沒有廣告、沒有統計。GPL-3.0，所有程式碼都在 GitHub 上。</p>
+        <a class="more" href="{{REPO_URL}}#privacy" data-t="valuesLink">隱私說明 ↗</a>
+      </div>
+    </section>
+
+    <!-- ── download, with the light rising under it all the way to the bottom of the page ── -->
+    <section class="download" id="download" aria-labelledby="dl-h">
+      <div class="rise" aria-hidden="true"></div>
+      <div class="wrap center">
+        <svg class="dl-logo" aria-hidden="true"><use href="#i-logo"/></svg>
+        <h2 id="dl-h" data-t="dlH">下載 FullWidget</h2>
+        <p class="meta"><span class="mono">v{{VERSION}}</span> · <span data-t="dlMeta">Windows 11・64 位元</span></p>
+        <a class="btn btn-main big" href="{{STORE_URL}}" data-download><svg><use href="#i-store"/></svg><span data-t="ctaStore">從 Microsoft Store 安裝</span></a>
+        <div class="mobile-note" hidden>
+          <p data-t="mobileNote">FullWidget 是 Windows 電腦軟件。複製連結，到電腦上打開。</p>
+          <button type="button" class="btn btn-ghost" id="copy-link" data-t="copyLink">複製連結</button>
+        </div>
+        <div class="alt">
+          <p data-t="dlOr">也可以從 GitHub 下載：</p>
+          <ul>
+            <li><a href="{{FULL_URL}}" data-t="dlFull">免安裝版 zip</a><span data-t="dlFullNote">解壓就能用，可以放隨身碟</span></li>
+            <li><a href="{{SLIM_URL}}" data-t="dlSlim">精簡版 zip</a><span data-t="dlSlimNote">要先裝 .NET 9 桌面執行階段</span></li>
+            <li><a href="{{RELEASE_URL}}" data-t="dlAll">所有版本 ↗</a></li>
+          </ul>
+          <p class="fine" data-t="dlSS">zip 版第一次打開時，Windows 可能說「Windows 已保護您的電腦」：按「其他資訊」，再按「仍要執行」。</p>
+        </div>
+      </div>
+      <footer class="foot">
+        <div class="wrap foot-in">
+          <a class="brand" href="#top" aria-label="FullWidget"><svg><use href="#i-logo"/></svg><span>FullWidget</span></a>
+          <nav class="foot-links" aria-label="頁尾" data-t-aria="footLabel">
+            <a href="{{REPO_URL}}">GitHub</a>
+            <a href="{{REPO_URL}}/blob/main/docs/組件開發指南.md" data-guide="widget" data-t="footGuide">開發文檔</a>
+            <a href="{{REPO_URL}}#privacy" data-t="footPrivacy">隱私</a>
+            <a href="{{REPO_URL}}/blob/main/LICENSE">GPL-3.0</a>
+          </nav>
+          <p class="foot-note" data-t="footNote">© 2026 hmgvibe。「FullWidget」名稱和標誌不在開源授權範圍內。</p>
+        </div>
+      </footer>
     </section>
   </main>
 
-  <footer class="foot">
-    <div class="wrap foot-in">
-      <a class="brand" href="#">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="18" height="56" rx="7" fill="#4cc9f0"/><rect x="26" y="4" width="34" height="18" rx="7" fill="#9b5de5"/><rect x="26" y="26" width="20" height="16" rx="7" fill="#ffd166"/><circle cx="51.5" cy="51.5" r="8.5" fill="#06d6a0"/></svg>
-        <span>FullWidget</span>
-      </a>
-      <nav class="foot-links" aria-label="頁尾" data-i18n-aria="footLabel">
-        <a href="{{REPO_URL}}">GitHub</a>
-        <a href="{{REPO_URL}}/blob/main/docs/組件開發指南.md" data-guide="widget" data-i18n="footGuide">開發文檔</a>
-        <a href="{{REPO_URL}}#privacy" data-i18n="footPrivacy">隱私</a>
-        <a href="{{REPO_URL}}/blob/main/LICENSE">GPL-3.0</a>
-      </nav>
-      <p class="foot-note" data-i18n="footNote">© 2026 hmgvibe。「FullWidget」名稱和標誌不在開源授權範圍內。</p>
-    </div>
-  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/motion.js"></script>
   <script src="widget-host.js"></script>
