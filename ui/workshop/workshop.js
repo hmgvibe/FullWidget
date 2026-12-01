@@ -134,7 +134,7 @@ function render() {
   // not while the AI answers: its answer goes on top of the version it started from
   $("b-undo").disabled = !d || !d.canUndo || asking;
   $("b-redo").disabled = !d || !d.canRedo || asking;
-  $("b-undo").title = t("復原"); $("b-redo").title = t("重做");
+  for (const [b, w] of [["b-undo", "復原"], ["b-redo", "重做"]]) { $(b).title = t(w); $(b).setAttribute("aria-label", t(w)); }
   $("b-submit").textContent = t("投稿…");
   $("b-submit").disabled = !d;
   $("b-install").textContent = d && d.installed ? t("更新桌面上的") : t("放上桌面");
@@ -248,7 +248,7 @@ function renderComposer() {
   const keep = $("ask") ? $("ask").value : "";
   const api = ui.mode === "api";
   box.innerHTML = `<textarea class="area" id="ask" placeholder="${esc(t(S.draft.fresh ? "描述你想要的組件…" : "想改什麼？例如：字大一點、加一個設定可以選城市"))}">${esc(keep)}</textarea>
-    <div class="row"><span class="hint">${api ? (S.ai.ready ? esc([S.ai.providerName, S.ai.model].filter(Boolean).join(" · ")) : t("還沒設定 AI 服務")) : t("Ctrl+Enter 複製提示詞")}</span>
+    <div class="row"><span class="hint">${api ? (S.ai.ready ? esc([S.ai.providerName && t(S.ai.providerName), S.ai.model].filter(Boolean).join(" · ")) : t("還沒設定 AI 服務")) : t("Ctrl+Enter 複製提示詞")}</span>
       ${api ? (asking ? `<button class="btn" data-a="stop">${t("停止")}</button>` : `<button class="btn primary" data-a="send"${S.ai.ready ? "" : " disabled"}>${t("送出")}</button>`)
         : `<button class="btn quiet" data-a="paste">${t("貼上回覆…")}</button><button class="btn primary" data-a="copy">${t("複製提示詞")}</button>`}
     </div>`;
@@ -347,7 +347,14 @@ function renderSide() {
   }
   const c = picked.computed || {};
   const api = ui.mode === "api";
+  // what's typed about this part stays when the panel is drawn again
+  const typed = $("ask-here"), keep = typed ? typed.value : "", typing = typed && document.activeElement === typed;
   pane.innerHTML = `<div class="picked"><code>${esc(picked.selector)}</code>${picked.text ? `<small>${esc(picked.text)}</small>` : ""}</div>
+    <div class="ask-box">
+      <p>${t(api ? "告訴 AI 這一塊要怎麼改，它會拿到這個元素和它的 CSS。只改顏色、大小的話，用下面的屬性就好。" : "寫下這一塊要怎麼改，複製的提示詞會附上這個元素和它的 CSS。只改顏色、大小的話，用下面的屬性就好。")}</p>
+      <textarea class="area" id="ask-here" placeholder="${esc(t("例如：點這裏時切換成華氏"))}"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px">${api ? `<button class="btn small primary" data-a="askHere"${S.ai.ready && !asking ? "" : " disabled"}>${t("送出")}</button>` : `<button class="btn small primary" data-a="copyHere">${t("複製提示詞")}</button>`}</div>
+    </div>
     <h3>${t("文字")}</h3>
     ${colorRow("顏色", "color", c.color, COLOR_VARS)}
     <div class="prop"><span>${t("字體")}</span><div class="ctl"><input class="field" value="${esc((picked.own && picked.own["font-family"]) || "")}" placeholder="${esc(t("跟隨主題"))}" data-prop="font-family" data-kind="text" spellcheck="false"></div></div>
@@ -363,12 +370,9 @@ function renderSide() {
     ${numRow("圓角", "border-radius", c["border-radius"])}
     <div class="prop"><span>${t("陰影")}</span><div class="ctl"><div class="seg"><span class="seg-mark"></span>${[["none", "沒有"], ["soft", "柔和"], ["strong", "明顯"]].map(([v, l]) =>
       `<button data-a="shadow" data-v="${v}" class="${shadowKind(c["box-shadow"]) === v ? "on" : ""}">${t(l)}</button>`).join("")}</div></div></div>
-    <div class="ask-box">
-      <p>${t(api ? "要改的不只是外觀？告訴 AI，它會拿到這個元素和它的 CSS：" : "要改的不只是外觀？寫下來，複製的提示詞會附上這個元素和它的 CSS：")}</p>
-      <textarea class="area" id="ask-here" placeholder="${esc(t("例如：點這裏時切換成華氏"))}"></textarea>
-      <div style="display:flex;justify-content:flex-end;gap:8px">${api ? `<button class="btn small primary" data-a="askHere"${S.ai.ready && !asking ? "" : " disabled"}>${t("送出")}</button>` : `<button class="btn small primary" data-a="copyHere">${t("複製提示詞")}</button>`}</div>
-    </div>
     ${picked.rules && picked.rules.length ? `<h3>${t("套用的 CSS")}</h3><div class="rules">${picked.rules.slice().reverse().map((r) => `<b>${esc(r.file)}${r.line ? ":" + r.line : ""}</b><pre>${esc(r.css)}</pre>`).join("")}</div>` : ""}`;
+  if (keep) $("ask-here").value = keep;
+  if (typing) $("ask-here").focus();
   placeMarks();
 }
 

@@ -66,9 +66,9 @@ async function show(d) {
     const bar = document.createElement("div");
     bar.id = "bar";
     // the AI's desk: another sentence changes it from here (App.DeskAi.cs)
-    const say = d.say ? `<form class="say" id="say-form"><input id="say" maxlength="300" placeholder="${esc(d.say.hint)}" autocomplete="off" spellcheck="false" aria-label="${esc(d.say.hint)}">
+    const say = d.say ? `<form class="say" id="say-form"><input id="say" maxlength="300" placeholder="${esc(d.say.hint)}" title="${esc(d.say.hint)}" autocomplete="off" spellcheck="false" aria-label="${esc(d.say.hint)}">
       <button type="submit" class="send">${esc(d.say.button)}</button></form>` : "";
-    bar.innerHTML = `${d.banner ? `<span class="what"><b>${esc(d.banner.title)}</b><small>${esc(d.banner.text || "")}</small></span>` : ""}${say}
+    bar.innerHTML = `${d.banner ? `<span class="what"><b title="${esc(d.banner.title)}">${esc(d.banner.title)}</b><small title="${esc(d.banner.text || "")}">${esc(d.banner.text || "")}</small></span>` : ""}${say}
       <button data-id="back">${esc(d.bar.back)}</button><button data-id="apply" class="primary">${esc(d.bar.apply)}</button>`;
     bar.addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b && host) host.postMessage({ m: "action", id: b.dataset.id }); });
     document.body.appendChild(bar);

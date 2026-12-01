@@ -150,6 +150,8 @@ const work = await cc.eval(`({ w: screen.availWidth, h: screen.availHeight })`);
 mark = p.log().length;
 await click('#sheet [data-action="daiLook"]');
 let over = await p.page("desk.fullwidget.local", { timeout: 20000, ready: "document.querySelectorAll('.card').length === 5 && !!document.getElementById('say')" });
+const cut = await over.eval(`[...document.querySelectorAll('#bar .what b, #bar .what small')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`);
+check(cut.length === 0 && (await over.eval(`document.getElementById('say').getBoundingClientRect().width >= 150`)), "上方的說明整句看得到，輸入框也夠寬", cut);
 const cardsOn = () => over.eval(`[...document.querySelectorAll('.card')].map((c) => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight, name: c.innerText }))`);
 const layoutOk = (cards, what) => {
   const gap = 15.5;

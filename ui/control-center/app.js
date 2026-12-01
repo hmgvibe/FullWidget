@@ -450,7 +450,8 @@ function sheetDeskExport(d) {
 
       <div class="group-title">${t("組件")}<span class="num"> ${info.widgets.length}</span></div>
       ${info.widgets.length ? `<ul class="dx-list">${widgets}</ul>` : `<p class="fine">${t("這個螢幕上沒有組件。")}</p>`}
-      <p class="fine">${t("打勾的設定才會帶上，標了「個人」的預設不帶。便籤、待辦這些組件保存的內容一律不帶。")}</p>
+      <p class="fine">${t(info.widgets.some((w) => w.settings.length) ? "打勾的設定才會帶上，標了「個人」的預設不帶。便籤、待辦這些組件保存的內容一律不帶。"
+        : "便籤、待辦這些組件保存的內容一律不帶。")}</p>
       ${info.widgets.some((w) => !w.builtin && !w.market && !w.own) && !info.marketKnown ? `<p class="fine">${t("連不上 FullWidget 市場，自己裝的組件都會附在檔案裏。")}</p>` : ""}
 
       <div class="group-title">${t("主題")}</div>
@@ -577,7 +578,7 @@ function sheetDeskAi(d) {
   const p = d.plan;
   const screens = deskScreenSelect(d.screens, d.screen, "daiScreen");
   const api = d.mode === "api";
-  const provider = d.ai.provider ? [d.ai.provider, d.ai.model].filter(Boolean).join(" · ") : "";
+  const provider = d.ai.provider ? [t(d.ai.provider), d.ai.model].filter(Boolean).join(" · ") : "";
   const modeSeg = `<div class="seg" data-key="dai-mode"><span class="seg-mark"></span>
       <button data-action="daiMode" data-v="api" class="${api ? "on" : ""}">${t("用 AI 服務")}</button>
       <button data-action="daiMode" data-v="free" class="${api ? "" : "on"}">${t("免費模式：複製給 AI")}</button></div>`;
@@ -1367,7 +1368,7 @@ function sheetThemeInstall(d) {
 function aiRows() {
   const a = S.ai || { providers: [] };
   const p = a.providers.find((x) => x.id === a.provider);
-  const name = (x) => x.id === "custom" ? t("其他（自己填地址）") : x.name;
+  const name = (x) => x.id === "custom" ? t("其他（自己填地址）") : t(x.name); // the built-in names are written in Traditional Chinese
   let html = row("AI 服務", "API 模式用它：FullWidget 直接把你的需求和組件的檔案送過去，拿回改好的組件。用你自己的帳號和 key；不想填 key，工坊裏用免費模式就好。",
     `<select class="select wide" data-scope="ai" data-k="provider">${p ? "" : `<option value="null" selected>${esc(t("還沒選"))}</option>`}${a.providers.map((x) =>
       `<option value="${esc(JSON.stringify(x.id))}"${x.id === a.provider ? " selected" : ""}>${esc(name(x))}</option>`).join("")}</select>`, { key: "ai-provider" });
@@ -1377,8 +1378,8 @@ function aiRows() {
   // a service with a list of its models (OpenRouter): all of them to pick from, each saying whether it sees and whether it's free
   const models = a.models || p.models.map((m) => ({ id: m }));
   const tag = (m) => [m.name, m.vision ? t("看得了圖") : "", m.free ? t("免費") : ""].filter(Boolean).join(" · ");
-  const hint = a.modelFound === false ? t("{service} 上沒有這個模型，看看名稱有沒有打錯。", { service: p.name })
-    : a.models ? t("{service} 有 {n} 個模型，輸入幾個字就會列出來。建議：{list}。", { service: p.name, n: a.models.length, list: p.models.join(t("、")) })
+  const hint = a.modelFound === false ? t("{service} 上沒有這個模型，看看名稱有沒有打錯。", { service: t(p.name) })
+    : a.models ? t("{service} 有 {n} 個模型，輸入幾個字就會列出來。建議：{list}。", { service: t(p.name), n: a.models.length, list: p.models.join(t("、")) })
     : p.models.length ? t("建議：{list}。也可以填別的模型名稱。", { list: p.models.join(t("、")) }) : "";
   html += row("模型", hint, `<input class="field wide" list="ai-models" data-scope="ai" data-k="model" value="${esc(a.model || p.model || "")}" spellcheck="false">
       <datalist id="ai-models">${models.map((m) => `<option value="${esc(m.id)}"${m.name ? ` label="${esc(tag(m))}"` : ""}>`).join("")}</datalist>`, { key: "ai-model", warn: a.modelFound === false });
@@ -2129,7 +2130,7 @@ function onAction(a) {
       a.disabled = true;
       aiTest = t("正在問…");
       render();
-      call("ai.test").then((r) => { aiTest = t("可以用：{model} 在 {s} 秒內回覆了。", { model: r.model, s: r.seconds }); })
+      call("ai.test").then((r) => { aiTest = r.seconds < 1 ? t("可以用：{model} 不到 1 秒就回覆了。", { model: r.model }) : t("可以用：{model} 在 {s} 秒內回覆了。", { model: r.model, s: r.seconds }); })
         .catch((e) => { aiTest = t("沒有成功：{msg}", { msg: e.message }); })
         .finally(() => render());
       break;
