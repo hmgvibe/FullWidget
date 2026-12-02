@@ -1764,6 +1764,8 @@ function morphChildren(a, b) {
       continue;
     }
     if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    // a button waiting for its second click ("再按一次刪除") keeps its look until it's pressed or times out
+    if (arm && arm.el === x) continue;
     syncAttrs(x, y);
     if (x.nodeName === "TEXTAREA") { syncValue(x, y.textContent); continue; }
     morphChildren(x, y);
@@ -1971,7 +1973,8 @@ function addWidget(widgetId, grant) {
 
 function onAction(a) {
   flushEdits();
-  if (a.dataset.action !== "remove" && a.dataset.action !== "uninstall") disarm();
+  // a click on anything else calls off a button waiting for its second click (armed); the second click itself goes through
+  if (!arm || arm.el !== a) disarm();
   const id = ui.sel;
   const inst = S && S.instances.find((i) => i.id === id);
   if (a.dataset.action.startsWith("sheet")) return onSheetAction(a);

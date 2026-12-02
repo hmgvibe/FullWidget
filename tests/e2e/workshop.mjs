@@ -367,6 +367,18 @@ fs.mkdirSync(out, { recursive: true });
 execFileSync("C:\\Windows\\System32\\tar.exe", ["-xf", backup, "-C", out]);
 check(fs.existsSync(path.join(out, "workshop", id, "widget", "main.js")), "備份裏有工坊的草稿");
 check(!files(out).some((f) => path.basename(f) === "ai-keys.json"), "備份裏沒有 key 的檔案");
+
+// deleting the key by its button: the first click asks, the second deletes, a redraw in between changes nothing
+await cc.eval(`go("settings"), 0`).catch(() => 0);
+await sleep(500);
+await mouse(cc, '[data-action="aiKeyDelete"]');
+await sleep(300);
+const asks = await cc.eval(`document.querySelector('[data-action="aiKeyDelete"]').classList.contains("confirm")`);
+await cc.eval("render(), 0");
+await mouse(cc, '[data-action="aiKeyDelete"]');
+await sleep(800);
+check(asks && (await cc.state()).ai.hasKey === false, "按「刪除」問一次，再按一次就刪掉 key（中間重畫也一樣）");
+await cc.call("ai.key", { key: KEY }); // back, for the checks of the key's file below
 await p.stop();
 const leaks = files(p.dir).filter(hasKeyIn).map((f) => path.relative(p.dir, f));
 check(leaks.length === 0, "設定、草稿、記錄和備份裏都找不到明文的 key", leaks);
