@@ -319,18 +319,20 @@
       <div class="wrap center">
         <svg class="dl-logo" aria-hidden="true"><use href="#i-logo"/></svg>
         <h2 id="dl-h" data-t="dlH">下載 FullWidget</h2>
-        <p class="meta"><span class="mono">v{{VERSION}}</span> · <span data-t="dlMeta">Windows 11・64 位元</span></p>
+        <p class="beta"><span class="beta-tag" data-t="betaTag">2.0 測試中</span><span data-t="betaP">FullWidget 2.0 還在測試中。Microsoft Store 上是目前的穩定版；想先試 2.0，可以從 GitHub 下載預覽版。</span></p>
+        <p class="meta" data-t="dlMeta">穩定版・Windows 11・64 位元</p>
         <a class="btn btn-main big" href="{{STORE_URL}}" data-download><svg><use href="#i-store"/></svg><span data-t="ctaStore">從 Microsoft Store 安裝</span></a>
         <div class="mobile-note" hidden>
           <p data-t="mobileNote">FullWidget 是 Windows 電腦軟件。複製連結，到電腦上打開。</p>
           <button type="button" class="btn btn-ghost" id="copy-link" data-t="copyLink">複製連結</button>
         </div>
         <div class="alt">
-          <p data-t="dlOr">也可以從 GitHub 下載：</p>
+          <p><span data-t="dlOr">先試 2.0 預覽版</span> <span class="mono">v{{VERSION}}</span></p>
+          <p class="fine" data-t="dlPreview">預覽版用自己的資料夾，和穩定版裝在一起也不會互相影響；第一次打開時會問要不要複製穩定版的設定和組件。可能還有問題。</p>
           <ul>
             <li><a href="{{FULL_URL}}" data-t="dlFull">免安裝版 zip</a><span data-t="dlFullNote">解壓就能用，可以放隨身碟</span></li>
             <li><a href="{{SLIM_URL}}" data-t="dlSlim">精簡版 zip</a><span data-t="dlSlimNote">要先裝 .NET 9 桌面執行階段</span></li>
-            <li><a href="{{RELEASE_URL}}" data-t="dlAll">所有版本 ↗</a></li>
+            <li><a href="{{RELEASE_URL}}" data-t="dlAll">預覽版的說明 ↗</a></li>
           </ul>
           <p class="fine" data-t="dlSS">zip 版第一次打開時，Windows 可能說「Windows 已保護您的電腦」：按「其他資訊」，再按「仍要執行」。</p>
         </div>

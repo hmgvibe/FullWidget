@@ -363,7 +363,12 @@ h1 { font: 600 clamp(44px, 6vw, 88px)/1.06 var(--display); letter-spacing: -0.03
 .download .wrap { position: relative; }
 .dl-logo { width: 72px; height: 72px; margin: 0 auto 26px; display: block; }
 .download h2 { font: 600 clamp(40px, 5vw, 72px)/1.05 var(--display); letter-spacing: -0.03em; }
-.download .meta { margin: 16px 0 34px; }
+.download .meta { margin: 10px 0 30px; }
+.beta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 12px; max-width: 620px; margin: 22px auto 0; color: var(--fg-2); text-wrap: pretty; }
+.beta-tag { flex: none; padding: 5px 12px; border-radius: 999px; background: rgba(255, 209, 102, 0.14); color: #ffd166; font: 700 14px/1.2 var(--text); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.35); }
+.alt > p:first-child .mono { color: var(--fg-3); font-weight: 400; font-size: 15px; margin-left: 6px; }
+.alt > p.fine { font-weight: 400; }
+.alt > .fine:nth-child(2) { margin-top: 6px; }
 .alt { margin: 46px auto 0; max-width: 620px; padding: 26px 28px; border-radius: var(--r); background: rgba(12, 14, 19, 0.72); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px var(--line); text-align: left; }
 .alt > p { font-weight: 600; }
 .alt ul { list-style: none; margin: 12px 0 0; padding: 0; }
