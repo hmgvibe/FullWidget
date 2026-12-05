@@ -147,8 +147,10 @@ static class Strings
     public static string AiOddAnswer => T("AI 服務的回覆看不懂", "AI 服务的回复看不懂", "The AI service's answer couldn't be read");
     public static string AiBadKey => T("key 不對，或者沒有權限用這個模型", "key 不对，或者没有权限用这个模型", "The key isn't right, or it may not use this model");
     public static string AiNotFound => T("找不到這個模型或地址", "找不到这个模型或地址", "That model or address wasn't found");
-    public static string AiLimit => T("用量到上限了，或者帳戶餘額不足", "用量到上限了，或者账户余额不足", "The usage limit is reached, or the account is out of credit");
+    public static string AiLimit => T("帳戶餘額不足，或者 key 的額度用完了", "账户余额不足，或者 key 的额度用完了", "The account is out of credit, or the key's limit is used up");
+    public static string AiBusy => T("請求太多，服務暫時不接：免費模型常常這樣，等一會兒再試，或者換一個模型", "请求太多，服务暂时不接：免费模型常常这样，等一会儿再试，或者换一个模型", "Too many requests, so the service is turning them away for now (common with free models): try again in a while, or pick another model");
     public static string AiServer => T("AI 服務那邊出了問題，等一下再試", "AI 服务那边出了问题，等一下再试", "Something's wrong at the AI service; try again later");
+    public static string AiCutShort => T("AI 服務還沒寫出回答就到了長度上限：這個模型會先思考，字數不夠用", "AI 服务还没写出回答就到了长度上限：这个模型会先思考，字数不够用", "The AI service reached its length limit before writing an answer: this model thinks first, and ran out of room");
     public static string AiFailed => T("AI 服務沒有成功回覆", "AI 服务没有成功回复", "The AI service didn't answer");
     public static string AiTooLong => T("AI 的回覆太長了（超過 200 萬字），停下來了", "AI 的回复太长了（超过 200 万字），停下来了", "The AI's answer was too long (over 2 million characters), so it was stopped");
     public static string DraftTooBig => T("組件會超過 5 MB，沒有寫進去", "组件会超过 5 MB，没有写进去", "The widget would be over 5 MB, so nothing was written");

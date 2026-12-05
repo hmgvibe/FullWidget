@@ -176,13 +176,14 @@ static class AiClient
             if (data == "[DONE]") break;
             if (data.Length == 0) continue;
             JsonElement j;
-            try { j = JsonDocument.Parse(data).RootElement; }
+            try { j = One(JsonDocument.Parse(data).RootElement); }
             catch (JsonException) { continue; }
+            if (j.ValueKind != JsonValueKind.Object) continue;
             if (j.TryGetProperty("error", out var err)) throw new AiException(Problem(0, err.ToString()));
             if (j.TryGetProperty("choices", out var ch) && ch.ValueKind == JsonValueKind.Array && ch.GetArrayLength() > 0
-                && ch[0].TryGetProperty("delta", out var d) && d.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String)
+                && ch[0].ValueKind == JsonValueKind.Object && ch[0].TryGetProperty("delta", out var d) && d.ValueKind == JsonValueKind.Object
+                && d.TryGetProperty("content", out var c) && TextOf(c) is { } piece)
             {
-                var piece = c.GetString() ?? "";
                 text.Append(piece);
                 if (text.Length > MaxChars) throw new AiException(Shell.Strings.AiTooLong);
                 if (piece.Length > 0) delta?.Invoke(piece);
@@ -192,42 +193,89 @@ static class AiClient
         return new AiAnswer(text.ToString(), tokens);
     }
 
+    static string MessageOf(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? ""
+        : e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+
+    /// A whole answer: { "choices": [ { "message": { "content": … }, "finish_reason" } ], "usage" }.
+    /// A model that thinks first may stop at the length limit before writing anything: no content.
     static AiAnswer ReadWhole(string body, Action<string>? delta)
     {
         try
         {
-            var j = JsonDocument.Parse(body).RootElement;
-            var text = j.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
+            var j = One(JsonDocument.Parse(body).RootElement);
+            if (j.ValueKind == JsonValueKind.Object && j.TryGetProperty("error", out var err)) throw new AiException(Problem(0, err.ToString()));
+            var choice = j.GetProperty("choices")[0];
+            var message = choice.GetProperty("message");
+            var text = message.ValueKind == JsonValueKind.Object && message.TryGetProperty("content", out var c) ? TextOf(c) ?? throw new InvalidOperationException() : "";
+            if (text.Length == 0 && choice.TryGetProperty("finish_reason", out var fr) && fr.ValueKind == JsonValueKind.String && fr.GetString() == "length")
+                throw new AiException(Shell.Strings.AiCutShort);
             delta?.Invoke(text);
             return new AiAnswer(text, UsageOf(j));
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         {
+            // what it looked like, for the log (an answer holds no key; it's cut short)
+            Log.Warn("AI: an answer that can't be read: " + (body.Length > 400 ? body[..400] + "…" : body).ReplaceLineEndings(" "));
             throw new AiException(Shell.Strings.AiOddAnswer);
         }
     }
 
+    /// An answer's text: a string, or (some services) a list of parts, the text ones joined; nothing: "".
+    static string? TextOf(JsonElement c) => c.ValueKind switch
+    {
+        JsonValueKind.String => c.GetString() ?? "",
+        JsonValueKind.Null => "",
+        JsonValueKind.Array => string.Concat(c.EnumerateArray().Select(p =>
+            p.ValueKind == JsonValueKind.String ? p.GetString()
+            : p.ValueKind == JsonValueKind.Object && p.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String
+              && !(p.TryGetProperty("type", out var ty) && ty.ValueKind == JsonValueKind.String && ty.GetString() is "thinking" or "reasoning") ? t.GetString() : null)),
+        _ => null,
+    };
+
+    /// Some services (Gemini's OpenAI-compatible address) wrap a reply, an error above all, in a list: [{"error": …}].
+    static JsonElement One(JsonElement j) =>
+        j.ValueKind == JsonValueKind.Array && j.GetArrayLength() > 0 ? j[0] : j;
+
     static int? UsageOf(JsonElement j) =>
-        j.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object && u.TryGetProperty("total_tokens", out var t) && t.TryGetInt32(out var n) ? n : null;
+        j.ValueKind == JsonValueKind.Object && j.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object && u.TryGetProperty("total_tokens", out var t) && t.TryGetInt32(out var n) ? n : null;
 
     /// What went wrong, in words, with the service's own message (never the key).
+    /// OpenRouter passes on what the model's own provider said in error.metadata ("raw", often its
+    /// JSON, and "provider_name"); its own message is then only "Provider returned error". A
+    /// problem in the middle of an answer comes with no status: error.code has it.
     static string Problem(int status, string body)
     {
         string said = "";
         try
         {
-            var j = JsonDocument.Parse(body).RootElement;
-            var e = j.TryGetProperty("error", out var x) ? x : j;
-            said = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out var m) ? m.GetString() ?? "" : e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+            var j = One(JsonDocument.Parse(body).RootElement);
+            var e = j.ValueKind == JsonValueKind.Object && j.TryGetProperty("error", out var x) ? One(x) : j;
+            said = MessageOf(e);
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                if (status == 0 && e.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out var n) && n is >= 400 and < 600) status = n;
+                if (e.TryGetProperty("metadata", out var md) && md.ValueKind == JsonValueKind.Object
+                    && md.TryGetProperty("raw", out var raw) && raw.ValueKind == JsonValueKind.String && raw.GetString() is { Length: > 0 } r)
+                {
+                    string theirs = r;
+                    try { var rj = One(JsonDocument.Parse(r).RootElement); var re = rj.ValueKind == JsonValueKind.Object && rj.TryGetProperty("error", out var ry) ? One(ry) : rj; if (MessageOf(re) is { Length: > 0 } rm) theirs = rm; }
+                    catch (JsonException) { }
+                    string who = md.TryGetProperty("provider_name", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString() ?? "" : "";
+                    said = (who.Length > 0 ? who + ": " : "") + theirs;
+                }
+            }
         }
         catch (JsonException) { said = body.Length > 160 ? body[..160] : body; }
         said = said.ReplaceLineEndings(" ").Trim();
-        if (said.Length > 200) said = said[..200] + "…";
+        if (said.Length > 300) said = said[..300] + "…";
         string what = status switch
         {
             401 or 403 => Shell.Strings.AiBadKey,
             404 => Shell.Strings.AiNotFound,
-            402 or 429 => Shell.Strings.AiLimit,
+            402 => Shell.Strings.AiLimit,
+            // 429 is too many requests; some services (OpenAI) also use it for an account with no credit left
+            429 => System.Text.RegularExpressions.Regex.IsMatch(said, "quota|credit|balance|insufficient|billing", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? Shell.Strings.AiLimit : Shell.Strings.AiBusy,
             >= 500 => Shell.Strings.AiServer,
             _ => Shell.Strings.AiFailed,
         };

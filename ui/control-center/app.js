@@ -1375,14 +1375,14 @@ function aiRows() {
   if (!p) return html;
   if (p.id === "custom" || a.baseUrl)
     html += row("地址", "OpenAI 相容的接口地址，例如 https://api.example.com/v1。", `<input class="field wide" data-scope="ai" data-k="baseUrl" value="${esc(a.baseUrl || p.baseUrl || "")}" placeholder="https://…/v1" spellcheck="false">`, { key: "ai-url" });
-  // a service with a list of its models (OpenRouter): all of them to pick from, each saying whether it sees and whether it's free
-  const models = a.models || p.models.map((m) => ({ id: m }));
-  const tag = (m) => [m.name, m.vision ? t("看得了圖") : "", m.free ? t("免費") : ""].filter(Boolean).join(" · ");
-  const hint = a.modelFound === false ? t("{service} 上沒有這個模型，看看名稱有沒有打錯。", { service: t(p.name) })
-    : a.models ? t("{service} 有 {n} 個模型，輸入幾個字就會列出來。建議：{list}。", { service: t(p.name), n: a.models.length, list: p.models.join(t("、")) })
+  // the service's own list of its models (read with the key; OpenRouter's without): all of them to pick from
+  const service = p.id === "custom" ? t("這個服務") : t(p.name);
+  const hint = a.modelFound === false ? t("{service} 上沒有這個模型，點「選擇」從它的模型裏挑一個。", { service })
+    : a.models?.length ? t("{service} 有 {n} 個模型，點「選擇」挑一個，也可以直接填名稱。", { service, n: a.models.length })
+    : !a.hasKey && p.id !== "openrouter" ? t("存好 key 之後，這裏會列出 {service} 所有的模型。", { service }) + (p.models.length ? t("建議：{list}。", { list: p.models.join(t("、")) }) : "")
     : p.models.length ? t("建議：{list}。也可以填別的模型名稱。", { list: p.models.join(t("、")) }) : "";
-  html += row("模型", hint, `<input class="field wide" list="ai-models" data-scope="ai" data-k="model" value="${esc(a.model || p.model || "")}" spellcheck="false">
-      <datalist id="ai-models">${models.map((m) => `<option value="${esc(m.id)}"${m.name ? ` label="${esc(tag(m))}"` : ""}>`).join("")}</datalist>`, { key: "ai-model", warn: a.modelFound === false });
+  html += row("模型", hint, `<div class="model-field"><input class="field wide" data-scope="ai" data-k="model" value="${esc(a.model || p.model || "")}" spellcheck="false" autocomplete="off">${a.models?.length
+      ? `<button class="btn small" data-action="aiModelPick" aria-haspopup="listbox">${t("選擇")}</button>` : ""}</div>`, { key: "ai-model", warn: a.modelFound === false });
   html += row("Key", a.hasKey ? "已經加密存在這台電腦上，只有 FullWidget 用它向這個服務發請求。不會出現在設定檔、備份和記錄裏。"
     : a.keyElsewhere ? t("地址換了：之前的 key 是給 {host} 填的，不會送到新的地址。要用的話在這裏重新填一次。", { host: a.keyElsewhere })
     : "key 會用 Windows 的加密存在這台電腦上，只有這個 Windows 帳號解得開。",
@@ -1396,6 +1396,107 @@ function aiRows() {
   return html;
 }
 let aiTest = "";
+
+/** The service's models to pick from: a drawn list under the model box, with a search line on top.
+    It lives outside the page (morph leaves it alone) and follows the box when the page redraws. */
+let modelPick = null; // { el, anchor, i } while open
+const PICK_MAX = 200;
+
+function openModelPick(btn) {
+  closeModelPick();
+  const el = document.createElement("div");
+  el.className = "model-pick";
+  el.innerHTML = `<input class="field" type="search" spellcheck="false" autocomplete="off" placeholder="${esc(t("搜尋模型"))}" aria-label="${esc(t("搜尋模型"))}">
+    <div class="pick-list" role="listbox"></div><div class="pick-foot num"></div>`;
+  document.body.append(el);
+  modelPick = { el, anchor: btn.closest(".model-field"), i: -1 };
+  const q = el.querySelector("input");
+  q.addEventListener("input", () => { modelPick.i = -1; fillModelPick(); });
+  q.addEventListener("keydown", pickKeys);
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-model]"); if (b) chooseModel(b.dataset.model); });
+  // pressing a row keeps the typing in the search line (and the page doesn't redraw under the press)
+  el.addEventListener("mousedown", (e) => { if (e.target.closest(".pick-row")) e.preventDefault(); });
+  fillModelPick(true);
+  placeModelPick();
+  requestAnimationFrame(() => { el.classList.add("on"); q.focus(); });
+}
+
+function closeModelPick() {
+  if (!modelPick) return;
+  const { el } = modelPick;
+  modelPick = null;
+  el.classList.remove("on");
+  setTimeout(() => el.remove(), 160);
+}
+
+function pickedNow() { const p = S.ai?.providers.find((x) => x.id === S.ai.provider); return S.ai?.model || p?.model || ""; }
+
+function fillModelPick(first) {
+  if (!modelPick) return;
+  const { el } = modelPick;
+  const words = el.querySelector("input").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const cur = pickedNow();
+  const hit = (S.ai?.models || []).filter((m) => words.every((w) => `${m.id} ${m.name || ""}`.toLowerCase().includes(w)));
+  const shown = hit.slice(0, PICK_MAX);
+  // drawn again only when something in it changed: a row replaced under a press loses the click
+  const sig = JSON.stringify([shown, cur, modelPick.i, LANG]);
+  if (sig === modelPick.sig) return;
+  modelPick.sig = sig;
+  modelPick.shown = shown.map((m) => m.id);
+  el.querySelector(".pick-list").innerHTML = shown.length ? shown.map((m, i) => `<button class="pick-row${m.id === cur ? " cur" : ""}${i === modelPick.i ? " hi" : ""}" role="option" aria-selected="${m.id === cur}" data-model="${esc(m.id)}">
+      <span class="pick-id">${esc(m.id)}</span>${m.name && m.name !== m.id ? `<span class="pick-name">${esc(m.name)}</span>` : ""}
+      <span class="pick-tags">${m.vision ? `<span class="pick-tag">${t("看得了圖")}</span>` : ""}${m.free ? `<span class="pick-tag free">${t("免費")}</span>` : ""}</span></button>`).join("")
+    : `<div class="pick-none">${t("沒有符合的模型")}</div>`;
+  el.querySelector(".pick-foot").textContent = hit.length > PICK_MAX ? t("還有 {n} 個，多打幾個字", { n: hit.length - PICK_MAX }) : t("{n} 個模型", { n: hit.length });
+  if (first) el.querySelector(".pick-row.cur")?.scrollIntoView({ block: "center" });
+  else el.querySelector(".pick-row.hi")?.scrollIntoView({ block: "nearest" });
+}
+
+function placeModelPick() {
+  if (!modelPick) return;
+  const { el, anchor } = modelPick;
+  const r = anchor.getBoundingClientRect();
+  const below = innerHeight - r.bottom - 12, above = r.top - 12;
+  const up = below < 260 && above > below;
+  el.style.left = `${Math.max(8, r.left)}px`;
+  el.style.width = `${Math.min(r.width, innerWidth - 16)}px`;
+  el.style.maxHeight = `${Math.min(420, up ? above : below)}px`;
+  el.style.top = up ? "" : `${r.bottom + 6}px`;
+  el.style.bottom = up ? `${innerHeight - r.top + 6}px` : "";
+  el.classList.toggle("up", up);
+}
+
+function pickKeys(e) {
+  if (e.isComposing || !modelPick) return;
+  const n = modelPick.shown?.length || 0;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); const a = modelPick.anchor; closeModelPick(); a.querySelector("button")?.focus(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!n) return;
+    modelPick.i = e.key === "ArrowDown" ? (modelPick.i + 1) % n : (modelPick.i <= 0 ? n - 1 : modelPick.i - 1);
+    fillModelPick();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    const id = modelPick.shown?.[modelPick.i >= 0 ? modelPick.i : n === 1 ? 0 : -1];
+    if (id) chooseModel(id);
+  }
+}
+
+function chooseModel(id) {
+  const a = modelPick?.anchor;
+  closeModelPick();
+  const box = a?.querySelector("input");
+  if (box) box.value = id;
+  aiTest = "";
+  api("ai.set", { model: id }).then(() => toast(t("模型換成 {model}", { model: id })));
+}
+
+// the list closes on a press anywhere else, and follows the box when the page scrolls or the window resizes
+document.addEventListener("pointerdown", (e) => {
+  if (modelPick && !modelPick.el.contains(e.target) && !e.target.closest('[data-action="aiModelPick"]')) closeModelPick();
+}, true);
+document.addEventListener("scroll", () => placeModelPick(), true);
+window.addEventListener("resize", () => placeModelPick());
 
 function pageSettings() {
   const langs = [["auto", "跟隨系統"], ["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"]];
@@ -1707,6 +1808,12 @@ function render() {
 
   morph($("main"), `<div data-key="page-${ui.page}" style="display:contents">${PAGES[ui.page]()}</div>`);
   placeMarks();
+  if (modelPick) {
+    // the list follows the model box; it goes when the box does (another page, another service)
+    const box = document.querySelector(".model-field");
+    if (!box || !box.querySelector('[data-action="aiModelPick"]')) closeModelPick();
+    else { modelPick.anchor = box; fillModelPick(); placeModelPick(); }
+  }
   if (document.body.classList.contains("enter")) setTimeout(() => document.body.classList.remove("enter"), 900);
 }
 
@@ -2129,6 +2236,7 @@ function onAction(a) {
     case "aiKeyNew": api("ai.key", { key: "" }).then(() => setTimeout(() => $("ai-key")?.focus(), 200)); break;
     case "aiKeyDelete": if (armed(a, t("再按一次刪除"), "aikey")) api("ai.key", { key: "" }).then(() => toast(t("key 已刪除"))); break;
     case "aiKeyPage": api("ai.keyPage"); break;
+    case "aiModelPick": if (modelPick) closeModelPick(); else openModelPick(a); break;
     case "aiTest":
       a.disabled = true;
       aiTest = t("正在問…");

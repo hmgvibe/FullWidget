@@ -53,17 +53,19 @@ sealed partial class App
     /// Whether the model in use can be sent a picture (OpenRouter's list says model by model).
     public bool AiCanSee() => AiService() is { } s && AiModels.CanSee(s.Provider, s.Url, s.Model);
 
-    /// The models of the service in use, when it has a list anyone can read (OpenRouter), else null.
+    /// The models of the service in use, as its own list last said (Workshop/AiModels.cs), else null.
     public IReadOnlyList<AiModel>? AiModelList() => AiService() is { } s ? AiModels.Cached(s.Url) : null;
 
-    /// Reads that list again when it's old, in the background; the settings and the workshop are
-    /// told when it changed.
+    /// Reads that list again when it's old, or the service, address or key changed, in the
+    /// background; the settings and the workshop are told when it changed.
     public void RefreshAiModels()
     {
-        if (AiService() is not { } s || !AiModels.HasList(s.Url)) return;
+        if (AiService() is not { } s) return;
+        var key = AiKeys.Get(s.Provider.Id, s.Url);
+        if (!AiModels.CanRead(s.Url, key)) return;
         _ = Task.Run(async () =>
         {
-            if (await AiModels.RefreshAsync(s.Url)) Post(() => { Config.Notify(); workshop?.PushState(); });
+            if (await AiModels.RefreshAsync(s.Url, key)) Post(() => { Config.Notify(); workshop?.PushState(); });
         });
     }
 
@@ -101,6 +103,7 @@ sealed partial class App
         AiKeys.Set(s.Provider.Id, s.Url, key);
         Config.Notify();
         workshop?.PushState();
+        RefreshAiModels(); // with the new key, the service's list of its models
     }
 
     /// A one-word question to the service, to see that the address, key and model work.
@@ -112,7 +115,7 @@ sealed partial class App
         var started = DateTime.UtcNow;
         try
         {
-            var a = await AiClient.ChatAsync(url, model, key, new[] { new AiMessage("user", "Reply with the single word OK.") }, null, cts.Token, stream: false, maxTokens: 20);
+            var a = await AiClient.ChatAsync(url, model, key, new[] { new AiMessage("user", "Reply with the single word OK.") }, null, cts.Token, stream: false, maxTokens: 1000); // room for a model that thinks first
             Log.Info($"Workshop: test of {p.Id} / {model} answered in {(DateTime.UtcNow - started).TotalSeconds:0.0} s");
             return new { ok = true, model, seconds = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1), tokens = a.Tokens };
         }

@@ -11,7 +11,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { Profile, check, finish, sleep, widgetHost } from "./lib.mjs";
+import { Profile, check, finish, saveClipboard, sleep, widgetHost } from "./lib.mjs";
 
 const KEY = "sk-fake-workshop-test-7c1d9e"; // a made-up key for the fake service below
 const MODEL = "fake-coder-1";
@@ -19,10 +19,17 @@ const MODEL = "fake-coder-1";
 // ── the fake service: answers in order, records what it was asked ──
 const asked = [];
 const answers = [];
+const listAsked = []; // its list of models (GET /models), asked with the key
 const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", async () => {
+    if (req.method === "GET" && req.url === "/v1/models") {
+      listAsked.push(req.headers.authorization);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "list", data: [{ id: MODEL }, { id: "fake-pro" }, { id: "text-embedding-1" }] }));
+      return;
+    }
     let j = {};
     try { j = JSON.parse(body); } catch { }
     asked.push({ path: req.url, auth: req.headers.authorization, body: j });
@@ -125,17 +132,48 @@ let s = await cc.state();
 check(s.ai && s.ai.providers.some((x) => x.id === "deepseek") && s.ai.providers.at(-1).id === "custom", "設定裏有 AI 服務的清單，「其他」在最後", s.ai?.providers?.map((x) => x.id));
 check(await cc.eval(`!!document.querySelector('[data-key="row-ai-provider"] select')`), "設定頁有選 AI 服務的地方");
 
+// a mouse in the page (DevTools input events, the same path as a real one): a click on what sel
+// finds, or a drag from it to what dragTo finds
+const mouse = async (page, sel, dragTo) => {
+  const at = (q, end) => page.eval(`(() => { const e = document.querySelector(${JSON.stringify(q)}); e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return ${end ? "{ x: b.right - 2, y: b.bottom - 2 }" : dragTo ? "{ x: b.left + 2, y: b.top + 2 }" : "{ x: b.x + b.width / 2, y: b.y + b.height / 2 }"}; })()`);
+  const a = await at(sel), b = dragTo ? await at(dragTo, true) : a;
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y });
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: a.x, y: a.y, button: "left", clickCount: 1 });
+  for (let i = 1; i <= 4 && dragTo; i++) { await sleep(30); await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x + (b.x - a.x) * i / 4, y: a.y + (b.y - a.y) * i / 4, button: "left", buttons: 1 }); }
+  await sleep(120);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: b.x, y: b.y, button: "left", clickCount: 1 });
+};
+
 // OpenRouter: its models to pick from, which see pictures and which are free, model by model
 const sh = (key) => cc.eval(`(() => { const r = document.querySelector('[data-key="row-${key}"]'); return r && { cls: r.className, text: r.querySelector('.lab small')?.textContent || "" }; })()`);
 await cc.call("ai.set", { provider: "openrouter" });
 for (let i = 0; i < 40 && !(s = await cc.state()).ai.models; i++) await sleep(150);
 check(s.ai.provider === "openrouter" && s.ai.models?.length === 3 && s.ai.canSee === true && s.ai.modelFound === true, "選了 OpenRouter：讀到它的模型清單，預設的模型看得了圖", s.ai && { models: s.ai.models?.length, canSee: s.ai.canSee, found: s.ai.modelFound });
 await sleep(300);
-const opts = await cc.eval(`[...document.querySelectorAll('#ai-models option')].map((o) => [o.value, o.label])`);
-check(opts.length === 3 && /看得了[圖图]/.test(opts[0][1]) && !/看得了[圖图]/.test(opts[1][1]) && /免[費费]/.test(opts[2][1]), "模型可以從清單裏選，標著看不看得了圖、免不免費", opts);
+// a click on 選擇: a drawn list under the box (not the browser's own), each model saying what it can do
+await mouse(cc, '[data-action="aiModelPick"]');
+await sleep(400);
+const pickRows = () => cc.eval(`[...document.querySelectorAll('.model-pick.on .pick-row')].map((r) => ({ id: r.dataset.model, text: r.textContent.replace(/\s+/g, " ").trim(), cur: r.classList.contains("cur") }))`);
+let rows = await pickRows();
+check(rows.length === 3 && /看得了[圖图]/.test(rows[0].text) && !/看得了[圖图]/.test(rows[1].text) && /免[費费]/.test(rows[2].text) && rows[0].cur, "點「選擇」列出它所有的模型，標著看不看得了圖、免不免費，現在用的那個標出來", rows);
+check(await cc.eval(`document.activeElement === document.querySelector('.model-pick input')`), "列表打開時，搜尋框就能打字");
+await cc.insertText("gemma");
+await sleep(200);
+rows = await pickRows();
+check(rows.length === 1 && rows[0].id === "google/gemma-4-31b-it:free", "打幾個字就篩出來", rows);
+await mouse(cc, '.model-pick .pick-row[data-model="google/gemma-4-31b-it:free"]');
+await sleep(600);
+s = await cc.state();
+check(s.ai.model === "google/gemma-4-31b-it:free" && !(await cc.eval(`!!document.querySelector('.model-pick.on')`)) && (await cc.eval(`document.querySelector('[data-key="row-ai-model"] input').value`)) === "google/gemma-4-31b-it:free", "點一下就換成那個模型，列表收起來", s.ai.model);
+await mouse(cc, '[data-action="aiModelPick"]');
+await sleep(300);
+await cc.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+await cc.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+await sleep(300);
+check(!(await cc.eval(`!!document.querySelector('.model-pick.on')`)) && (await cc.state()).ai.model === "google/gemma-4-31b-it:free", "按 Esc 收起列表，模型不變");
 check(/OpenRouter 有 3 [個个]模型/.test((await sh("ai-model")).text) && !(await sh("ai-shots")).cls.includes("off"), "說了有幾個模型，截圖可以打開");
 await sleep(1200); // the settings are saved a moment after a change
-check(fs.existsSync(path.join(p.dir, "local", "ai-models.json")) && !fs.readFileSync(path.join(p.dir, "config.json"), "utf8").includes("gemma-4"), "模型清單存在本機的暫存裏，不寫進設定檔（也就不進備份）");
+check(fs.existsSync(path.join(p.dir, "local", "ai-model-lists.json")) && !fs.readFileSync(path.join(p.dir, "config.json"), "utf8").includes("gemma-4"), "模型清單存在本機的暫存裏，不寫進設定檔（也就不進備份）");
 await cc.call("ai.set", { model: "deepseek/deepseek-v4-flash" });
 await sleep(400);
 s = await cc.state();
@@ -156,17 +194,6 @@ await cc.call("ai.set", { baseUrl: BASE, model: MODEL });
 await sleep(400);
 // the key the way a person gives it: pasted into the field, then a mouse click on 保存 (the press
 // takes the focus away from the field first, and the page draws itself again then)
-// a mouse in the page (DevTools input events, the same path as a real one): a click on what sel
-// finds, or a drag from it to what dragTo finds
-const mouse = async (page, sel, dragTo) => {
-  const at = (q, end) => page.eval(`(() => { const e = document.querySelector(${JSON.stringify(q)}); e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return ${end ? "{ x: b.right - 2, y: b.bottom - 2 }" : dragTo ? "{ x: b.left + 2, y: b.top + 2 }" : "{ x: b.x + b.width / 2, y: b.y + b.height / 2 }"}; })()`);
-  const a = await at(sel), b = dragTo ? await at(dragTo, true) : a;
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y });
-  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: a.x, y: a.y, button: "left", clickCount: 1 });
-  for (let i = 1; i <= 4 && dragTo; i++) { await sleep(30); await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x + (b.x - a.x) * i / 4, y: a.y + (b.y - a.y) * i / 4, button: "left", buttons: 1 }); }
-  await sleep(120);
-  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: b.x, y: b.y, button: "left", clickCount: 1 });
-};
 await cc.eval(`document.getElementById("ai-key").focus()`);
 await cc.insertText(KEY);
 await mouse(cc, '[data-action="aiKeySave"]');
@@ -175,6 +202,12 @@ s = await cc.state();
 check(s.ai.provider === "custom" && s.ai.baseUrl === BASE && s.ai.model === MODEL && s.ai.hasKey, "選了自己填地址的服務、模型，貼上 key 按「保存」存好了", s.ai);
 check(!JSON.stringify(s).includes(KEY), "控制中心的狀態裏沒有 key");
 check(await cc.eval(`!document.getElementById('ai-key') && !!document.querySelector('.have-key')`), "保存後只顯示「已保存」，不再顯示 key");
+// with the key, the service's own list of its models (the other services want the key for it)
+for (let i = 0; i < 40 && !(s = await cc.state()).ai.models; i++) await sleep(150);
+check(listAsked[0] === "Bearer " + KEY && s.ai.models?.map((x) => x.id).join() === `${MODEL},fake-pro` && s.ai.modelFound === true, "存好 key 就向服務讀它的模型清單（帶著 key），不是寫字的模型不列", { asked: listAsked.length, models: s.ai.models?.map((x) => x.id) });
+await sleep(300);
+check(await cc.eval(`!!document.querySelector('[data-key="row-ai-model"] [data-action="aiModelPick"]')`) && /2 [個个]模型/.test((await sh("ai-model")).text), "自己填地址的服務也能點「選擇」挑模型");
+check(!hasKeyIn(path.join(p.dir, "local", "ai-model-lists.json")), "模型清單的暫存裏沒有 key");
 answers.push({ text: "OK", tokens: 7 });
 const test = await cc.call("ai.test");
 check(test.ok && test.model === MODEL, "測試連線成功", test);
@@ -237,11 +270,11 @@ check(bad.includes("key") && bad.includes("401"), "key 不對時說清楚", bad)
 check(!bad.includes(KEY), "錯誤訊息裏沒有 key");
 
 // free mode: the prompt to copy, an answer pasted back
-const clip = (() => { try { return execFileSync("powershell", ["-NoProfile", "-Command", "Get-Clipboard -Raw"]).toString(); } catch { return null; } })();
+const restoreClip = saveClipboard();
 await ws.eval("ui.mode = 'free'; render()");
 const pr = await ws.call("ws.prompt", { request: "按鈕的字改成再喝一杯" });
 const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
-if (clip != null) execFileSync("powershell", ["-NoProfile", "-Command", "Set-Clipboard -Value $input"], { input: clip });
+restoreClip();
 check(pr.chars > 2000 && copied.includes("按鈕的字改成再喝一杯") && copied.includes("main.js") && copied.includes("widget.d.ts"), "提示詞複製好了：需求、組件的檔案和寫法", { chars: pr.chars, has: copied.slice(0, 80) });
 const pasted = await ws.call("ws.paste", { text: `好的：
 

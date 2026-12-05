@@ -320,7 +320,8 @@ public class WorkshopTests
                     var one = new byte[1];
                     while (!Encoding.ASCII.GetString(buf.ToArray()).EndsWith("\r\n\r\n") && await s.ReadAsync(one) == 1) buf.Add(one[0]);
                     string head = Encoding.ASCII.GetString(buf.ToArray());
-                    int len = int.Parse(System.Text.RegularExpressions.Regex.Match(head, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value);
+                    var cl = System.Text.RegularExpressions.Regex.Match(head, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    int len = cl.Success ? int.Parse(cl.Groups[1].Value) : 0; // a GET has none
                     var body = new byte[len];
                     for (int got = 0; got < len;) got += await s.ReadAsync(body.AsMemory(got));
                     string text = Encoding.UTF8.GetString(body);
@@ -406,6 +407,68 @@ public class WorkshopTests
         await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "", "k", Hello, null, CancellationToken.None));
     }
 
+    /// Gemini's OpenAI-compatible address sends errors in a list: [{"error": …}]. Its own words are shown.
+    [Fact]
+    public async Task Ai_ProblemsSentInAList()
+    {
+        using var svc = new FakeService();
+        svc.Answer(_ => FakeService.Http(404, "application/json", "[{\"error\":{\"code\":404,\"message\":\"models/gemini-x is not found\",\"status\":\"NOT_FOUND\"}}]"));
+        svc.Answer(_ => FakeService.Http(400, "application/json", "[{\"error\":{\"code\":400,\"message\":\"API key not valid.\"}}]"));
+        svc.Answer(_ => FakeService.Http(200, "application/json", "[{\"error\":{\"message\":\"overloaded\"}}]"));
+        svc.Answer(_ => FakeService.Http(200, "text/event-stream", "data: [{\"error\":{\"message\":\"stream broke\"}}]\n\ndata: [DONE]\n\n"));
+        var e1 = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "gemini-x", "k", Hello, null, CancellationToken.None));
+        Assert.Contains("404 models/gemini-x is not found", e1.Message);
+        var e2 = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None));
+        Assert.Contains("400 API key not valid.", e2.Message);
+        var e3 = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None, stream: false));
+        Assert.Contains("overloaded", e3.Message);
+        var e4 = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None));
+        Assert.Contains("stream broke", e4.Message);
+    }
+
+    /// 429: too many requests (a free model's provider turning them away), told apart from an
+    /// account with no credit; OpenRouter's "Provider returned error" shows what the provider said.
+    [Fact]
+    public async Task Ai_BusyIsNotOutOfCredit()
+    {
+        using var svc = new FakeService();
+        const string upstream = "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"baidu/ernie-5.5-flash-preview:free is temporarily rate-limited upstream. Please retry shortly.\",\"provider_name\":\"Baidu\"}}}";
+        svc.Answer(_ => FakeService.Http(429, "application/json", upstream));
+        svc.Answer(_ => FakeService.Http(429, "application/json", "{\"error\":{\"message\":\"You exceeded your current quota, please check your plan and billing details.\",\"type\":\"insufficient_quota\"}}"));
+        svc.Answer(_ => FakeService.Http(402, "application/json", "{\"error\":{\"message\":\"Insufficient credits\"}}"));
+        svc.Answer(_ => FakeService.Http(200, "text/event-stream", "data: " + upstream + "\n\ndata: [DONE]\n\n"));
+        svc.Answer(_ => FakeService.Http(429, "application/json", "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"{\\\"error\\\":{\\\"message\\\":\\\"Resource exhausted\\\"}}\"}}}"));
+        Task<AiClient.AiException> Ask() => Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None));
+        var busy = await Ask();
+        Assert.StartsWith(Shell.Strings.AiBusy, busy.Message);
+        Assert.Contains("429 Baidu: baidu/ernie-5.5-flash-preview:free is temporarily rate-limited upstream", busy.Message);
+        Assert.DoesNotContain("Provider returned error", busy.Message);
+        Assert.StartsWith(Shell.Strings.AiLimit, (await Ask()).Message); // OpenAI's "insufficient_quota" comes as 429 too
+        Assert.StartsWith(Shell.Strings.AiLimit, (await Ask()).Message);
+        var midway = await Ask(); // in the middle of an answer: the status is in the error's code
+        Assert.StartsWith(Shell.Strings.AiBusy, midway.Message);
+        Assert.Contains("429 Baidu:", midway.Message);
+        Assert.Contains("429 Resource exhausted", (await Ask()).Message); // the provider's own JSON, read
+    }
+
+    /// Answers that aren't one plain string: a model that thinks first and stops at the length limit
+    /// with nothing written, and text in a list of parts (the thinking ones left out).
+    [Fact]
+    public async Task Ai_AnswersOfOtherShapes()
+    {
+        using var svc = new FakeService();
+        svc.Answer(_ => FakeService.Http(200, "application/json", "{\"choices\":[{\"message\":{\"role\":\"assistant\"},\"finish_reason\":\"length\"}]}"));
+        svc.Answer(_ => FakeService.Http(200, "application/json", "{\"choices\":[{\"message\":{\"content\":[{\"type\":\"thinking\",\"text\":\"hmm\"},{\"type\":\"text\",\"text\":\"O\"},{\"type\":\"text\",\"text\":\"K\"}]},\"finish_reason\":\"stop\"}]}"));
+        svc.Answer(_ => FakeService.Http(200, "application/json", "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null},\"finish_reason\":\"stop\"}]}"));
+        svc.Answer(_ => FakeService.Http(200, "application/json", "{\"choices\":[{\"message\":{\"content\":42}}]}"));
+        var e = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None, stream: false, maxTokens: 20));
+        Assert.Equal(Shell.Strings.AiCutShort, e.Message);
+        Assert.Equal("OK", (await AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None, stream: false)).Text);
+        Assert.Equal("", (await AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None, stream: false)).Text);
+        var odd = await Assert.ThrowsAsync<AiClient.AiException>(() => AiClient.ChatAsync(svc.BaseUrl, "m", "k", Hello, null, CancellationToken.None, stream: false));
+        Assert.Equal(Shell.Strings.AiOddAnswer, odd.Message);
+    }
+
     [Fact]
     public void Ai_TheMarketsListOverFullWidgetsOwn()
     {
@@ -440,11 +503,13 @@ public class WorkshopTests
         Assert.StartsWith("https://openrouter.ai/", or.KeyPage);
         Assert.Equal("custom", AiProviders.Merge(null)[^1].Id); // "其他" stays last
 
-        Assert.True(AiModels.HasList("https://openrouter.ai/api/v1"));
-        Assert.True(AiModels.HasList("https://OpenRouter.ai/api/v1/"));
-        Assert.False(AiModels.HasList("http://openrouter.ai/api/v1"));
-        Assert.False(AiModels.HasList("https://openrouter.ai.evil.example/api/v1"));
-        Assert.False(AiModels.HasList("https://api.deepseek.com/v1"));
+        Assert.True(AiModels.CanRead("https://openrouter.ai/api/v1", null)); // OpenRouter's list: no key needed
+        Assert.True(AiModels.CanRead("https://OpenRouter.ai/api/v1/", null));
+        Assert.False(AiModels.CanRead("http://openrouter.ai/api/v1", null));
+        Assert.False(AiModels.CanRead("https://openrouter.ai.evil.example/api/v1", null));
+        Assert.False(AiModels.CanRead("https://api.deepseek.com/v1", null)); // the others: with the key
+        Assert.True(AiModels.CanRead("https://api.deepseek.com/v1", "sk-1"));
+        Assert.False(AiModels.CanRead("http://api.deepseek.com/v1", "sk-1"));
         Assert.Null(AiModels.Cached("https://api.deepseek.com/v1"));
 
         const string list = """
@@ -467,7 +532,7 @@ public class WorkshopTests
             """;
         var models = AiModels.Parse(list);
         Assert.Equal(new[] { "anthropic/claude-sonnet-5.5", "deepseek/deepseek-v4-flash", "google/gemma-4-31b-it:free" }, models.Select(m => m.Id));
-        Assert.Equal(new[] { true, false, true }, models.Select(m => m.Vision));
+        Assert.Equal(new bool?[] { true, false, true }, models.Select(m => m.Vision));
         Assert.Equal(new[] { false, false, true }, models.Select(m => m.Free));
         Assert.Equal("Anthropic: Claude Sonnet 5.5", models[0].Name);
         Assert.Empty(AiModels.Parse("{\"error\":\"down\"}"));
@@ -484,10 +549,10 @@ public class WorkshopTests
         {
             Assert.Null(AiModels.Cached(or.BaseUrl));
             Assert.True(AiModels.CanSee(or, or.BaseUrl, "deepseek/deepseek-v4-flash")); // no list yet: what's known of the service
-            Assert.True(await AiModels.RefreshAsync(or.BaseUrl));
-            Assert.False(await AiModels.RefreshAsync(or.BaseUrl)); // fresh: not read again
+            Assert.True(await AiModels.RefreshAsync(or.BaseUrl, null));
+            Assert.False(await AiModels.RefreshAsync(or.BaseUrl, null)); // fresh: not read again
             Assert.Equal(3, AiModels.Cached(or.BaseUrl)!.Count);
-            Assert.True(File.Exists(Path.Combine(t.Dir, "local", "ai-models.json")));
+            Assert.True(File.Exists(Path.Combine(t.Dir, "local", "ai-model-lists.json")));
             Assert.True(AiModels.CanSee(or, or.BaseUrl, "anthropic/claude-sonnet-5.5"));
             Assert.False(AiModels.CanSee(or, or.BaseUrl, "deepseek/deepseek-v4-flash"));
             Assert.False(AiModels.CanSee(or, or.BaseUrl, "made/up")); // not on the list: no picture
@@ -495,6 +560,46 @@ public class WorkshopTests
             Assert.False(AiModels.CanSee(ds, ds.BaseUrl, "anthropic/claude-sonnet-5.5")); // other services: as before
         }
         finally { Environment.SetEnvironmentVariable("FULLWIDGET_TEST_AI_MODELS", null); }
+    }
+
+    /// The other services: their own /models, read with the key (never kept), so a model can be
+    /// picked instead of typed. Read again when the key changes.
+    [Fact]
+    public async Task Ai_AnyServicesModelsWithTheKey()
+    {
+        using var t = new TempData();
+        using var svc = new FakeService();
+        // Gemini's OpenAI-compatible list: "models/…" ids, and models that don't write text
+        const string gemini = """
+            { "object": "list", "data": [
+              { "id": "models/gemini-3.8-flash", "object": "model", "owned_by": "google" },
+              { "id": "models/gemini-3.8-pro", "object": "model", "owned_by": "google" },
+              { "id": "models/text-embedding-005", "object": "model" },
+              { "id": "models/imagen-5.0-generate", "object": "model" },
+              { "id": "models/gemini-3.8-flash-tts", "object": "model" }
+            ] }
+            """;
+        svc.Answer(_ => FakeService.Http(200, "application/json", gemini));
+        svc.Answer(_ => FakeService.Http(200, "application/json", "{\"data\":[{\"id\":\"claude-opus-5-5\",\"display_name\":\"Claude Opus 5.5\"}]}"));
+        var gm = AiProviders.Builtin.Single(p => p.Id == "gemini");
+        Assert.False(await AiModels.RefreshAsync(svc.BaseUrl, null)); // no key: not asked
+        Assert.Empty(svc.Asked);
+        Assert.True(await AiModels.RefreshAsync(svc.BaseUrl, "key-one"));
+        var (head, _) = svc.Asked.Single();
+        Assert.StartsWith("GET /v1/models ", head);
+        Assert.Contains("Authorization: Bearer key-one", head);
+        var models = AiModels.Cached(svc.BaseUrl + "/")!;
+        Assert.Equal(new[] { "gemini-3.8-flash", "gemini-3.8-pro" }, models.Select(m => m.Id));
+        Assert.All(models, m => Assert.Null(m.Vision)); // the service doesn't say: what's known of it
+        Assert.True(AiModels.CanSee(gm, svc.BaseUrl, "gemini-3.8-flash"));
+        Assert.Equal("gemini-3.8-pro", AiModels.Find(models, "models/gemini-3.8-pro")?.Id);
+        Assert.Null(AiModels.Find(models, "gemini-2.5-flash")); // gone: the settings say so
+        Assert.DoesNotContain("key-one", File.ReadAllText(Path.Combine(t.Dir, "local", "ai-model-lists.json")));
+
+        Assert.False(await AiModels.RefreshAsync(svc.BaseUrl, "key-one")); // fresh, same key: not asked again
+        Assert.Single(svc.Asked);
+        Assert.True(await AiModels.RefreshAsync(svc.BaseUrl, "key-two")); // another key: another account's list
+        Assert.Equal("Claude Opus 5.5", AiModels.Cached(svc.BaseUrl)!.Single().Name);
     }
 
     // ───────────────────────── the market's rules ─────────────────────────
