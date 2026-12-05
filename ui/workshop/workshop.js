@@ -124,13 +124,23 @@ function placeMarks() {
 
 // ───────────────────────── rendering ─────────────────────────
 
+/** Puts html into el only when it differs from what was put there last: the host sends its state on
+    every change (a theme picked for the preview, too), and parts drawn again for nothing replay their
+    animations (the chat's messages rise, the mode switch's mark slides in from the left). */
+function setHtml(el, html) {
+  if (!el || el.__html === html) return false;
+  el.innerHTML = html;
+  el.__html = html;
+  return true;
+}
+
 function render() {
   if (!S) return;
   document.title = t("FullWidget AI 工坊");
   const d = S.draft;
   $("d-name").textContent = d ? d.name : t("AI 工坊");
-  $("mode").innerHTML = `<span class="seg-mark"></span>${[["free", "免費模式"], ["api", "API 模式"]].map(([v, l]) =>
-    `<button data-a="mode" data-v="${v}" class="${ui.mode === v ? "on" : ""}" title="${esc(t(v === "free" ? "複製提示詞到任何 AI 聊天，再把回覆貼回來" : "FullWidget 直接問你選的 AI 服務，會自己修正錯誤"))}">${t(l)}</button>`).join("")}`;
+  setHtml($("mode"), `<span class="seg-mark"></span>${[["free", "免費模式"], ["api", "API 模式"]].map(([v, l]) =>
+    `<button data-a="mode" data-v="${v}" class="${ui.mode === v ? "on" : ""}" title="${esc(t(v === "free" ? "複製提示詞到任何 AI 聊天，再把回覆貼回來" : "FullWidget 直接問你選的 AI 服務，會自己修正錯誤"))}">${t(l)}</button>`).join("")}`);
   // not while the AI answers: its answer goes on top of the version it started from
   $("b-undo").disabled = !d || !d.canUndo || asking;
   $("b-redo").disabled = !d || !d.canRedo || asking;
@@ -223,9 +233,19 @@ function renderChat() {
     const meta = m.version || m.tokens ? `<div class="meta">${m.version ? `<span>${t("版本 {n}", { n: m.version })}</span>` : ""}${m.tokens ? `<span class="num">${m.tokens} tokens</span>` : ""}<span>${time(m.time)}</span></div>` : "";
     html += `<div class="msg ${m.role}">${esc(m.text)}${meta}${acts}</div>`;
   }
-  if (writing) html += `<div class="msg ai writing" id="writing"></div>`;
-  box.innerHTML = html;
-  if (writing) renderWriting();
+  // the messages: only what's new is added (and rises); the rest stays as it is
+  const had = box.__html || "";
+  if (html !== had) {
+    box.querySelector("#writing")?.remove();
+    if (had && html.startsWith(had) && box.childElementCount) box.insertAdjacentHTML("beforeend", html.slice(had.length));
+    else box.innerHTML = html;
+    box.__html = html;
+  }
+  // while the AI writes, one more at the end, drawn by renderWriting
+  const w = box.querySelector("#writing");
+  if (writing && !w) box.insertAdjacentHTML("beforeend", `<div class="msg ai writing" id="writing"></div>`);
+  else if (!writing && w) w.remove();
+  if (writing) { if (w) box.append(w); renderWriting(); }
   if (atEnd || writing) box.scrollTop = box.scrollHeight;
 }
 
@@ -245,13 +265,21 @@ function renderWriting() {
 function renderComposer() {
   const box = $("composer");
   if (!box || !S.draft) return;
-  const keep = $("ask") ? $("ask").value : "";
+  const ask = $("ask");
+  const keep = ask ? ask.value : "";
   const api = ui.mode === "api";
-  box.innerHTML = `<textarea class="area" id="ask" placeholder="${esc(t(S.draft.fresh ? "描述你想要的組件…" : "想改什麼？例如：字大一點、加一個設定可以選城市"))}">${esc(keep)}</textarea>
+  const html = `<textarea class="area" id="ask" placeholder="${esc(t(S.draft.fresh ? "描述你想要的組件…" : "想改什麼？例如：字大一點、加一個設定可以選城市"))}">${esc(keep)}</textarea>
     <div class="row"><span class="hint">${api ? (S.ai.ready ? esc([S.ai.providerName && t(S.ai.providerName), S.ai.model].filter(Boolean).join(" · ")) : t("還沒設定 AI 服務")) : t("Ctrl+Enter 複製提示詞")}</span>
       ${api ? (asking ? `<button class="btn" data-a="stop">${t("停止")}</button>` : `<button class="btn primary" data-a="send"${S.ai.ready ? "" : " disabled"}>${t("送出")}</button>`)
         : `<button class="btn quiet" data-a="paste">${t("貼上回覆…")}</button><button class="btn primary" data-a="copy">${t("複製提示詞")}</button>`}
     </div>`;
+  // drawn again only when something other than the typing changed: the box keeps its focus and caret
+  const sig = html.replace(`>${esc(keep)}</textarea>`, "></textarea>");
+  if (box.__sig === sig && ask) return;
+  box.__sig = sig;
+  const focused = document.activeElement === ask, at = ask ? [ask.selectionStart, ask.selectionEnd] : null;
+  box.innerHTML = html;
+  if (focused) { const a = $("ask"); a.focus(); a.setSelectionRange(at[0], at[1]); }
 }
 
 function renderStage() {
