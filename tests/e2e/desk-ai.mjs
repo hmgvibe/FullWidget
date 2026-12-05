@@ -13,7 +13,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { Profile, ROOT, check, finish, sleep } from "./lib.mjs";
+import { Profile, ROOT, check, finish, saveClipboard, sleep } from "./lib.mjs";
 
 const KEY = "sk-fake-desk-ai-test-3b8e51"; // a made-up key for the fake service below
 const MODEL = "fake-planner-1";
@@ -191,11 +191,11 @@ check(d.request === "寫論文用的桌面，暗色、簡潔" && d.changes[0] ==
 // ── free mode: copy the prompt, paste the answer ──
 await click('#sheet [data-action="daiMode"][data-v="free"]');
 await cc.eval(`(() => { const i = document.querySelector('#sheet [data-dai="say"]'); i.value = "右上加一個天氣，用華氏"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-const clip = (() => { try { return execFileSync("powershell", ["-NoProfile", "-Command", "Get-Clipboard -Raw"]).toString(); } catch { return null; } })();
+const restoreClip = saveClipboard();
 await click('#sheet [data-action="daiCopy"]');
 await sleep(600);
 const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
-if (clip != null) execFileSync("powershell", ["-NoProfile", "-Command", "Set-Clipboard -Value $input"], { input: clip });
+restoreClip();
 check(copied.includes("WIDGETS") && copied.includes("The desktop so far") && copied.includes("右上加一個天氣，用華氏") && copied.includes('"fullwidget.todo"'),
   "免費模式複製的提示詞：規則、資料、現在的方案和要改的話（測完剪貼簿放回原樣）", copied.slice(0, 200));
 check(!copied.includes(KEY), "提示詞裏沒有 key");

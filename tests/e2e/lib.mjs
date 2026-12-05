@@ -193,3 +193,24 @@ export async function connect(url) {
     close: () => ws.close(),
   };
 }
+
+/** The clipboard as it is now (text, a picture or copied files, or nothing), so a test that copies
+    can put it back: `const restore = saveClipboard(); …; restore();`. A picture is kept in a file
+    beside the test's profiles until it's put back. */
+export function saveClipboard() {
+  const pic = path.join(ROOT, ".tools", "qa", `clipboard-${process.pid}.png`);
+  fs.mkdirSync(path.dirname(pic), { recursive: true });
+  const ps = (script, input) => execFileSync("powershell", ["-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; " + script], { input }).toString().trim();
+  const kind = ps(`$c = [Windows.Forms.Clipboard];
+    if ($c::ContainsText()) { 'T' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($c::GetText())) }
+    elseif ($c::ContainsImage()) { $c::GetImage().Save('${pic}', [Drawing.Imaging.ImageFormat]::Png); 'I' }
+    elseif ($c::ContainsFileDropList()) { 'F' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($c::GetFileDropList() -join [char]10))) }
+    else { 'E' }`);
+  return () => {
+    const k = kind[0], data = kind.slice(1);
+    if (k === "T") ps("[Windows.Forms.Clipboard]::SetText([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())))", data);
+    else if (k === "I") { ps(`$i = [Drawing.Image]::FromFile('${pic}'); [Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()`); fs.rmSync(pic, { force: true }); }
+    else if (k === "F") ps("$l = New-Object Collections.Specialized.StringCollection; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())).Split([char]10) | % { [void]$l.Add($_) }; [Windows.Forms.Clipboard]::SetFileDropList($l)", data);
+    else ps("[Windows.Forms.Clipboard]::Clear()");
+  };
+}

@@ -12,7 +12,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { Profile, check, finish, sleep, widgetHost } from "./lib.mjs";
+import { Profile, check, finish, saveClipboard, sleep, widgetHost } from "./lib.mjs";
 
 const KEY = "sk-fake-edge-test-55aa21";
 const MODEL = "gpt-fake-vision";
@@ -105,7 +105,6 @@ await p.start();
 p.cmd("lang zh-TW"); // the words checked below
 const files = (dir) => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).isFile()) : [];
 const clipText = () => { try { return execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString(); } catch { return null; } };
-const setClip = (text) => { if (text != null) execFileSync("powershell", ["-NoProfile", "-Command", "Set-Clipboard -Value $input"], { input: text }); };
 const pid = () => execFileSync("powershell", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "Name='FullWidget.exe'" | Where-Object { $_.CommandLine -like '*e2e-workshop-edge*' }).ProcessId`]).toString().trim();
 /** Closes the workshop window of this test's copy (WM_CLOSE to its own window, nothing else). */
 function closeWorkshopWindow() {
@@ -295,12 +294,12 @@ check(await ws.wait("!asking && !document.getElementById('b-undo').disabled"), "
 
 // free mode by its buttons: copy the prompt, paste an answer
 await ws.click('[data-a=mode][data-v=free]');
-const clip = clipText();
+const restoreClip = saveClipboard();
 await ws.eval(`(document.getElementById('ask').value = "按鈕改成藍色", true)`);
 await ws.click('[data-a=copy]');
 await sleep(800);
 const copied = clipText();
-setClip(clip);
+restoreClip();
 check(copied && copied.includes("按鈕改成藍色") && copied.includes("index.html"), "點「複製提示詞」：提示詞在剪貼簿裏（測完放回原來的）");
 check(await ws.eval("/提示詞已複製/.test(document.getElementById('toast').textContent)"), "說了已複製和下一步");
 await ws.click('#composer [data-a=paste]');
