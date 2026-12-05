@@ -82,6 +82,9 @@ if (host) {
       render();
       if (ui.page === "market") { market = null; loadMarket(false); } // the host just read the list: show what it found
       if (msg.d === "create" && !sheet) openSheet("create", {});
+    } else if (msg.ev === "deskAi") {
+      // "排整個桌面" in the AI workshop: the sentence comes with it, and the AI is asked at once when it can be
+      openDeskAi(null, String(msg.d?.text || ""), !!msg.d?.free);
     } else if (msg.ev === "install") {
       if (sheet && sheet.kind === "install" && sheet.data.token !== msg.d.token) api("package.cancel", { token: sheet.data.token });
       openSheet("install", msg.d);
@@ -537,11 +540,18 @@ const LOOK_NAMES = { accentColor: "強調色", background: "卡片顏色", textC
   radius: "圓角", padding: "內距", style: "樣式", shadow: "陰影" };
 
 /** Starts a go (or again): the host looks at the screen's wallpaper meanwhile. */
-function openDeskAi(screen) {
+function openDeskAi(screen, said, free) {
   const was = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  openSheet("deskAi", { loading: true, text: was ? was.text : "" });
+  if (was && was.busy && said) return; // already asking: the answer on its way isn't thrown away
+  const text = said || (was ? was.text : "");
+  openSheet("deskAi", { loading: true, text });
   call("deskAi.start", { screen: screen || (was && was.screen) || null })
-    .then((r) => { if (sheet && sheet.kind === "deskAi") openSheet("deskAi", { ...r, mode: r.ai.ready ? "api" : "free", text: was ? was.text : "", say: "", paste: "" }); })
+    .then((r) => {
+      if (!(sheet && sheet.kind === "deskAi")) return;
+      const mode = r.ai.ready && !free ? "api" : "free";
+      openSheet("deskAi", { ...r, mode, text, say: "", paste: "" });
+      if (said && mode === "api") deskAiAsk();
+    })
     .catch((e) => { sheet = null; renderSheet(); toast(t("沒有成功：{msg}", { msg: e.message })); });
 }
 

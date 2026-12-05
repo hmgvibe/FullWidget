@@ -187,6 +187,7 @@ main.start { display: grid; grid-template-columns: 1fr; place-items: center; }
 
 /* the start */
 .start-card { width: min(640px, calc(100% - 48px)); display: grid; gap: 14px; animation: rise 0.4s var(--slide) both; }
+.start-card .seg.what { justify-self: start; margin-bottom: 4px; }
 .start-card h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
 .start-card p { margin: 0; color: var(--muted); line-height: 1.65; }
 .start-card .area { min-height: 110px; font-size: 15px; }

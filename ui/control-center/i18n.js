@@ -621,6 +621,7 @@ const PHRASES = [
   ["在「主題」頁另存、編輯好的主題，可以投稿到 FullWidget 市場，審核通過後大家都能安裝。", "在“主题”页另存、编辑好的主题，可以投稿到 FullWidget 市场，审核通过后大家都能安装。", "A theme you saved and edited on the Themes page can be submitted to the FullWidget Market. Once it's reviewed, anyone can install it."],
   // ── AI workshop ──
   ["AI 工坊", "AI 工坊", "AI Workshop"],
+  ["做組件，排桌面", "做组件，排桌面", "Make widgets, arrange the desk"],
   ["用 AI 改", "用 AI 改", "Change with AI"],
   ["在 AI 工坊裏複製一份來改", "在 AI 工坊里复制一份来改", "Change a copy of it in the AI Workshop"],
   ["在 AI 工坊裏改它", "在 AI 工坊里改它", "Change it in the AI Workshop"],

@@ -13,7 +13,8 @@ const pending = new Map();
 const ui = (() => { try { return JSON.parse(localStorage.getItem("ws")) || {}; } catch { return {}; } })();
 ui.tab ||= "props";
 ui.mode ||= "free";
-const remember = () => { try { localStorage.setItem("ws", JSON.stringify({ tab: ui.tab, mode: ui.mode })); } catch { } };
+ui.what = ui.what === "desk" ? "desk" : "widget"; // the start page: make a widget, or arrange the whole desk
+const remember = () => { try { localStorage.setItem("ws", JSON.stringify({ tab: ui.tab, mode: ui.mode, what: ui.what })); } catch { } };
 
 let built = null;      // the draft the columns were built for
 let picked = null;     // what the picker sent last
@@ -61,7 +62,7 @@ function connect() {
     const d = msg.d;
     switch (msg.ev) {
       case "state": S = d; LANG = S.lang || "zh-TW"; render(); break;
-      case "start": if (d && d.request) { showStart(d.request); } break;
+      case "start": if (d && d.request) { ui.what = "widget"; showStart(d.request); } break;
       case "log": logLines.push(d); if (logLines.length > 200) logLines.shift(); if (d.level === "error") renderStage(); else if (showLog) renderLog(); break;
       case "preview": checking = !!d.ok; logLines = []; renderStage(); break;
       case "checked": checking = false; if (S) { S.problems = d.problems; S.pending = d.pending || S.pending; } renderStage(); renderChat(); break;
@@ -158,22 +159,37 @@ function render() {
   placeMarks();
 }
 
-/** No draft open: what to make, with examples, and the drafts there are. */
+/** No draft open: what to make (a widget, or the whole desk), with examples, and the drafts there are. */
+const WIDGET_EXAMPLES = ["課表：今天和明天的課", "匯率走勢：美元兌人民幣最近 30 天", "B 站粉絲數", "喝水提醒：每小時提醒一次，記今天喝了幾杯", "倒數日：同時倒數三個日子"];
+const DESK_EXAMPLES = ["寫論文用的桌面，暗色、簡潔", "賽博朋克風的遊戲桌面", "給長輩用，字大、只要時間天氣"];
+
 function showStart(request) {
   built = "start";
   const main = $("main");
   main.className = "start";
-  const examples = ["課表：今天和明天的課", "匯率走勢：美元兌人民幣最近 30 天", "B 站粉絲數", "喝水提醒：每小時提醒一次，記今天喝了幾杯", "倒數日：同時倒數三個日子"];
-  main.innerHTML = `<div class="start-card">
+  const desk = ui.what === "desk";
+  const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "做一個組件"], ["desk", "排整個桌面"]].map(([v, l]) =>
+    `<button role="tab" aria-selected="${ui.what === v}" data-a="what" data-v="${v}" class="${ui.what === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
+  main.innerHTML = desk ? `<div class="start-card">
+      ${what}
+      <h1>${t("想要什麼樣的桌面？")}</h1>
+      <p>${t("說一句話，AI 挑組件、填設定、選主題，FullWidget 看著你的桌布排好，不擋人臉。先在螢幕上看，滿意了再套用，存成新的佈局方案。")}</p>
+      <textarea class="area" id="start-text" maxlength="600" placeholder="${esc(t("例如：寫論文用的桌面，暗色、簡潔"))}">${esc(request || "")}</textarea>
+      <div class="examples">${DESK_EXAMPLES.map((x) => `<button class="chip" data-a="example">${esc(t(x))}</button>`).join("")}</div>
+      <div class="go"><span class="grow">${t("接下來在控制中心裏排，排好的樣子直接畫在桌面上。")}</span>
+        <button class="btn primary" data-a="desk">${t("排桌面")}</button></div>
+    </div>` : `<div class="start-card">
+      ${what}
       <h1>${t("想做一個什麼樣的組件？")}</h1>
       <p>${t("用一般的話描述就好：顯示什麼、怎麼互動、要不要連網。AI 寫好後會在這裏跑起來，可以接著改。")}</p>
       <textarea class="area" id="start-text" placeholder="${esc(t("例如：一個喝水提醒，每小時提醒一次，點一下記一杯，顯示今天喝了幾杯"))}">${esc(request || "")}</textarea>
-      <div class="examples">${examples.map((x) => `<button class="chip" data-a="example">${esc(t(x))}</button>`).join("")}</div>
+      <div class="examples">${WIDGET_EXAMPLES.map((x) => `<button class="chip" data-a="example">${esc(t(x))}</button>`).join("")}</div>
       <div class="go"><span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、通義或任何 AI 聊天裏。")}</span>
         <button class="btn primary" data-a="new">${t("開始")}</button></div>
       <div id="recent-box"></div>
     </div>`;
-  renderRecent();
+  if (!desk) renderRecent();
+  placeMarks();
   const ta = $("start-text");
   ta.focus();
   ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -456,6 +472,13 @@ document.addEventListener("click", (e) => {
       break;
     case "example": $("start-text").value = a.textContent; $("start-text").focus(); break;
     case "new": start($("start-text").value); break;
+    case "what": if (ui.what !== a.dataset.v) { ui.what = a.dataset.v; remember(); showStart($("start-text")?.value || ""); } break;
+    case "desk": {
+      const text = $("start-text").value.trim();
+      if (!text) { $("start-text").focus(); break; }
+      api("ws.desk", { text, mode: ui.mode }); // the mode picked up here goes with it
+      break;
+    }
     case "open": api("ws.open", { id: a.dataset.id }); break;
     case "drafts": toggleMenu(a); break;
     case "newDraft": built = null; api("ws.closeDraft"); break;

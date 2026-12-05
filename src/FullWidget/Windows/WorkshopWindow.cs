@@ -174,6 +174,8 @@ sealed class WorkshopWindow : Form
         {
             case "ws.state": return State();
             case "ws.new": return Opened(await NewDraftAsync(Req(p, "request")));
+            // "排整個桌面" on the start page: arranged in the control center, drawn on the desktop (App.DeskAi.cs)
+            case "ws.desk": app.ArrangeDeskWithAi(Req(p, "text"), Str(p, "mode") == "free"); return null;
             case "ws.open": OpenDraft(Req(p, "id")); return null;
             case "ws.closeDraft": CloseDraft(); return null;
             case "ws.rename":
