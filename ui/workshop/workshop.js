@@ -32,6 +32,9 @@ function setAsking(on) {
 }
 let logLines = [];
 let showLog = false;
+let D = null;          // the desk the AI is arranging (App.DeskAi.cs), while there is one
+let view = "start";    // with no draft open: the start page, or "desk" (the desk being arranged)
+let wall = {};         // the picture of the desk's screen: { key, src }
 const compareSel = new Set();
 let comparing = null;
 
@@ -61,8 +64,21 @@ function connect() {
     }
     const d = msg.d;
     switch (msg.ev) {
-      case "state": S = d; LANG = S.lang || "zh-TW"; render(); break;
-      case "start": if (d && d.request) { ui.what = "widget"; showStart(d.request); } break;
+      case "state": {
+        const first = !S, relang = !!S && S.lang !== d.lang;
+        S = d;
+        LANG = S.lang || "zh-TW";
+        // another language: everything drawn again in it (what's typed on the start page stays)
+        if (relang) { const keep = $("start-text") ? $("start-text").value : ""; built = null; if (!S.draft && !(view === "desk" && D)) showStart(keep); }
+        render();
+        if (first) deskNow();
+        break;
+      }
+      case "start": if (d && d.request) { ui.what = "widget"; view = "start"; showStart(d.request); } break;
+      case "startDesk": ui.what = "desk"; remember(); view = D ? "desk" : "start"; built = null; render(); break;
+      case "desk": takeDesk(d); break;
+      case "deskProgress": if (D && D.token === d.token && D.busy) { D.chars = d.chars; renderDeskWriting(); } break;
+      case "deskAction": if (d === "apply") applyDesk(); break;
       case "log": logLines.push(d); if (logLines.length > 200) logLines.shift(); if (d.level === "error") renderStage(); else if (showLog) renderLog(); break;
       case "preview": checking = !!d.ok; logLines = []; renderStage(); break;
       case "checked": checking = false; if (S) { S.problems = d.problems; S.pending = d.pending || S.pending; } renderStage(); renderChat(); break;
@@ -101,12 +117,20 @@ const time = (ms) => new Intl.DateTimeFormat(LANG === "en" ? "en" : LANG, { hour
 const kb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 let toastTimer = 0;
-function toast(text) {
+/** A line at the bottom for a moment; with an action (a button), a little longer. */
+function toast(text, action, fn) {
   const box = $("toast");
   box.textContent = text;
+  if (action) {
+    const b = document.createElement("button");
+    b.className = "btn small";
+    b.textContent = action;
+    b.onclick = () => { box.classList.remove("show"); fn(); };
+    box.append(b);
+  }
   box.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove("show"), 2800);
+  toastTimer = setTimeout(() => box.classList.remove("show"), action ? 7000 : 2800);
 }
 
 /** Dialogs and menus go over the widget's window: it steps aside while they're open. */
@@ -139,18 +163,38 @@ function render() {
   if (!S) return;
   document.title = t("FullWidget AI 工坊");
   const d = S.draft;
-  $("d-name").textContent = d ? d.name : t("AI 工坊");
+  const desk = !d && view === "desk" && !!D;
+  $("d-name").textContent = d ? d.name : desk ? (D.plan ? D.plan.name : t("排整個桌面")) : t("AI 工坊");
   setHtml($("mode"), `<span class="seg-mark"></span>${[["free", "免費模式"], ["api", "API 模式"]].map(([v, l]) =>
     `<button data-a="mode" data-v="${v}" class="${ui.mode === v ? "on" : ""}" title="${esc(t(v === "free" ? "複製提示詞到任何 AI 聊天，再把回覆貼回來" : "FullWidget 直接問你選的 AI 服務，會自己修正錯誤"))}">${t(l)}</button>`).join("")}`);
   // not while the AI answers: its answer goes on top of the version it started from
   $("b-undo").disabled = !d || !d.canUndo || asking;
   $("b-redo").disabled = !d || !d.canRedo || asking;
   for (const [b, w] of [["b-undo", "復原"], ["b-redo", "重做"]]) { $(b).title = t(w); $(b).setAttribute("aria-label", t(w)); }
-  $("b-submit").textContent = t("投稿…");
-  $("b-submit").disabled = !d;
-  $("b-install").textContent = d && d.installed ? t("更新桌面上的") : t("放上桌面");
-  $("b-install").disabled = !d;
-  if (!d) { if (built !== "start") showStart(""); else renderRecent(); placeMarks(); return; }
+  // the desk: no versions to step through; look at it over the screen, and apply it
+  $("b-undo").hidden = $("b-redo").hidden = desk;
+  const sub = $("b-submit"), ins = $("b-install");
+  if (desk) {
+    sub.dataset.a = "deskLook";
+    sub.textContent = t("在桌面上看看");
+    sub.disabled = !D.plan || D.busy;
+    ins.dataset.a = "deskApply";
+    ins.textContent = t("套用");
+    ins.disabled = !D.plan || D.busy || !D.plan.widgets.some((w) => w.installed);
+  } else {
+    sub.dataset.a = "submit";
+    sub.textContent = t("投稿…");
+    sub.disabled = !d;
+    ins.dataset.a = "install";
+    ins.textContent = d && d.installed ? t("更新桌面上的") : t("放上桌面");
+    ins.disabled = !d;
+  }
+  if (!d) {
+    if (desk) { if (built !== "desk") buildDesk(); renderDesk(); }
+    else if (built !== "start") showStart(""); else renderRecent();
+    placeMarks();
+    return;
+  }
   if (built !== d.id) build();
   renderChat();
   renderComposer();
@@ -170,22 +214,25 @@ function showStart(request) {
   const desk = ui.what === "desk";
   const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "做一個組件"], ["desk", "排整個桌面"]].map(([v, l]) =>
     `<button role="tab" aria-selected="${ui.what === v}" data-a="what" data-v="${v}" class="${ui.what === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
+  const next = `<span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、通義或任何 AI 聊天裏。")}</span>`;
+  // a desk being arranged: back to it, and where a widget made for it goes
+  const back = D ? `<button class="back-desk" data-a="deskBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(t("回到正在排的「{name}」", { name: D.plan ? D.plan.name : t("桌面") }))}</button>` : "";
+  const forDesk = !desk && D && D.plan && request ? `<p class="for-desk">${esc(t("做好、按「放上桌面」後，它會放進「{name}」，在 AI 排的位置。", { name: D.plan.name }))}</p>` : "";
   main.innerHTML = desk ? `<div class="start-card">
-      ${what}
+      ${back}${what}
       <h1>${t("想要什麼樣的桌面？")}</h1>
-      <p>${t("說一句話，AI 挑組件、填設定、選主題，FullWidget 看著你的桌布排好，不擋人臉。先在螢幕上看，滿意了再套用，存成新的佈局方案。")}</p>
+      <p>${t("說一句話，AI 挑組件、填設定、選主題，FullWidget 看著你的桌布排好，不擋人臉。先在這裏和螢幕上看，滿意了再套用，存成新的佈局方案。")}</p>
       <textarea class="area" id="start-text" maxlength="600" placeholder="${esc(t("例如：寫論文用的桌面，暗色、簡潔"))}">${esc(request || "")}</textarea>
       <div class="examples">${DESK_EXAMPLES.map((x) => `<button class="chip" data-a="example">${esc(t(x))}</button>`).join("")}</div>
-      <div class="go"><span class="grow">${t("接下來在控制中心裏排，排好的樣子直接畫在桌面上。")}</span>
-        <button class="btn primary" data-a="desk">${t("排桌面")}</button></div>
+      <div class="go">${next}<button class="btn primary" data-a="desk">${t("排桌面")}</button></div>
     </div>` : `<div class="start-card">
-      ${what}
+      ${back}${what}
       <h1>${t("想做一個什麼樣的組件？")}</h1>
       <p>${t("用一般的話描述就好：顯示什麼、怎麼互動、要不要連網。AI 寫好後會在這裏跑起來，可以接著改。")}</p>
       <textarea class="area" id="start-text" placeholder="${esc(t("例如：一個喝水提醒，每小時提醒一次，點一下記一杯，顯示今天喝了幾杯"))}">${esc(request || "")}</textarea>
+      ${forDesk}
       <div class="examples">${WIDGET_EXAMPLES.map((x) => `<button class="chip" data-a="example">${esc(t(x))}</button>`).join("")}</div>
-      <div class="go"><span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、通義或任何 AI 聊天裏。")}</span>
-        <button class="btn primary" data-a="new">${t("開始")}</button></div>
+      <div class="go">${next}<button class="btn primary" data-a="new">${t("開始")}</button></div>
       <div id="recent-box"></div>
     </div>`;
   if (!desk) renderRecent();
@@ -249,20 +296,23 @@ function renderChat() {
     const meta = m.version || m.tokens ? `<div class="meta">${m.version ? `<span>${t("版本 {n}", { n: m.version })}</span>` : ""}${m.tokens ? `<span class="num">${m.tokens} tokens</span>` : ""}<span>${time(m.time)}</span></div>` : "";
     html += `<div class="msg ${m.role}">${esc(m.text)}${meta}${acts}</div>`;
   }
-  // the messages: only what's new is added (and rises); the rest stays as it is
-  const had = box.__html || "";
-  if (html !== had) {
-    box.querySelector("#writing")?.remove();
-    if (had && html.startsWith(had) && box.childElementCount) box.insertAdjacentHTML("beforeend", html.slice(had.length));
-    else box.innerHTML = html;
-    box.__html = html;
-  }
+  fillMsgs(box, html);
   // while the AI writes, one more at the end, drawn by renderWriting
   const w = box.querySelector("#writing");
   if (writing && !w) box.insertAdjacentHTML("beforeend", `<div class="msg ai writing" id="writing"></div>`);
   else if (!writing && w) w.remove();
   if (writing) { if (w) box.append(w); renderWriting(); }
   if (atEnd || writing) box.scrollTop = box.scrollHeight;
+}
+
+/** The messages: only what's new is added (and rises); the rest stays as it is. */
+function fillMsgs(box, html) {
+  const had = box.__html || "";
+  if (html === had) return;
+  box.querySelector("#writing")?.remove();
+  if (had && html.startsWith(had) && box.childElementCount) box.insertAdjacentHTML("beforeend", html.slice(had.length));
+  else box.innerHTML = html;
+  box.__html = html;
 }
 
 /** While the AI writes: which file it's on, and how much it has written. */
@@ -423,6 +473,341 @@ function renderSide() {
 const SHADOWS = { none: "none", soft: "0 2px 8px rgba(0, 0, 0, 0.18)", strong: "0 6px 20px rgba(0, 0, 0, 0.35)" };
 function shadowKind(v) { if (!v || v === "none") return "none"; const blur = parseFloat(String(v).split(/\s+/).find((x, i, a) => i === 2 || (a.length > 3 && i === 3)) || 0); return blur > 12 ? "strong" : "soft"; }
 
+// ───────────────────────── 排整個桌面 (App.DeskAi.cs) ─────────────────────────
+// One sentence, a whole desk: the AI picks widgets, their settings and a theme, FullWidget lays them
+// out on the screen around the wallpaper's faces. Here: the conversation on the left, the plan drawn
+// over a picture of the screen in the middle, what's in it on the right.
+
+const REGION_NAMES = { "top-left": "左上", top: "上面中間", "top-right": "右上", left: "左邊中間", center: "正中間", right: "右邊中間",
+  "bottom-left": "左下", bottom: "下面中間", "bottom-right": "右下" };
+const regionName = (r) => t(REGION_NAMES[r] || r);
+const LOOK_NAMES = { accentColor: "強調色", background: "卡片顏色", textColor: "文字顏色", backgroundOpacity: "卡片不透明度", fontScale: "字的大小",
+  radius: "圓角", padding: "內距", style: "樣式", shadow: "陰影" };
+const list = (items) => items.join(t("、"));
+const swatch = (c) => `<span class="swatch-dot" style="background:${esc(c)}"></span><span class="num">${esc(c)}</span>`;
+/** A widget's icon; without one, the first letter of its name. */
+const tile = (w) => `<span class="tile">${w.icon ? `<img src="${esc(w.icon)}" alt="">` : `<span class="letter">${esc([...String(w.name || "?").trim()][0] || "?")}</span>`}</span>`;
+
+/** The wallpaper in a sentence: where it's calm, where faces are. */
+function wallWords(w) {
+  if (!w || w.none) return t(w && w.file ? "讀不懂這張桌布，AI 照一般的習慣排。" : "桌布是純色、幻燈片或 Windows 聚焦，沒有圖片可看；AI 照一般的習慣排。");
+  const parts = [];
+  if (w.calm.length >= 5) parts.push(t("大部分地方比較空"));
+  else if (w.calm.length) parts.push(t("{list}比較空", { list: list(w.calm.map(regionName)) }));
+  if (w.busy.length) parts.push(t("{list}比較熱鬧", { list: list(w.busy.map(regionName)) }));
+  if (w.faces && w.faces.length) parts.push(t("{list}有人臉，那裏不放組件", { list: list(w.faces.map(regionName)) }));
+  else if (w.facesChecked) parts.push(t("沒有人臉"));
+  else parts.push(t("這台電腦不能找人臉"));
+  return t("桌布：") + parts.join(t("；")) + t("。");
+}
+
+/** The go there is, if any (the page started again). */
+function deskNow() {
+  call("ws.deskNow").then((r) => { if (r && !D) { D = r; if (!S.draft) view = "desk"; built = null; render(); } }).catch(() => {});
+}
+
+/** "排桌面" on the start page: a new go (the wallpaper is looked at), then the sentence is asked, or its prompt copied. */
+async function startDesk(text) {
+  text = (text || "").trim();
+  if (!text) { $("start-text")?.focus(); return; }
+  if (ui.mode === "api" && !S.ai.ready) return sheetAiMissing();
+  const btn = document.querySelector("[data-a=desk]");
+  if (btn) btn.disabled = true;
+  let r;
+  try { r = await call("ws.deskStart", {}); }
+  catch (e) { if (btn) btn.disabled = false; return toast(t("沒有成功：{msg}", { msg: e.message })); }
+  D = r;
+  view = "desk";
+  built = null;
+  render();
+  if (ui.mode === "api") deskAsk(text); else deskCopy(text);
+}
+
+/** What the host says about the go (after each change): what's waiting here stays. */
+function takeDesk(info) {
+  if (!info || !D || D.token !== info.token) return;
+  const keep = { said: D.said, copied: D.copied, problem: D.problem, installing: D.installing };
+  D = { ...info, ...keep };
+  // asked and answered: the sentence is in the plan's now
+  if (!D.busy && D.said && !D.error) D.said = null;
+  render();
+}
+
+function closeDesk() {
+  if (!D) return;
+  call("ws.deskClose", { token: D.token }).catch(() => {});
+  D = null;
+}
+
+function deskAsk(text) {
+  text = String(text || "").trim();
+  if (!D || D.busy) return;
+  if (!text) { $("desk-ask")?.focus(); return; }
+  if (!S.ai.ready) return sheetAiMissing();
+  const token = D.token;
+  Object.assign(D, { busy: true, chars: 0, said: text, problem: null, error: null, copied: null });
+  if ($("desk-ask")) $("desk-ask").value = "";
+  render();
+  call("ws.deskAsk", { token, text })
+    .then((r) => takeDesk(r))
+    .catch((e) => {
+      if (!D || D.token !== token) return;
+      // not asked: the sentence back in the box, to try again
+      Object.assign(D, { busy: false, said: null, problem: e.message });
+      render();
+      const box = $("desk-ask");
+      if (box && !box.value) box.value = text;
+    });
+}
+
+async function deskCopy(text) {
+  text = String(text || "").trim();
+  if (!D) return;
+  if (!text) { $("desk-ask")?.focus(); return; }
+  try {
+    const r = await call("ws.deskCopy", { token: D.token, text });
+    Object.assign(D, { copied: text, copiedChars: r.chars, problem: null });
+    if ($("desk-ask")) $("desk-ask").value = "";
+    render();
+    toast(t("提示詞已複製（{n} 字），貼到 DeepSeek、通義或任何 AI 聊天裏，再把回覆貼回來", { n: r.chars }));
+  } catch (e) { toast(t("沒有成功：{msg}", { msg: e.message })); }
+}
+
+function sheetDeskPaste() {
+  if (!D) return;
+  const box = openSheet(`<div class="sheet-head"><h2>${t("貼上 AI 的回覆")}</h2><div class="meta">${t("整段回覆貼進來就好，FullWidget 會找出裏面的方案。")}</div></div>
+    <div class="sheet-body"><textarea class="area" id="paste-text" autofocus placeholder="${esc(t("在 AI 聊天裏全選回覆、複製，貼在這裏"))}"></textarea></div>
+    ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn primary" data-s="paste">${t("讀取回覆")}</button>`)}`, true);
+  box.querySelector("[data-s=paste]").onclick = async (ev) => {
+    const text = $("paste-text").value;
+    if (!text.trim()) return $("paste-text").focus();
+    ev.target.disabled = true;
+    try {
+      const r = await call("ws.deskPaste", { token: D.token, text });
+      closeSheet();
+      D.copied = null;
+      D.problem = null;
+      takeDesk(r);
+    } catch (x) { ev.target.disabled = false; toast(x.message); }
+  };
+}
+
+function deskScreen(screen) {
+  if (!D) return;
+  call("ws.deskScreen", { token: D.token, screen }).then(takeDesk).catch((e) => toast(e.message));
+}
+
+function deskInstall() {
+  if (!D) return;
+  const d = D;
+  d.installing = true;
+  renderDesk();
+  call("ws.deskInstall", { token: d.token, screen: d.screen })
+    .then((r) => {
+      if (r.failed.length) toast(t("沒裝上：{list}", { list: list(r.failed) }));
+      else if (r.installed.length) toast(t("已安裝 {n} 個組件", { n: r.installed.length }));
+    })
+    .catch((e) => toast(t("沒有成功：{msg}", { msg: e.message })))
+    .finally(() => { if (D === d || (D && D.token === d.token)) { D.installing = false; render(); } });
+}
+
+/** Applied: a new layout, switched to; the desk as it was stays a layout to switch back to. */
+async function applyDesk() {
+  if (!D || !D.plan || D.busy) return;
+  const token = D.token, screen = D.screen;
+  let r;
+  try { r = await call("ws.deskApply", { token, screen }); }
+  catch (e) { return toast(t("沒有成功：{msg}", { msg: e.message })); }
+  D = null;
+  view = "start";
+  ui.what = "desk";
+  built = null;
+  render();
+  const extra = r.skipped ? t("（{n} 個沒裝的組件略過了）", { n: r.skipped }) : "";
+  toast(t("已套用「{name}」{extra}", { name: r.name, extra }), t("切回原來的"), () => api("ws.deskUndo", { id: r.before }));
+}
+
+/** The three columns for the desk, built once; their parts are filled in as things change. */
+function buildDesk() {
+  built = "desk";
+  wall = {};
+  const main = $("main");
+  main.className = "desk";
+  main.innerHTML = `
+    <section class="col chat"><div class="msgs scroll" id="msgs"></div><div class="composer" id="composer"></div></section>
+    <section class="col stage-col">
+      <div class="stage-bar" id="desk-bar"></div>
+      <div id="desk-stage"><div class="screen" id="screen"><img class="wall" id="wall" alt="" hidden><div class="faces" id="faces"></div><div class="cards" id="cards"></div><div class="screen-hint" id="screen-hint"></div></div></div>
+      <p class="screen-cap" id="screen-cap"></p>
+    </section>
+    <aside class="col side"><div class="side-head">${t("方案")}</div><div class="pane scroll" id="pane"></div></aside>`;
+  new ResizeObserver(fitScreen).observe($("desk-stage"));
+}
+
+function renderDesk() {
+  if (!D || !$("screen")) return;
+  renderDeskChat();
+  renderDeskComposer();
+  renderDeskStage();
+  renderDeskSide();
+}
+
+function renderDeskChat() {
+  const box = $("msgs");
+  const said = [D.request, ...(D.changes || [])].filter(Boolean);
+  const pending = D.busy ? D.said : D.copied;
+  let html = "";
+  if (!said.length && !pending) html += `<div class="hello"><b>${t("說說想要什麼樣的桌面。")}</b>${t("AI 挑組件、填設定、選主題，FullWidget 看著你的桌布排好，不擋人臉。")}</div>`;
+  for (const x of said) html += `<div class="msg user">${esc(x)}</div>`;
+  if (D.plan && said.length) {
+    const p = D.plan;
+    const meta = [t("{n} 個組件", { n: p.widgets.length }), D.tokens ? `<span class="num">${D.tokens.toLocaleString()} tokens</span>` : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+    html += `<div class="msg ai"><b>${esc(p.name)}</b>${p.note ? "\n" + esc(p.note) : ""}<div class="meta">${meta}</div></div>`;
+  }
+  if (pending && pending !== said[said.length - 1]) html += `<div class="msg user">${esc(pending)}</div>`;
+  if (D.copied && !D.busy) html += `<div class="msg note">${t("提示詞已複製：貼到任何 AI 聊天（DeepSeek、通義、Kimi……），再把 AI 回覆的整段貼回來。")}
+    <div class="acts"><button class="btn small" data-a="deskPaste">${t("貼上回覆…")}</button><button class="btn small quiet" data-a="deskCopyAgain">${t("再複製一次")}</button></div></div>`;
+  const problem = D.problem || (D.busy ? null : D.error);
+  if (problem) html += `<div class="msg note">${esc(problem)}</div>`;
+  fillMsgs(box, html);
+  const w = $("writing");
+  if (D.busy && !w) box.insertAdjacentHTML("beforeend", `<div class="msg ai writing" id="writing"></div>`);
+  else if (!D.busy && w) w.remove();
+  renderDeskWriting();
+  box.scrollTop = box.scrollHeight;
+}
+
+/** While the AI arranges: how much it has written. */
+function renderDeskWriting() {
+  const el = $("writing");
+  if (!el || !D) return;
+  el.innerHTML = `<span class="dots">${t("AI 正在排")}</span>
+    <div class="meta">${D.chars ? `<span class="num">${D.chars}</span><span>${t("個字")}</span>` : ""}<button class="link" data-a="deskStop">${t("停止")}</button></div>`;
+}
+
+function renderDeskComposer() {
+  const box = $("composer");
+  const ask = $("desk-ask");
+  const keep = ask ? ask.value : "";
+  const api = ui.mode === "api";
+  const first = !D.plan;
+  const html = `<textarea class="area" id="desk-ask" maxlength="600" placeholder="${esc(t(first ? "例如：寫論文用的桌面，暗色、簡潔" : "再說一句來改，例如：時鐘大一點、待辦放左邊"))}"${D.busy ? " disabled" : ""}>${esc(keep)}</textarea>
+    <div class="row"><span class="hint">${api ? (S.ai.ready ? esc([S.ai.providerName && t(S.ai.providerName), S.ai.model].filter(Boolean).join(" · ")) : t("還沒設定 AI 服務")) : t("Ctrl+Enter 複製提示詞")}</span>
+      ${api ? (D.busy ? `<button class="btn" data-a="deskStop">${t("停止")}</button>` : `<button class="btn primary" data-a="deskSend"${S.ai.ready ? "" : " disabled"}>${t(first ? "排桌面" : "改")}</button>`)
+        : `<button class="btn quiet" data-a="deskPaste">${t("貼上回覆…")}</button><button class="btn primary" data-a="deskCopy">${t("複製提示詞")}</button>`}
+    </div>`;
+  const sig = html.replace(`>${esc(keep)}</textarea>`, "></textarea>");
+  if (box.__sig === sig && ask) return;
+  box.__sig = sig;
+  const focused = document.activeElement === ask, at = ask ? [ask.selectionStart, ask.selectionEnd] : null;
+  box.innerHTML = html;
+  if (focused && !D.busy) { const a = $("desk-ask"); a.focus(); a.setSelectionRange(at[0], at[1]); }
+}
+
+/** The screen, drawn small: its wallpaper as Windows shows it, the faces in it, and the plan's widgets where they'd go. */
+function renderDeskStage() {
+  const screens = D.screens || [];
+  setHtml($("desk-bar"), `<span class="bar-title">${esc(screens.length > 1 ? t("放到哪個螢幕") : t("你的螢幕"))}</span>
+    ${screens.length > 1 ? `<select class="select" data-a="deskScreen" title="${esc(t("螢幕"))}">${screens.map((s) =>
+      `<option value="${esc(s.id)}"${s.id === D.screen ? " selected" : ""}>${esc(s.name)} · ${s.width} × ${s.height}${s.scale !== 100 ? ` · ${s.scale}%` : ""}</option>`).join("")}</select>` : ""}
+    <span class="grow"></span>
+    ${D.plan && D.plan.crowded ? `<span class="tag warn">${t("{n} 個疊在一起", { n: D.plan.crowded })}</span>` : ""}`);
+  const screen = $("screen");
+  screen.classList.toggle("busy", !!D.busy);
+  screen.classList.toggle("bare", !D.plan);
+  // the picture: asked for once per screen
+  const key = D.token + "|" + D.screen;
+  const img = $("wall");
+  if (wall.key !== key) {
+    wall = { key, src: null };
+    img.hidden = true;
+    call("ws.deskWall", { token: D.token }).then((src) => { if (wall.key === key && src) { wall.src = src; img.src = src; img.hidden = false; } }).catch(() => {});
+  }
+  const A = D.area || { w: 1920, h: 1040 };
+  const pct = (v, of) => `${(v / of * 100).toFixed(3)}%`;
+  const box = (r) => `left:${pct(r.x, A.w)};top:${pct(r.y, A.h)};width:${pct(r.w, A.w)};height:${pct(r.h, A.h)}`;
+  setHtml($("faces"), ((D.wall && D.wall.boxes) || []).map((f) => `<span class="face" style="${box(f)}"><i>${t("人臉")}</i></span>`).join(""));
+  const cards = D.plan ? D.plan.widgets.map((w, i) => `<div class="card${w.installed ? "" : w.can ? " market" : " gone"}" data-i="${i}" style="${box(w)};animation-delay:${i * 45}ms">
+      ${tile(w)}<span class="cname">${esc(w.name)}</span>${w.installed ? "" : `<span class="cstate">${t(w.can ? "市場" : "找不到")}</span>`}</div>`).join("") : "";
+  if (setHtml($("cards"), cards)) fitScreen();
+  setHtml($("screen-hint"), D.plan ? "" : D.busy ? `<span class="dots">${t("AI 正在排")}</span>` : t("說一句話，AI 排好的樣子會先畫在這裏"));
+  const accent = D.wall && D.wall.accent ? ` <span class="nb">${t("建議的強調色")} ${swatch(D.wall.accent)}</span>` : "";
+  setHtml($("screen-cap"), esc(wallWords(D.wall)) + accent);
+}
+
+/** The screen as big as the stage lets it be, keeping its shape; small cards show only their icon. */
+function fitScreen() {
+  const st = $("desk-stage"), screen = $("screen");
+  if (!st || !screen || !D) return;
+  const A = D.area || { w: 1920, h: 1040 };
+  const k = Math.min((st.clientWidth - 48) / A.w, (st.clientHeight - 32) / A.h);
+  if (!(k > 0)) return;
+  screen.style.width = Math.round(A.w * k) + "px";
+  screen.style.height = Math.round(A.h * k) + "px";
+  // a card tall enough for its icon above its name stacks them; one too small for its name shows the icon only
+  screen.querySelectorAll(".card").forEach((c) => {
+    const w = c.offsetWidth, h = c.offsetHeight, tall = h >= 56;
+    c.classList.toggle("tall", tall);
+    c.classList.toggle("tiny", h < 30 || w < (tall ? 46 : 92));
+  });
+}
+
+function renderDeskSide() {
+  const pane = $("pane");
+  const sent = t("會送給 AI：你說的話、可用的組件和主題、螢幕大小、桌布分析的結果（哪裏空、哪裏有人臉）。");
+  const picture = ui.mode === "api" && D.ai.picture ? t("這個模型能看圖，也會附上一張縮小的桌布（設定 → AI 工坊可以關掉）。") : t("桌布本身不會送出去。");
+  const p = D.plan;
+  if (!p) {
+    setHtml(pane, `<div class="none">${t("AI 排好後，這裏列出它挑的組件、主題，還有它想要、但還沒有的組件。")}</div>
+      <p class="fine">${sent}${picture}</p>`);
+    return;
+  }
+  const can = p.widgets.filter((w) => !w.installed && w.can);
+  const rows = p.widgets.map((w, i) => {
+    const state = w.installed ? `<span class="pstate ok">${t("已安裝")}</span>` : w.can ? `<span class="pstate">${t("市場")}</span>` : `<span class="pstate off">${t("找不到")}</span>`;
+    const perms = !w.installed && w.can ? `<small class="perms-line">${w.permissions.length ? t("需要：") + esc(list(w.permissions.map(permName))) : t("不需要任何權限")}</small>` : "";
+    const where = w.region === w.asked ? regionName(w.region) : t("{now}（{asked}放不下）", { now: regionName(w.region), asked: regionName(w.asked) });
+    const size = w.size === "l" ? t("大") : w.size === "s" ? t("小") : "";
+    return `<li class="prow" data-i="${i}">${tile(w)}<div class="pname"><b>${esc(w.name)}</b><small>${esc(where)}${size ? " · " + esc(size) : ""}${w.settings ? " · " + t("{n} 項設定", { n: w.settings }) : ""}</small>${perms}</div>${state}</li>`;
+  }).join("");
+  const missing = p.missing.map((m) => {
+    const btn = m.state === "made" ? `<span class="pstate ok">${esc(t("做好了：{name}", { name: m.made }))}</span>`
+      : `<button class="btn small${m.state === "sent" ? " quiet" : ""}" data-a="deskMake" data-v="${esc(m.key)}">${t(m.state === "sent" ? "接著做" : "在工坊做")}</button>`;
+    return `<li class="prow"><span class="tile"><span class="letter">＋</span></span><div class="pname wrap"><b>${esc(m.what)}</b>${m.region ? `<small>${esc(regionName(m.region))}</small>` : ""}</div>${btn}</li>`;
+  }).join("");
+  const look = Object.entries(p.look || {}).map(([k, v]) => {
+    const name = t(LOOK_NAMES[k] || k);
+    if (/color$/i.test(k) || k === "background") return `${name} ${swatch(v)}`;
+    if (k === "fontScale" || k === "backgroundOpacity") return `${name} <span class="num">${Math.round(v * 100)}%</span>`;
+    if (k === "style") return name + t(v === "frosted" ? "：毛玻璃" : "：透明");
+    if (k === "shadow") return name + t(v ? "：開" : "：關");
+    return `${name} <span class="num">${esc(v)}</span>`;
+  });
+  const th = p.theme;
+  const themeLine = th ? esc(th.market ? t("主題「{name}」，套用時從 FullWidget 市場安裝", { name: th.name }) : t("主題「{name}」", { name: th.name })) : t("用你現在的主題");
+  setHtml(pane, `<h3>${t("組件")} <span class="num">${p.widgets.length}</span></h3>
+    <ul class="plist">${rows}</ul>
+    ${can.length ? `<div class="pinstall"><button class="btn small primary" data-a="deskInstall"${D.installing ? " disabled" : ""}>${D.installing ? t("安裝中…") : t("安裝缺的 {n} 個組件", { n: can.length })}</button>
+      <span>${t("照上面列出的權限安裝；不裝的話，套用時會略過它們。")}</span></div>` : ""}
+    ${p.crowded ? `<p class="fine warn-text">${t("螢幕放不下全部，有 {n} 個組件疊在一起，套用後可以在排列模式裏挪開。", { n: p.crowded })}</p>` : ""}
+    ${missing ? `<h3>${t("AI 想要、但還沒有的組件")}</h3><ul class="plist">${missing}</ul>
+      <p class="fine">${t("在工坊做好、按「放上桌面」後，它會放進這個方案裏 AI 安排的位置。")}</p>` : ""}
+    ${p.dropped && p.dropped.length ? `<p class="fine">${esc(t("AI 提到、但用不了的已經拿掉：{list}", { list: list(p.dropped) }))}</p>` : ""}
+    <h3>${t("主題")}</h3>
+    <p class="pline">${themeLine}${look.length ? `<span class="plook">${list(look)}</span>` : ""}</p>
+    <p class="fine">${esc(t("套用會存成新的佈局方案並切過去；現在的桌面留在「{name}」，隨時可以切回來。", { name: D.before }))}</p>
+    <p class="fine faint">${sent}${picture}</p>`);
+}
+
+// a widget on the screen and its row on the side light up together
+for (const ev of ["mouseover", "mouseout"])
+  document.addEventListener(ev, (e) => {
+    const el = e.target.closest && e.target.closest("#cards .card, #pane .prow[data-i]");
+    if (!el) return;
+    const on = ev === "mouseover";
+    document.querySelectorAll(`#cards .card[data-i="${el.dataset.i}"], #pane .prow[data-i="${el.dataset.i}"]`).forEach((x) => x.classList.toggle("hot", on));
+  });
+
 // ───────────────────────── doing things ─────────────────────────
 
 function setStyle(prop, value) {
@@ -473,15 +858,21 @@ document.addEventListener("click", (e) => {
     case "example": $("start-text").value = a.textContent; $("start-text").focus(); break;
     case "new": start($("start-text").value); break;
     case "what": if (ui.what !== a.dataset.v) { ui.what = a.dataset.v; remember(); showStart($("start-text")?.value || ""); } break;
-    case "desk": {
-      const text = $("start-text").value.trim();
-      if (!text) { $("start-text").focus(); break; }
-      api("ws.desk", { text, mode: ui.mode }); // the mode picked up here goes with it
-      break;
-    }
+    case "desk": startDesk($("start-text").value); break;
     case "open": api("ws.open", { id: a.dataset.id }); break;
     case "drafts": toggleMenu(a); break;
-    case "newDraft": built = null; api("ws.closeDraft"); break;
+    case "newDraft": built = null; view = "start"; ui.what = "widget"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
+    case "deskBack": built = null; view = "desk"; S.draft ? api("ws.closeDraft") : render(); break;
+    case "deskNew": closeDesk(); built = null; view = "start"; ui.what = "desk"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
+    case "deskSend": deskAsk($("desk-ask").value); break;
+    case "deskCopy": deskCopy($("desk-ask") ? $("desk-ask").value : ""); break;
+    case "deskCopyAgain": deskCopy(D && D.copied); break;
+    case "deskPaste": sheetDeskPaste(); break;
+    case "deskStop": if (D) call("ws.deskStop", { token: D.token }).catch(() => {}); break;
+    case "deskLook": if (D && D.plan) api("ws.deskLook", { token: D.token, screen: D.screen }); break;
+    case "deskApply": applyDesk(); break;
+    case "deskInstall": deskInstall(); break;
+    case "deskMake": if (D) api("ws.deskMake", { token: D.token, key: a.dataset.v }); break;
     case "undo": api("ws.undo"); break;
     case "redo": api("ws.redo"); break;
     case "copy": copyPrompt($("ask").value); break;
@@ -523,6 +914,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", (e) => {
   const el = e.target;
   if (el.dataset.a === "theme") { api("ws.theme", { id: el.value }); return; }
+  if (el.dataset.a === "deskScreen") { deskScreen(el.value); return; }
   if (el.dataset.a === "cmp") { el.checked ? compareSel.add(+el.dataset.n) : compareSel.delete(+el.dataset.n); while (compareSel.size > 2) compareSel.delete([...compareSel][0]); renderSide(); return; }
   if (!el.dataset.prop) return;
   const kind = el.dataset.kind;
@@ -534,9 +926,10 @@ document.addEventListener("change", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (sheetOpen) closeSheet(); else closeMenu(); return; }
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-    if (e.target.id === "start-text") { e.preventDefault(); start(e.target.value); }
+    if (e.target.id === "start-text") { e.preventDefault(); ui.what === "desk" ? startDesk(e.target.value) : start(e.target.value); }
     else if (e.target.id === "ask") { e.preventDefault(); ui.mode === "api" ? send(e.target.value) : copyPrompt(e.target.value); }
     else if (e.target.id === "ask-here") { e.preventDefault(); ui.mode === "api" ? send(e.target.value, true) : copyPrompt(e.target.value, null, true); }
+    else if (e.target.id === "desk-ask") { e.preventDefault(); ui.mode === "api" ? deskAsk(e.target.value) : deskCopy(e.target.value); }
     else if (e.target.id === "paste-text") { e.preventDefault(); document.querySelector("#sheet [data-s=paste]").click(); }
   }
 });
@@ -549,8 +942,9 @@ function toggleMenu(btn) {
   const r = btn.getBoundingClientRect();
   m.style.left = r.left + "px";
   m.style.top = r.bottom + 6 + "px";
-  m.innerHTML = `${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}<small>${x.installed ? t("在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
-    ${S.drafts.length ? "<hr>" : ""}<button data-a="newDraft">＋ ${t("做一個新的組件")}</button>`;
+  const desk = D ? `<button data-a="deskBack" class="${!S.draft && view === "desk" ? "on" : ""}">${esc(t("排桌面：{name}", { name: D.plan ? D.plan.name : t("還沒排好") }))}<small>${t("正在排")}</small></button><hr>` : "";
+  m.innerHTML = `${desk}${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}<small>${x.installed ? t("在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
+    ${S.drafts.length ? "<hr>" : ""}<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button>`;
   m.hidden = false;
   cover(true);
 }
@@ -644,8 +1038,15 @@ async function install(confirmed) {
     box.querySelector("[data-s=ok]").onclick = () => { closeSheet(); install(true); };
     return;
   }
-  if (r) toast(r.desk ? t("「{name}」放進了「{desk}」，回到控制中心看看", { name: r.name, desk: r.desk })
-    : r.update ? t("桌面上的「{name}」已更新", { name: r.name }) : t("「{name}」放上桌面了", { name: r.name }));
+  if (r && r.desk && D) {
+    // made for the desk the AI is arranging: it went into the plan; back to it
+    toast(t("「{name}」放進了「{desk}」", { name: r.name, desk: r.desk }));
+    built = null;
+    view = "desk";
+    api("ws.closeDraft");
+    return;
+  }
+  if (r) toast(r.update ? t("桌面上的「{name}」已更新", { name: r.name }) : t("「{name}」放上桌面了", { name: r.name }));
 }
 
 async function sheetSubmit() {

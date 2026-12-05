@@ -173,7 +173,7 @@ await sleep(300);
 check(!(await cc.eval(`!!document.querySelector('.model-pick.on')`)) && (await cc.state()).ai.model === "google/gemma-4-31b-it:free", "按 Esc 收起列表，模型不變");
 check(/OpenRouter 有 3 [個个]模型/.test((await sh("ai-model")).text) && !(await sh("ai-shots")).cls.includes("off"), "說了有幾個模型，截圖可以打開");
 await sleep(1200); // the settings are saved a moment after a change
-check(fs.existsSync(path.join(p.dir, "local", "ai-model-lists.json")) && !fs.readFileSync(path.join(p.dir, "config.json"), "utf8").includes("gemma-4"), "模型清單存在本機的暫存裏，不寫進設定檔（也就不進備份）");
+check(fs.existsSync(path.join(p.dir, "local", "ai-model-lists.json")) && !fs.readFileSync(path.join(p.dir, "config.json"), "utf8").includes("deepseek-v4-flash"), "模型清單存在本機的暫存裏，不寫進設定檔（也就不進備份）");
 await cc.call("ai.set", { model: "deepseek/deepseek-v4-flash" });
 await sleep(400);
 s = await cc.state();
@@ -269,13 +269,16 @@ const bad = await ws.eval(`call("ws.ask", { request: "字大一點" }).then(() =
 check(bad.includes("key") && bad.includes("401"), "key 不對時說清楚", bad);
 check(!bad.includes(KEY), "錯誤訊息裏沒有 key");
 
-// free mode: the prompt to copy, an answer pasted back
-const restoreClip = saveClipboard();
+// free mode: the prompt to copy (only when the clipboard may be used: FULLWIDGET_TEST_CLIPBOARD=0
+// leaves it out), an answer pasted back
 await ws.eval("ui.mode = 'free'; render()");
-const pr = await ws.call("ws.prompt", { request: "按鈕的字改成再喝一杯" });
-const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
-restoreClip();
-check(pr.chars > 2000 && copied.includes("按鈕的字改成再喝一杯") && copied.includes("main.js") && copied.includes("widget.d.ts"), "提示詞複製好了：需求、組件的檔案和寫法", { chars: pr.chars, has: copied.slice(0, 80) });
+if (process.env.FULLWIDGET_TEST_CLIPBOARD !== "0") {
+  const restoreClip = saveClipboard();
+  const pr = await ws.call("ws.prompt", { request: "按鈕的字改成再喝一杯" });
+  const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
+  restoreClip();
+  check(pr.chars > 2000 && copied.includes("按鈕的字改成再喝一杯") && copied.includes("main.js") && copied.includes("widget.d.ts"), "提示詞複製好了：需求、組件的檔案和寫法", { chars: pr.chars, has: copied.slice(0, 80) });
+} else console.log("(skipped: copying the prompt, FULLWIDGET_TEST_CLIPBOARD=0)");
 const pasted = await ws.call("ws.paste", { text: `好的：
 
 index.html

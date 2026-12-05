@@ -1,12 +1,14 @@
-// One sentence, a whole desk (2.0 stage 5), against a fake AI service on this PC (OpenAI's chat
-// completions API, streamed) and a stand-in wallpaper with a face on it: open it from 桌面方案…,
-// see what FullWidget found in the wallpaper, say a sentence (the first answer has no plan in it,
-// so it asks again), look at the desk over the screen and change it from there with another
-// sentence, change it once more in free mode (copy the prompt, paste the answer), make a widget
-// the AI wanted in the AI workshop (it goes into the plan, not onto the desktop), and apply it:
-// a new layout with the theme and its accent, every widget inside the screen, none on another or
-// on the face. Then what goes wrong: answers with nothing usable, a stopped answer, a bad key,
-// the English page, and closing the sheet. The key is never in plain text anywhere.
+// One sentence, a whole desk (2.0 stage 5), in the AI workshop, against a fake AI service on this
+// PC (OpenAI's chat completions API, streamed) and a stand-in wallpaper with a face on it: open it
+// from 桌面方案… (the workshop opens on 排整個桌面), say a sentence (the first answer has no plan in
+// it, so it asks again), see the plan drawn over a picture of the screen with the face marked, look
+// at the desk over the real screen and change it from there with another sentence, change it once
+// more in free mode (copy the prompt, paste the answer), make a widget the AI wanted (it goes into
+// the plan, not onto the desktop), and apply it: a new layout with the theme and its accent, every
+// widget inside the screen, none on another or on the face; then switch back from the workshop's
+// toast. Then what goes wrong: answers with nothing usable, a stopped answer, a bad key, the
+// English page, and a new desk instead. The key is never in plain text anywhere.
+// FULLWIDGET_TEST_CLIPBOARD=0 leaves out copying the prompt (the only step that uses the clipboard).
 //
 //   node tests/e2e/desk-ai.mjs
 import http from "node:http";
@@ -30,6 +32,12 @@ const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", async () => {
+    // its list of models (read when the key is set): not a question
+    if (req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "list", data: [{ id: MODEL }] }));
+      return;
+    }
     let j = {};
     try { j = JSON.parse(body); } catch { }
     asked.push({ path: req.url, auth: req.headers.authorization, body: j });
@@ -98,34 +106,43 @@ await cc.call("ai.set", { provider: "custom" });
 await cc.call("ai.set", { baseUrl: BASE, model: MODEL });
 await cc.call("ai.key", { key: KEY });
 const before = (await cc.state()).instances.map((i) => i.id);
-const sheet = () => cc.eval(`sheet && sheet.kind === "deskAi" ? sheet.data : null`);
-const click = (sel) => cc.eval(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return false; b.click(); return true; })()`);
-const sheetText = () => cc.eval(`document.querySelector('#sheet .sheet')?.innerText || ""`);
+const click = (pg, sel) => pg.eval(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return false; b.click(); return true; })()`);
+// a press of the mouse where the element is (what a user does), for the buttons that matter most
+const mouse = async (pg, sel) => {
+  const r = await pg.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: "center" }); return e.getBoundingClientRect().toJSON(); })()`);
+  if (!r) throw new Error("nothing to press: " + sel);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+    await pg.send("Input.dispatchMouseEvent", { type, x: r.x + r.width / 2, y: r.y + r.height / 2, button: "left", clickCount: 1 });
+};
 
-// ── from 桌面方案…: the wallpaper looked at ──
-check(await click('[data-action="deskStart"]'), "「桌面方案…」打開了");
+// ── from 桌面方案…: the AI workshop opens, on 排整個桌面 ──
+check(await click(cc, '[data-action="deskStart"]'), "「桌面方案…」打開了");
 check(await cc.eval(`!!document.querySelector('#sheet [data-action="deskAiOpen"]')`), "裏面第一個選擇是「用一句話排桌面」");
+await mouse(cc, '#sheet [data-action="deskAiOpen"]');
+const ws = await p.page("workshop.fullwidget.local", { ready: "typeof call === 'function' && !!S && !!document.querySelector('.start-card')" });
+ws.call = (m, params) => ws.eval(`call(${JSON.stringify(m)}, ${JSON.stringify(params ?? null)})`);
+await sleep(400);
+check(await cc.eval(`!sheet`), "控制中心的畫面收起來了");
+check(await ws.eval(`!!document.querySelector('.start-card .seg.what button.on[data-v="desk"]') && !!document.getElementById('start-text')`), "工坊打開，在「排整個桌面」");
+const desk = () => ws.eval(`D`);
+const shown = () => ws.eval(`document.getElementById('main').innerText`);
+
+// ── the first sentence: no plan in the first answer, so it asks again ──
+await click(ws, '[data-a="mode"][data-v="api"]');
+answers.push({ text: "我覺得你可以放一個時鐘，再放一個待辦清單。" });
+answers.push({ text: json(PLAN), tokens: 1500, slow: 15 });
+await click(ws, '.start-card [data-a="example"]');
+check(await ws.eval(`document.getElementById('start-text').value`) === "寫論文用的桌面，暗色、簡潔", "點例句就填進框裏");
 let mark = p.log().length;
-await click('#sheet [data-action="deskAiOpen"]');
-let d = await until("the sheet, with the wallpaper looked at", async () => { const x = await sheet(); return x && x.token ? x : null; });
-check(d.ai.ready && d.mode === "api" && d.ai.model === MODEL, "AI 服務設定好了：預設用 API", d.ai);
+await mouse(ws, '[data-a="desk"]');
+check(await until("busy", async () => (await desk())?.busy || (await desk())?.plan), "按了「排桌面」，AI 在排");
+check(await ws.eval(`!!document.querySelector('#screen.busy') && !!document.getElementById('writing')`), "排的時候螢幕上有掃過的光，對話裏說 AI 正在排");
+let d = await until("the plan", async () => { const x = await desk(); return x && x.plan && !x.busy ? x : null; }, 30000);
+check(d.ai.ready && d.ai.model === MODEL, "AI 服務設定好了", d.ai);
 check(d.wall && !d.wall.none && d.wall.facesChecked, "桌布看過了，也找過人臉", d.wall);
 const face = withFace ? d.wall.boxes[0] : null;
 if (withFace) check(d.wall.boxes.length === 1 && d.wall.faces.some((f) => f === "top-right" || f === "right"), "找到右上的人臉", d.wall);
 check(/Wallpaper look: face-wall\.jpg/.test(p.log().slice(mark)), "記錄裏寫了看桌布的結果");
-let text = await sheetText();
-check(text.includes("桌布：") && (!withFace || text.includes("有人臉，那裏不放組件")), "畫面上說桌布哪裏空、哪裏有人臉", text.slice(0, 300));
-check(text.includes("桌布本身不會送出去"), "說了送給 AI 的是什麼，桌布本身不送");
-
-// ── the first sentence: no plan in the first answer, so it asks again ──
-answers.push({ text: "我覺得你可以放一個時鐘，再放一個待辦清單。" });
-answers.push({ text: json(PLAN), tokens: 1500 });
-await click('#sheet [data-action="daiExample"]');
-check((await sheet()).text === "寫論文用的桌面，暗色、簡潔", "點例句就填進框裏");
-mark = p.log().length;
-await click('#sheet [data-action="daiAsk"]');
-check(await until("busy", async () => (await sheet())?.busy || (await sheet())?.plan), "按了「排桌面」，AI 在排");
-d = await until("the plan", async () => { const x = await sheet(); return x && x.plan && !x.busy ? x : null; }, 30000);
 check(asked.length === 2, "第一個回答裏沒有方案，自動再問了一次", asked.length);
 const first = asked[0].body;
 const sys = first.messages[0].content, user = first.messages[1].content;
@@ -137,19 +154,38 @@ if (withFace) check(/"faces":\["(top-right|right)"\]/.test(user), "告訴 AI 人
 check(!JSON.stringify(first).includes("data:image"), "模型看不了圖：沒有附桌布");
 check(asked[1].body.messages.at(-1).content.includes("FullWidget can't use that answer"), "再問時說了上一個回答哪裏不能用");
 check(d.plan.name === "論文模式" && d.plan.widgets.length === 5 && d.plan.widgets.every((w) => w.installed), "方案：5 個內建組件", d.plan.widgets.map((w) => w.widget));
-check(d.plan.dropped.includes("someone.bilibili"), "不存在的組件拿掉了，畫面上說了", d.plan.dropped);
+check(d.plan.dropped.includes("someone.bilibili"), "不存在的組件拿掉了", d.plan.dropped);
 check(d.plan.missing.length === 1 && d.plan.missing[0].what.startsWith("B 站粉絲數"), "缺的組件列出來", d.plan.missing);
 check(d.plan.theme?.id === "instrument" && d.plan.look.accentColor === "#7aa2f7", "主題和強調色", { theme: d.plan.theme, look: d.plan.look });
 check(d.tokens === 2300, "token 是兩次的總和", d.tokens);
 check(/Desk AI: answer 1 has no plan/.test(p.log().slice(mark)) && /Desk AI: planned '論文模式'/.test(p.log().slice(mark)), "記錄裏寫了");
-text = await sheetText();
-check(text.includes("論文模式") && text.includes("交給 AI 工坊做") && text.includes("someone.bilibili") && text.includes("強調色"), "畫面上有方案、缺的組件、拿掉的、主題的微調");
+// what the workshop shows: the conversation, the screen drawn small with the plan on it, the plan beside it
+let text = await shown();
+check(text.includes("寫論文用的桌面，暗色、簡潔") && text.includes("暗色的儀表主題"), "對話裏有說的話和 AI 的說明");
+check(text.includes("桌布：") && (!withFace || text.includes("有人臉，那裏不放組件")), "螢幕下面說桌布哪裏空、哪裏有人臉", text.slice(0, 300));
+check(text.includes("在工坊做") && text.includes("someone.bilibili") && text.includes("強調色") && text.includes("桌布本身不會送出去"), "旁邊有組件、缺的組件、拿掉的、主題的微調，和送給 AI 的是什麼");
+const mini = await until("the picture of the screen", () => ws.eval(`(() => { const w = document.getElementById('wall'); return w && !w.hidden && w.naturalWidth > 0 ? { cards: document.querySelectorAll('#cards .card').length, faces: document.querySelectorAll('#faces .face').length, src: w.src.slice(0, 22) } : null; })()`));
+check(mini.cards === 5 && mini.src === "data:image/png;base64," && mini.faces === (withFace ? 1 : 0), "中間畫著這個螢幕：桌布、人臉的框、5 個組件", mini);
+const miniOk = await ws.eval(`(() => { const s = document.getElementById('screen').getBoundingClientRect(); const cs = [...document.querySelectorAll('#cards .card')].map((c) => c.getBoundingClientRect());
+  const fs = [...document.querySelectorAll('#faces .face')].map((c) => c.getBoundingClientRect());
+  const inside = cs.every((c) => c.left >= s.left - 0.5 && c.top >= s.top - 0.5 && c.right <= s.right + 0.5 && c.bottom <= s.bottom + 0.5);
+  const clear = cs.every((c) => fs.every((f) => c.right <= f.left || f.right <= c.left || c.bottom <= f.top || f.bottom <= c.top));
+  return { inside, clear, ratio: Math.abs(s.width / s.height - D.area.w / D.area.h) < 0.02 }; })()`);
+check(miniOk.inside && miniOk.clear && miniOk.ratio, "小螢幕的比例對，組件都在裏面，不蓋人臉", miniOk);
+check(await ws.eval(`document.getElementById('b-install').textContent === "套用" && !document.getElementById('b-install').disabled && document.getElementById('b-submit').textContent === "在桌面上看看" && document.getElementById('b-undo').hidden`),
+  "上方是「在桌面上看看」和「套用」，沒有復原");
+// a widget on the screen and its row light up together
+await ws.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await ws.eval(`(() => { const r = document.querySelector('#cards .card[data-i="2"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`)) });
+await sleep(100);
+check(await ws.eval(`document.querySelector('#pane .prow[data-i="2"]').classList.contains('hot')`), "滑鼠移到小螢幕上的組件，旁邊那一行也亮起來");
 
 // ── over the screen ──
 const work = await cc.eval(`({ w: screen.availWidth, h: screen.availHeight })`);
 mark = p.log().length;
-await click('#sheet [data-action="daiLook"]');
+await mouse(ws, '#b-submit');
 let over = await p.page("desk.fullwidget.local", { timeout: 20000, ready: "document.querySelectorAll('.card').length === 5 && !!document.getElementById('say')" });
+check(/Workshop: out of the way/.test(p.log().slice(mark)), "工坊先讓開");
+check(await over.eval(`document.querySelector('#bar [data-id=back]').textContent.includes('回到 AI 工坊')`), "上面的按鈕是「回到 AI 工坊」");
 const cut = await over.eval(`[...document.querySelectorAll('#bar .what b, #bar .what small')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`);
 check(cut.length === 0 && (await over.eval(`document.getElementById('say').getBoundingClientRect().width >= 150`)), "上方的說明整句看得到，輸入框也夠寬", cut);
 const cardsOn = () => over.eval(`[...document.querySelectorAll('.card')].map((c) => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight, name: c.innerText }))`);
@@ -162,10 +198,7 @@ const layoutOk = (cards, what) => {
 };
 let cards = await cardsOn();
 layoutOk(cards, "蓋在螢幕上的 5 個組件");
-// the clock in the corner; the pomodoro would go under it, but that's where the face is: beside it instead
 if (withFace) check(Math.abs(cards[1].y - cards[0].y) < 2 && cards[1].x + cards[1].w <= cards[0].x, "番茄鐘本來在時鐘下面，那裏有臉，改到時鐘旁邊", { clock: cards[0], pomodoro: cards[1], face });
-check(await over.eval(`!!document.querySelector('#bar [data-id=apply]') && document.getElementById('say').placeholder.includes('時鐘大一點')`), "上面一條有「再說一句」的框和「套用」");
-check(/Control center: out of the way/.test(p.log().slice(mark)), "控制中心先讓開");
 const flipBefore = cards[0];
 
 // another sentence, typed over the screen
@@ -179,58 +212,75 @@ check(change.length === 4 && change[2].role === "assistant" && change[2].content
 over = await p.page("desk.fullwidget.local", { timeout: 20000, ready: "document.querySelectorAll('.card').length === 5 && !document.getElementById('bar').classList.contains('busy')" });
 await sleep(400);
 cards = await cardsOn();
-const flip = cards[0], todo = cards.find((c, i) => i === 2);
+const flip = cards[0], todo = cards[2];
 check(flip.w > flipBefore.w * 1.2, "時鐘大了", { before: flipBefore.w, now: flip.w });
 check(todo.x + todo.w / 2 > work.w / 2, "待辦到了右邊", todo);
 layoutOk(cards, "改了以後");
 await over.eval(`document.querySelector('#bar [data-id=back]').click(), true`);
-await p.waitLog(/Control center: back/, mark, 10000);
-d = await until("the sheet again", async () => { const x = await sheet(); return x && x.changes.length === 1 ? x : null; });
-check(d.request === "寫論文用的桌面，暗色、簡潔" && d.changes[0] === "時鐘大一點，待辦放右邊", "控制中心裏記著說過的兩句話", { request: d.request, changes: d.changes });
+await p.waitLog(/Workshop: back/, mark, 10000);
+d = await until("the workshop again", async () => { const x = await desk(); return x && x.changes.length === 1 ? x : null; });
+check(d.request === "寫論文用的桌面，暗色、簡潔" && d.changes[0] === "時鐘大一點，待辦放右邊", "工坊裏記著說過的兩句話", { request: d.request, changes: d.changes });
+text = await shown();
+check(text.includes("時鐘大一點，待辦放右邊"), "在螢幕上說的那句也在對話裏");
+const todoMini = await ws.eval(`(() => { const s = document.getElementById('screen').getBoundingClientRect(), c = document.querySelector('#cards .card[data-i="2"]').getBoundingClientRect(); return (c.left + c.width / 2 - s.left) / s.width; })()`);
+check(todoMini > 0.5, "小螢幕上的待辦也到了右邊", todoMini);
 
-// ── free mode: copy the prompt, paste the answer ──
-await click('#sheet [data-action="daiMode"][data-v="free"]');
-await cc.eval(`(() => { const i = document.querySelector('#sheet [data-dai="say"]'); i.value = "右上加一個天氣，用華氏"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-const restoreClip = saveClipboard();
-await click('#sheet [data-action="daiCopy"]');
-await sleep(600);
-const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
-restoreClip();
-check(copied.includes("WIDGETS") && copied.includes("The desktop so far") && copied.includes("右上加一個天氣，用華氏") && copied.includes('"fullwidget.todo"'),
-  "免費模式複製的提示詞：規則、資料、現在的方案和要改的話（測完剪貼簿放回原樣）", copied.slice(0, 200));
-check(!copied.includes(KEY), "提示詞裏沒有 key");
+// ── free mode: copy the prompt (only when the clipboard may be used), paste the answer ──
+const clip = process.env.FULLWIDGET_TEST_CLIPBOARD !== "0";
+await click(ws, '[data-a="mode"][data-v="free"]');
+await sleep(200);
+check(await ws.eval(`!!document.querySelector('#composer [data-a="deskCopy"]') && !!document.querySelector('#composer [data-a="deskPaste"]')`), "免費模式：下面是「複製提示詞」和「貼上回覆…」");
+if (clip) {
+  await ws.eval(`document.getElementById('desk-ask').focus()`);
+  await ws.insertText("右上加一個天氣，用華氏");
+  const restoreClip = saveClipboard();
+  await click(ws, '#composer [data-a="deskCopy"]');
+  await sleep(600);
+  const copied = execFileSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]).toString();
+  restoreClip();
+  check(copied.includes("WIDGETS") && copied.includes("The desktop so far") && copied.includes("右上加一個天氣，用華氏") && copied.includes('"fullwidget.todo"'),
+    "免費模式複製的提示詞：規則、資料、現在的方案和要改的話（測完剪貼簿放回原樣）", copied.slice(0, 200));
+  check(!copied.includes(KEY), "提示詞裏沒有 key");
+  check((await shown()).includes("提示詞已複製"), "對話裏說提示詞複製了，等著貼回覆");
+} else console.log("(skipped: copying the prompt, FULLWIDGET_TEST_CLIPBOARD=0)");
 const withWeather = { ...PLAN, widgets: [...PLAN.widgets.filter((w) => w.id !== "someone.bilibili"), { id: "fullwidget.weather", region: "top-right", settings: { unit: "°F", city: "台北", nonsense: 1 } }] };
-await cc.eval(`(() => { const t = document.querySelector('#sheet [data-dai="paste"]'); t.value = ${JSON.stringify(json(withWeather))}; t.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-await click('#sheet [data-action="daiPaste"]');
-d = await until("the pasted plan", async () => { const x = await sheet(); return x && x.plan.widgets.length === 6 ? x : null; });
+await click(ws, '#composer [data-a="deskPaste"]');
+await sleep(300);
+await ws.eval(`document.getElementById('paste-text').value = ${JSON.stringify(json(withWeather))}, true`);
+await click(ws, '#sheet [data-s="paste"]');
+d = await until("the pasted plan", async () => { const x = await desk(); return x && x.plan.widgets.length === 6 ? x : null; });
 const weather = d.plan.widgets.find((w) => w.widget === "fullwidget.weather");
-check(weather && weather.settings === 2 && d.changes.length === 2, "貼回來的方案多了天氣（單位用選項的名字「°F」也認得，城市；不存在的設定拿掉）", { weather, changes: d.changes, dropped: d.plan.dropped });
-await click('#sheet [data-action="daiMode"][data-v="api"]');
+check(weather && weather.settings === 2 && d.changes.length === (clip ? 2 : 1), "貼回來的方案多了天氣（單位用選項的名字「°F」也認得，城市；不存在的設定拿掉）", { weather, changes: d.changes, dropped: d.plan.dropped });
+check(await ws.eval(`document.querySelectorAll('#cards .card').length === 6 && !document.getElementById('sheet').classList.contains('show')`), "小螢幕上多了天氣，貼上的對話框關了");
+await click(ws, '[data-a="mode"][data-v="api"]');
 
 // ── the widget the AI wanted: made in the workshop, into the plan ──
-await click('#sheet [data-action="daiMake"]');
-const ws = await p.page("workshop.fullwidget.local", { ready: "typeof call === 'function' && !!S" });
-ws.call = (m, params) => ws.eval(`call(${JSON.stringify(m)}, ${JSON.stringify(params ?? null)})`);
-await sleep(500);
-check(await ws.eval(`document.querySelector('.start-card textarea')?.value.startsWith('B 站粉絲數')`), "工坊打開，AI 想要的組件的說明已經在框裏");
+await mouse(ws, '#pane [data-a="deskMake"]');
+await until("the start page for it", () => ws.eval(`document.querySelector('.start-card textarea')?.value.startsWith('B 站粉絲數')`));
+check(await ws.eval(`!!document.querySelector('.start-card .seg.what button.on[data-v="widget"]') && document.querySelector('.for-desk')?.textContent.includes('論文模式') && !!document.querySelector('.back-desk')`),
+  "工坊換到「做一個組件」，AI 想要的組件的說明已經在框裏，說了做好後放進哪個方案，也能回去");
 await ws.call("ws.new", { request: "B 站粉絲數：顯示我的 B 站粉絲有多少" });
 const fence = (name, lang, body) => "```" + lang + " " + name + "\n" + body + "\n```\n";
 await ws.call("ws.paste", { text: fence("widget.json", "json", `{ "id": "my.x", "name": "B 站粉絲", "version": "1.0.0", "entry": "index.html", "size": { "width": 220, "height": 120 } }`)
   + fence("index.html", "html", `<!doctype html><html><head><meta charset="utf-8"></head><body><div class="w-display">12,345</div></body></html>`) });
+await click(ws, '#drafts-btn');
+check(await ws.eval(`!!document.querySelector('#menu [data-a="deskBack"]') && !!document.querySelector('#menu [data-a="deskNew"]')`), "草稿選單裏有回到排桌面、排一個新的桌面");
+await click(ws, '#drafts-btn');
 mark = p.log().length;
 await ws.eval("install(true), true"); // the page's own 放上桌面, after its dialog
 await p.waitLog(/Workshop: draft \S+ installed as my\.\S+ .*into the desk '論文模式'/, mark, 15000);
 check(await until("the workshop's word", () => ws.eval(`document.getElementById('toast').textContent.includes('放進了「論文模式」')`)), "工坊說放進了哪個方案");
 const inst = { id: /installed as (my\.\S+) /.exec(p.log().slice(mark))[1] };
-d = await until("the made widget in the plan", async () => { const x = await sheet(); return x && x.plan.missing[0].state === "made" ? x : null; });
+d = await until("the made widget in the plan", async () => { const x = await desk(); return x && x.plan.missing[0].state === "made" ? x : null; });
 check(d.plan.widgets.length === 7 && d.plan.widgets.some((w) => w.widget === inst.id && w.asked === "bottom-right"), "做好的組件在方案裏 AI 安排的位置", d.plan.widgets.map((w) => [w.widget, w.asked]));
+check(await until("back on the desk", () => ws.eval(`!S.draft && document.querySelectorAll('#cards .card').length === 7`)), "回到排桌面，小螢幕上有 7 個組件");
 check((await cc.state()).instances.length === before.length, "現在的桌面上沒有多組件");
 
 const myThemeLook = (id) => { try { return JSON.parse(fs.readFileSync(path.join(p.dir, "themes", id, "theme.json"), "utf8")).appearance.accentColor; } catch { return null; } };
 
 // ── apply ──
 mark = p.log().length;
-await click('#sheet [data-action="daiApply"]');
+await mouse(ws, '#b-install');
 await p.waitLog(/Desk: applied '論文模式'/, mark, 20000);
 let st = await until("the new layout", async () => { const s = await cc.state(); return s.layouts.length === 2 && s.activeLayout ? s : null; });
 const lay = Object.fromEntries(st.layouts.map((l) => [l.name, l]));
@@ -247,49 +297,55 @@ const scr = await cc.eval(`({ dpr: devicePixelRatio, x: screen.availLeft, y: scr
 cards = added.map((i) => ({ name: i.widget, x: Math.round(i.x / scr.dpr - scr.x), y: Math.round(i.y / scr.dpr - scr.y), w: i.width, h: i.height }));
 layoutOk(cards, "套用後桌面上的 7 個組件");
 check(!fs.readdirSync(path.join(p.dir, "widgets", ".install"), { withFileTypes: true }).some((e) => e.name.startsWith("deskai-")), "暫存的資料夾清掉了");
+check(await ws.eval(`!D && document.getElementById('toast').textContent.includes('已套用「論文模式」') && !!document.querySelector('#toast .btn') && !!document.querySelector('.start-card .seg.what button.on[data-v="desk"]')`),
+  "工坊說套用了，有「切回原來的」，回到排整個桌面");
+mark = p.log().length;
+await click(ws, '#toast .btn');
+st = await until("switched back", async () => { const s = await cc.state(); return s.activeLayout === lay["原來的桌面"].id ? s : null; });
+check(!!st, "按「切回原來的」就切回去了");
 
 // ── what goes wrong ──
-await cc.call("layout.switch", { id: lay["原來的桌面"].id });
-await click('[data-action="deskStart"]');
-await click('#sheet [data-action="deskAiOpen"]');
-d = await until("a new go", async () => { const x = await sheet(); return x && x.token && !x.plan ? x : null; });
-await cc.eval(`(() => { const t = document.querySelector('#sheet [data-dai="text"]'); t.value = "整理一下"; t.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+await ws.eval(`document.getElementById('start-text').value = "整理一下", true`);
 // nothing usable, twice
 answers.push({ text: json({ widgets: [{ id: "made.up" }] }) }, { text: "對不起，我不知道。" });
-await click('#sheet [data-action="daiAsk"]');
-d = await until("the problem", async () => { const x = await sheet(); return x && !x.busy && x.problem ? x : null; }, 20000);
+await mouse(ws, '[data-a="desk"]');
+d = await until("the problem", async () => { const x = await desk(); return x && !x.busy && x.problem ? x : null; }, 20000);
 check(d.problem.includes("AI 的回答裏沒有能用的桌面") && !d.plan, "兩次都沒有能用的方案：說清楚，沒有方案", d.problem);
+check(await ws.eval(`document.getElementById('desk-ask').value === "整理一下" && document.getElementById('msgs').innerText.includes("AI 的回答裏沒有能用的桌面")`), "那句話放回框裏，對話裏說了為什麼");
 // a stopped answer
 answers.push({ text: json(PLAN) + "x".repeat(4000), slow: 60 });
-await click('#sheet [data-action="daiAsk"]');
-await until("streaming", async () => (await sheet())?.chars > 0, 10000);
-check(await cc.eval(`document.getElementById('dai-chars')?.textContent.includes('已收到')`), "一邊收一邊說收到多少字");
-await click('#sheet [data-action="daiStop"]');
-d = await until("stopped", async () => { const x = await sheet(); return x && !x.busy && x.problem ? x : null; });
+await mouse(ws, '#composer [data-a="deskSend"]');
+await until("streaming", async () => (await desk())?.chars > 0, 10000);
+check(await until("the count", () => ws.eval(`/\\d+/.test(document.getElementById('writing')?.innerText || "")`)), "一邊收一邊說收到多少字");
+await mouse(ws, '#composer [data-a="deskStop"]');
+d = await until("stopped", async () => { const x = await desk(); return x && !x.busy && x.problem ? x : null; });
 check(d.problem === "已停止。" && !d.plan, "停止了：沒有方案", d.problem);
 // a bad key
 answers.push({ status: 401, message: `Incorrect API key provided: ${KEY}` });
-await click('#sheet [data-action="daiAsk"]');
-d = await until("the key problem", async () => { const x = await sheet(); return x && !x.busy && x.problem ? x : null; });
+await click(ws, '#composer [data-a="deskSend"]');
+d = await until("the key problem", async () => { const x = await desk(); return x && !x.busy && x.problem ? x : null; });
 check(/key/i.test(d.problem) && !d.problem.includes(KEY) && d.problem.includes("••••••"), "key 錯時說清楚，訊息裏的 key 換成了 ••••••", d.problem);
 // English
 await cc.call("app.language", { lang: "en" });
-await cc.eval(`closeSheet(), true`);
+await click(ws, '#drafts-btn');
+await click(ws, '#menu [data-a="deskNew"]');
+await sleep(400);
+const cjkIn = async () => (await ws.eval(`document.querySelector('header').innerText + "\\n" + document.getElementById('main').innerText`)).match(/[㐀-鿿＀-￯]+/g);
+check(!(await cjkIn()), "英文的「排整個桌面」沒有剩下中文", await cjkIn());
+answers.push({ status: 401, message: "bad key" });
+await ws.eval(`document.getElementById('start-text').value = "a desk for writing", true`);
+await click(ws, '[data-a="desk"]');
+await until("the English go", async () => { const x = await desk(); return x && !x.busy && x.problem ? x : null; });
 await sleep(300);
-await click('[data-action="deskStart"]');
-await click('#sheet [data-action="deskAiOpen"]');
-await until("again, in English", async () => { const x = await sheet(); return x && x.token && !x.loading ? x : null; });
-await sleep(300);
-text = await sheetText();
-const cjk = text.match(/[\u3400-\u9fff\uff00-\uffef]+/g);
-check(!cjk, "英文的畫面沒有剩下中文", cjk);
+check(!(await cjkIn()), "英文的排桌面畫面（對話、螢幕、方案）沒有剩下中文", await cjkIn());
 await cc.call("app.language", { lang: "zh-TW" });
-// closing the sheet: the go is gone, its folder too
-const token = (await sheet()).token;
-await cc.eval(`closeSheet(), true`);
+// a new desk from the menu: this go is gone, its folder too
+const token = (await desk()).token;
+await click(ws, '#drafts-btn');
+await click(ws, '#menu [data-a="deskNew"]');
 await sleep(500);
-const gone = await cc.eval(`call("deskAi.screen", { token: ${JSON.stringify(token)} }).then(() => "", (e) => e.message)`);
-check(gone.length > 0, "關掉畫面後這一次就沒了", gone);
+const gone = await ws.eval(`call("ws.deskScreen", { token: ${JSON.stringify(token)} }).then(() => "", (e) => e.message)`);
+check(gone.length > 0 && !(await desk()), "「排一個新的桌面」後，上一次就沒了", gone);
 check(!fs.readdirSync(path.join(p.dir, "widgets", ".install"), { withFileTypes: true }).some((e) => e.name.startsWith("deskai-")), "它的暫存資料夾也清掉了");
 
 // ── the key is nowhere in plain text ──

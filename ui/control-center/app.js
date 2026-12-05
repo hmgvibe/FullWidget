@@ -82,9 +82,6 @@ if (host) {
       render();
       if (ui.page === "market") { market = null; loadMarket(false); } // the host just read the list: show what it found
       if (msg.d === "create" && !sheet) openSheet("create", {});
-    } else if (msg.ev === "deskAi") {
-      // "排整個桌面" in the AI workshop: the sentence comes with it, and the AI is asked at once when it can be
-      openDeskAi(null, String(msg.d?.text || ""), !!msg.d?.free);
     } else if (msg.ev === "install") {
       if (sheet && sheet.kind === "install" && sheet.data.token !== msg.d.token) api("package.cancel", { token: sheet.data.token });
       openSheet("install", msg.d);
@@ -96,14 +93,9 @@ if (host) {
       const was = sheet && sheet.kind === "deskImport" ? sheet.data : null;
       if (was && was.token !== msg.d.token) call("desk.cancel", { token: was.token }).catch(() => {});
       openSheet("deskImport", { ...msg.d, useWallpaper: was && was.token === msg.d.token ? was.useWallpaper : false });
-    } else if (msg.ev === "deskAi") {
-      takeDeskAi(msg.d);
-    } else if (msg.ev === "deskAiProgress") {
-      const d = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-      if (d && d.token === msg.d.token && d.busy) { d.chars = msg.d.chars; const el = $("dai-chars"); if (el) el.textContent = t("AI 正在排…已收到 {n} 字", { n: msg.d.chars }); }
     } else if (msg.ev === "deskAction") {
       // the buttons over the screen: apply from there, or just come back
-      if (msg.d === "apply") { if (sheet && sheet.kind === "deskAi") applyDeskAi(); else applyDesk(); }
+      if (msg.d === "apply") applyDesk();
     } else if (msg.ev === "installError") {
       openSheet("error", msg.d);
     } else if (msg.ev === "consent") {
@@ -370,7 +362,7 @@ function sheetDeskStart() {
       <div class="dx-start">
         <button class="dx-choice wide" data-action="deskAiOpen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6zM18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8zM5.5 15l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>
-          <b>${t("用一句話排桌面")}</b><small>${t("說想要什麼樣的桌面，AI 挑組件和主題，FullWidget 看著你的桌布排好，不擋人臉。先看看再套用。")}</small></button>
+          <b>${t("用一句話排桌面")}</b><small>${t("在 AI 工坊裏說想要什麼樣的桌面，AI 挑組件和主題，FullWidget 看著你的桌布排好，不擋人臉。先看看再套用。")}</small></button>
         <button class="dx-choice" data-action="sheetDeskExportOpen" data-id="">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 19h14"/></svg>
           <b>${t("匯出這個桌面")}</b><small>${t("組件、位置、主題，可以附上桌布。便籤、待辦的內容不會帶出去。")}</small></button>
@@ -529,262 +521,6 @@ function applyDesk() {
     toast(t("已套用「{name}」{extra}", { name: r.name, extra }), t("切回原來的"), () => api("layout.switch", { id: r.before }));
   }).catch(() => {});
 }
-
-// ───────────────────────── one sentence, a whole desk (App.DeskAi.cs) ─────────────────────────
-
-const DAI_EXAMPLES = ["寫論文用的桌面，暗色、簡潔", "賽博朋克風的遊戲桌面", "給長輩用，字大、只要時間天氣"];
-const REGION_NAMES = { "top-left": "左上", top: "上面中間", "top-right": "右上", left: "左邊中間", center: "正中間", right: "右邊中間",
-  "bottom-left": "左下", bottom: "下面中間", "bottom-right": "右下" };
-const regionName = (r) => t(REGION_NAMES[r] || r);
-const LOOK_NAMES = { accentColor: "強調色", background: "卡片顏色", textColor: "文字顏色", backgroundOpacity: "卡片不透明度", fontScale: "字的大小",
-  radius: "圓角", padding: "內距", style: "樣式", shadow: "陰影" };
-
-/** Starts a go (or again): the host looks at the screen's wallpaper meanwhile. */
-function openDeskAi(screen, said, free) {
-  const was = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  if (was && was.busy && said) return; // already asking: the answer on its way isn't thrown away
-  const text = said || (was ? was.text : "");
-  openSheet("deskAi", { loading: true, text });
-  call("deskAi.start", { screen: screen || (was && was.screen) || null })
-    .then((r) => {
-      if (!(sheet && sheet.kind === "deskAi")) return;
-      const mode = r.ai.ready && !free ? "api" : "free";
-      openSheet("deskAi", { ...r, mode, text, say: "", paste: "" });
-      if (said && mode === "api") deskAiAsk();
-    })
-    .catch((e) => { sheet = null; renderSheet(); toast(t("沒有成功：{msg}", { msg: e.message })); });
-}
-
-/** What the host says about the go (after each change): what the user typed here stays. */
-function takeDeskAi(info) {
-  const was = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  if (!was || !was.token || was.token !== info.token) return;
-  sheet.data = { ...info, mode: was.mode, text: was.text, say: was.say, paste: was.paste, problem: was.problem, installing: false };
-  renderSheet();
-}
-
-/** The wallpaper in a sentence: where it's calm, where faces are. */
-function deskAiWall(w) {
-  if (!w || w.none) return t(w && w.file ? "讀不懂這張桌布，AI 照一般的習慣排。" : "桌布是純色、幻燈片或 Windows 聚焦，沒有圖片可看；AI 照一般的習慣排。");
-  const parts = [];
-  // most of it calm: said so, rather than listing six places
-  if (w.calm.length >= 5) parts.push(t("大部分地方比較空"));
-  else if (w.calm.length) parts.push(t("{list}比較空", { list: list(w.calm.map(regionName)) }));
-  if (w.busy.length) parts.push(t("{list}比較熱鬧", { list: list(w.busy.map(regionName)) }));
-  if (w.faces && w.faces.length) parts.push(t("{list}有人臉，那裏不放組件", { list: list(w.faces.map(regionName)) }));
-  else if (w.facesChecked) parts.push(t("沒有人臉"));
-  else parts.push(t("這台電腦不能找人臉"));
-  return t("桌布：") + parts.join(t("；")) + t("。");
-}
-
-const swatch = (c) => `<span class="dai-swatch" style="background:${esc(c)}"></span><span class="num">${esc(c)}</span>`;
-
-function sheetDeskAi(d) {
-  if (d.loading) {
-    return `<div class="sheet-head"><div><h2 id="sheet-title">${t("用一句話排桌面")}</h2><div class="meta">${t("正在看桌布…")}</div></div></div>
-      <div class="sheet-body"><div class="dai-wait"><span class="dai-dot"></span></div></div>
-      <div class="sheet-foot"><span class="file"></span><button class="btn quiet" data-action="sheetCancel">${t("取消")}</button></div>`;
-  }
-  const p = d.plan;
-  const screens = deskScreenSelect(d.screens, d.screen, "daiScreen");
-  const api = d.mode === "api";
-  const provider = d.ai.provider ? [t(d.ai.provider), d.ai.model].filter(Boolean).join(" · ") : "";
-  const modeSeg = `<div class="seg" data-key="dai-mode"><span class="seg-mark"></span>
-      <button data-action="daiMode" data-v="api" class="${api ? "on" : ""}">${t("用 AI 服務")}</button>
-      <button data-action="daiMode" data-v="free" class="${api ? "" : "on"}">${t("免費模式：複製給 AI")}</button></div>`;
-  const status = d.busy ? `<div class="dai-busy"><span class="dai-dot"></span><span id="dai-chars">${d.chars ? t("AI 正在排…已收到 {n} 字", { n: d.chars }) : t("AI 正在排…")}</span>
-      <button class="btn small quiet" data-action="daiStop">${t("停止")}</button></div>` : "";
-  const problem = d.problem || (d.busy ? null : d.error);
-  const err = problem ? `<p class="sheet-error">${esc(problem)}</p>` : "";
-  // the API needs a service and a key; free mode works with any AI chat
-  const apiHint = api && !d.ai.ready ? `<p class="fine warn">${t("還沒設定 AI 服務：到設定 → AI 工坊選服務、填 key，或者改用免費模式。")}
-      <button class="link" data-action="daiSettings">${t("打開設定")}</button></p>` : "";
-  const freeSteps = `<ol class="dai-steps">
-      <li><span>${t("複製提示詞，貼到任何 AI 聊天（DeepSeek、通義、Kimi……）")}</span><button class="btn small" data-action="daiCopy"${d.busy ? " disabled" : ""}>${t("複製提示詞")}</button></li>
-      <li><span>${t("把 AI 回覆的整段貼到這裏")}</span></li></ol>
-    <textarea class="area dai-paste" data-dai="paste" placeholder="${esc(t("貼上 AI 的回覆（裏面有一段 JSON）"))}" spellcheck="false">${esc(d.paste || "")}</textarea>
-    <div class="dai-row-end"><button class="btn small primary" data-action="daiPaste"${d.busy ? " disabled" : ""}>${t("讀取回覆")}</button></div>`;
-  const sent = t("會送給 AI：你說的話、可用的組件和主題、螢幕大小、桌布分析的結果（哪裏空、哪裏有人臉）。");
-  const pictureNote = api && d.ai.picture ? t("這個模型能看圖，也會附上一張縮小的桌布（設定 → AI 工坊可以關掉）。") : t("桌布本身不會送出去。");
-
-  if (!p) {
-    return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${t("用一句話排桌面")}</h2>
-        <div class="meta">${t("說想要什麼樣的桌面，AI 挑組件和主題，FullWidget 看著你的桌布排好")}</div></div></div>
-      <div class="sheet-body dx dai">
-        ${screens ? `<div class="dx-picks">${screens}</div>` : ""}
-        <textarea class="area dai-text" data-dai="text" maxlength="600" placeholder="${esc(t("例如：寫論文用的桌面，暗色、簡潔"))}" spellcheck="false" autofocus${d.busy ? " disabled" : ""}>${esc(d.text || "")}</textarea>
-        <div class="dai-chips">${DAI_EXAMPLES.map((x) => `<button class="chip" data-action="daiExample" data-v="${esc(t(x))}"${d.busy ? " disabled" : ""}>${esc(t(x))}</button>`).join("")}</div>
-        <p class="dx-line dai-wall">${esc(deskAiWall(d.wall))}${d.wall && d.wall.accent ? ` <span class="dai-accent">${t("建議的強調色")} ${swatch(d.wall.accent)}</span>` : ""}</p>
-        <div class="group-title">${t("怎麼問 AI")}</div>
-        ${modeSeg}
-        ${api ? (provider ? `<p class="fine">${esc(provider)}</p>` : "") + apiHint : freeSteps}
-        ${status}${err}
-        <p class="fine">${sent}${pictureNote}</p>
-      </div>
-      <div class="sheet-foot"><span class="file"></span>
-        <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
-        ${api ? `<button class="btn primary" data-action="daiAsk"${d.busy || !d.ai.ready ? " disabled" : ""}>${t("排桌面")}</button>` : ""}</div>`;
-  }
-
-  // the plan: its widgets, the ones it wanted that don't exist, the theme, and another sentence
-  const can = p.widgets.filter((w) => !w.installed && w.can);
-  const rows = p.widgets.map((w, i) => {
-    const state = w.installed ? `<span class="dx-state ok">${t("已安裝")}</span>`
-      : w.can ? `<span class="dx-state">${t("市場")}</span>` : `<span class="dx-state off">${t("找不到")}</span>`;
-    const perms = !w.installed && w.can ? `<div class="dx-perms">${w.permissions.length ? t("需要：") + list(w.permissions.map((q) => `<span class="nb">${esc(permName(q))}</span>`)) : t("不需要任何權限")}</div>` : "";
-    const where = w.region === w.asked ? regionName(w.region) : t("{now}（{asked}放不下）", { now: regionName(w.region), asked: regionName(w.asked) });
-    const size = w.size === "l" ? t("大") : w.size === "s" ? t("小") : "";
-    return `<li data-key="dai-w-${i}"><div class="dx-row">${tile(w)}<div class="dx-name"><b>${esc(w.name)}</b>
-        <small>${esc(where)}${size ? " · " + esc(size) : ""}${w.settings ? " · " + t("{n} 項設定", { n: w.settings }) : ""}</small>${perms}</div>${state}</div></li>`;
-  }).join("");
-  const missing = p.missing.map((m) => {
-    const btn = m.state === "made" ? `<span class="dx-state ok">${t("做好了：{name}", { name: esc(m.made) })}</span>`
-      : `<button class="btn small${m.state === "sent" ? " quiet" : ""}" data-action="daiMake" data-v="${esc(m.key)}">${t(m.state === "sent" ? "回到工坊" : "交給 AI 工坊做")}</button>`;
-    return `<li data-key="dai-m-${esc(m.key)}"><div class="dx-row"><span class="tile"><span class="letter">＋</span></span><div class="dx-name dai-what"><b>${esc(m.what)}</b>
-        ${m.region ? `<small>${esc(regionName(m.region))}</small>` : ""}</div>${btn}</div></li>`;
-  }).join("");
-  const look = Object.entries(p.look || {}).map(([k, v]) => {
-    const name = t(LOOK_NAMES[k] || k);
-    if (/color$/i.test(k) || k === "background") return `${name} ${swatch(v)}`;
-    if (k === "fontScale" || k === "backgroundOpacity") return `${name} <span class="num">${Math.round(v * 100)}%</span>`;
-    if (k === "style") return name + t(v === "frosted" ? "：毛玻璃" : "：透明");
-    if (k === "shadow") return name + t(v ? "：開" : "：關");
-    return `${name} <span class="num">${esc(v)}</span>`;
-  });
-  const th = p.theme;
-  const themeLine = th ? (th.market ? t("主題「{name}」，套用時從 FullWidget 市場安裝", { name: esc(th.name) }) : t("主題「{name}」", { name: esc(th.name) })) : t("用你現在的主題");
-  const asked = [d.request, ...(d.changes || [])].filter(Boolean);
-  const meta = [t("{n} 個組件", { n: p.widgets.length }), d.tokens ? t("用了 {n} token", { n: d.tokens.toLocaleString() }) : ""].filter(Boolean).join(" · ");
-  return `<div class="sheet-head"><div style="min-width:0"><h2 id="sheet-title">${esc(p.name)}</h2><div class="meta">${meta}</div></div></div>
-    <div class="sheet-body dx dai">
-      ${asked.length ? `<div class="dai-said">${asked.map((x) => `<span class="dai-quote">${esc(x)}</span>`).join("")}</div>` : ""}
-      ${p.note ? `<p class="desc">${esc(p.note)}</p>` : ""}
-      ${screens ? `<div class="dx-picks">${screens}</div>` : ""}
-      <p class="fine dai-wall">${esc(deskAiWall(d.wall))}</p>
-      <div class="group-title">${t("組件")}</div>
-      <ul class="dx-list">${rows}</ul>
-      ${can.length ? `<div class="dx-install"><button class="btn small primary" data-action="daiInstall"${d.installing ? " disabled" : ""}>${d.installing ? t("安裝中…") : t("安裝缺的 {n} 個組件", { n: can.length })}</button>
-        <span>${t("照上面列出的權限安裝；不裝的話，套用時會略過它們。")}</span></div>` : ""}
-      ${p.crowded ? `<p class="fine warn">${t("螢幕放不下全部，有 {n} 個組件疊在一起，套用後可以在排列模式裏挪開。", { n: p.crowded })}</p>` : ""}
-      ${missing ? `<div class="group-title">${t("AI 想要、但還沒有的組件")}</div><ul class="dx-list">${missing}</ul>
-        <p class="fine">${t("在 AI 工坊做好、按「放上桌面」後，它會放進這個方案裏 AI 安排的位置。")}</p>` : ""}
-      ${p.dropped && p.dropped.length ? `<p class="fine">${t("AI 提到、但用不了的已經拿掉：{list}", { list: esc(list(p.dropped)) })}</p>` : ""}
-      <div class="group-title">${t("主題")}</div>
-      <p class="dx-line">${themeLine}${look.length ? `<span class="dai-look">${list(look)}</span>` : ""}</p>
-      <div class="group-title">${t("再說一句來改")}</div>
-      ${modeSeg}
-      ${api ? `${apiHint}<div class="dai-say"><input class="field wide" data-dai="say" maxlength="300" value="${esc(d.say || "")}" placeholder="${esc(t("例如：時鐘大一點、待辦放左邊"))}" autocomplete="off" spellcheck="false"${d.busy ? " disabled" : ""}>
-        <button class="btn" data-action="daiAsk"${d.busy || !d.ai.ready ? " disabled" : ""}>${t("改")}</button></div>`
-        : `<input class="field wide dai-free-say" data-dai="say" maxlength="300" value="${esc(d.say || "")}" placeholder="${esc(t("例如：時鐘大一點、待辦放左邊"))}" autocomplete="off" spellcheck="false">${freeSteps}`}
-      ${status}${err}
-      <p class="fine">${t("套用會存成新的佈局方案並切過去；現在的桌面留在「{name}」，隨時可以切回來。", { name: esc(d.before) })}</p>
-    </div>
-    <div class="sheet-foot"><button class="btn quiet" data-action="daiRestart"${d.busy ? " disabled" : ""}>${t("重新開始")}</button><span class="file"></span>
-      <button class="btn quiet" data-action="sheetCancel">${t("取消")}</button>
-      <button class="btn" data-action="daiLook"${d.busy ? " disabled" : ""}>${t("在桌面上看看")}</button>
-      <button class="btn primary" data-action="daiApply"${d.busy || !p.widgets.some((w) => w.installed) ? " disabled" : ""}>${t("套用")}</button></div>`;
-}
-
-/** The AI service is asked (the first sentence, or a change): the plan comes back laid out. */
-function deskAiAsk() {
-  const d = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  if (!d || d.busy || !d.token) return;
-  const text = String((d.plan ? d.say : d.text) || "").trim();
-  if (!text) { d.problem = t(d.plan ? "先說要改什麼" : "先說說想要什麼樣的桌面"); return renderSheet(); }
-  Object.assign(d, { busy: true, chars: 0, problem: null, error: null });
-  renderSheet();
-  call("deskAi.ask", { token: d.token, text })
-    .then((r) => { if (sheet && sheet.kind === "deskAi" && sheet.data.token === r.token) { sheet.data.say = ""; takeDeskAi(r); } })
-    .catch((e) => { if (sheet && sheet.kind === "deskAi" && sheet.data.token === d.token) { Object.assign(sheet.data, { busy: false, problem: e.message }); renderSheet(); } });
-}
-
-function applyDeskAi() {
-  const d = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  if (!d || !d.plan) return;
-  sheet = null; // answered: closing must not cancel it
-  renderSheet();
-  api("desk.apply", { token: d.token, screen: d.screen, wallpaper: false }).then((r) => {
-    const extra = r.skipped ? t("（{n} 個沒裝的組件略過了）", { n: r.skipped }) : "";
-    toast(t("已套用「{name}」{extra}", { name: r.name, extra }), t("切回原來的"), () => api("layout.switch", { id: r.before }));
-  }).catch(() => {});
-}
-
-/** The sheet's own clicks; true when it was one of them. */
-function deskAiAction(act, a) {
-  if (act === "deskAiOpen") { openDeskAi(null); return true; }
-  const d = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  if (!d || !act.startsWith("dai")) return false;
-  switch (act) {
-    case "daiExample": {
-      d.text = a.dataset.v;
-      d.problem = null;
-      renderSheet();
-      const box = document.querySelector(".dai-text");
-      if (box) box.focus();
-      break;
-    }
-    case "daiMode": d.mode = a.dataset.v; d.problem = null; renderSheet(); break;
-    case "daiSettings": closeSheet(); go("settings"); break;
-    case "daiAsk": deskAiAsk(); break;
-    case "daiStop": call("deskAi.stop", { token: d.token }).catch(() => {}); break;
-    case "daiCopy": {
-      const text = String((d.plan ? d.say : d.text) || "").trim();
-      if (!text) { d.problem = t(d.plan ? "先說要改什麼" : "先說說想要什麼樣的桌面"); renderSheet(); break; }
-      d.problem = null;
-      call("deskAi.copy", { token: d.token, text })
-        .then(() => { renderSheet(); toast(t("已複製提示詞，貼到 AI 聊天裏")); })
-        .catch((e) => { d.problem = e.message; renderSheet(); });
-      break;
-    }
-    case "daiPaste": {
-      const text = String(d.paste || "").trim();
-      if (!text) { d.problem = t("先把 AI 的回覆貼進來"); renderSheet(); break; }
-      call("deskAi.paste", { token: d.token, text })
-        .then((r) => { if (sheet && sheet.data === d) { d.paste = ""; d.say = ""; d.problem = null; takeDeskAi(r); } })
-        .catch((e) => { d.problem = e.message; renderSheet(); });
-      break;
-    }
-    case "daiInstall":
-      d.installing = true;
-      renderSheet();
-      call("desk.installWidgets", { token: d.token, screen: d.screen })
-        .then((r) => {
-          if (r.failed.length) toast(t("沒裝上：{list}", { list: list(r.failed) }));
-          else if (r.installed.length) toast(t("已安裝 {n} 個組件", { n: r.installed.length }));
-        })
-        .catch((e) => { toast(t("沒有成功：{msg}", { msg: e.message })); if (sheet && sheet.data === d) { d.installing = false; renderSheet(); } });
-      break;
-    case "daiMake": api("deskAi.make", { token: d.token, key: a.dataset.v }); break;
-    case "daiLook": api("desk.look", { token: d.token, screen: d.screen, wallpaper: false }); break;
-    case "daiApply": applyDeskAi(); break;
-    case "daiRestart": openDeskAi(d.screen); break;
-    default: return false;
-  }
-  return true;
-}
-
-/** Typing in the sheet is kept, so drawing it again doesn't lose it; another screen lays it out again. */
-function onDeskAiField(e) {
-  const d = sheet && sheet.kind === "deskAi" ? sheet.data : null;
-  const el = e.target;
-  if (!d || !el || !el.dataset) return;
-  if (el.dataset.dai) {
-    d[el.dataset.dai] = el.value;
-    if (d.problem) { d.problem = null; const er = document.querySelector("#sheet .sheet-error"); if (er) er.remove(); }
-    return;
-  }
-  if (el.dataset.desk === "daiScreen" && e.type === "change") {
-    d.screen = el.value;
-    call("deskAi.screen", { token: d.token, screen: el.value }).then(takeDeskAi).catch(() => {});
-  }
-}
-$("sheet").addEventListener("input", onDeskAiField);
-$("sheet").addEventListener("change", onDeskAiField);
-$("sheet").addEventListener("keydown", (e) => {
-  // Enter in the box for another sentence asks; Ctrl+Enter in the first one does
-  if (!sheet || sheet.kind !== "deskAi" || sheet.data.mode !== "api" || e.key !== "Enter") return;
-  if (e.target.dataset.dai === "say" || (e.ctrlKey && e.target.dataset.dai === "text")) { e.preventDefault(); deskAiAsk(); }
-});
 
 /** A desk on the market: its picture, what's in it, and a look before anything changes. */
 function deskMarketCard(dk, n) {
@@ -2095,8 +1831,9 @@ function onAction(a) {
   const id = ui.sel;
   const inst = S && S.instances.find((i) => i.id === id);
   if (a.dataset.action.startsWith("sheet")) return onSheetAction(a);
-  if (deskAiAction(a.dataset.action, a)) return;
   switch (a.dataset.action) {
+    // one sentence, a whole desk: arranged in the AI workshop (App.DeskAi.cs)
+    case "deskAiOpen": closeSheet(); call("workshop.desk").catch(() => {}); break;
     case "goto": go(a.dataset.page); break;
     case "cat":
       ui.cat = a.dataset.cat || null;
@@ -2309,7 +2046,6 @@ function closeSheet() {
   if (sheet && sheet.kind === "install") api("package.cancel", { token: sheet.data.token }).catch(() => {});
   if (sheet && sheet.kind === "themeInstall") call("theme.cancelPending", { token: sheet.data.token }).catch(() => {});
   if (sheet && sheet.kind === "deskImport") call("desk.cancel", { token: sheet.data.token }).catch(() => {});
-  if (sheet && sheet.kind === "deskAi" && sheet.data.token) call("desk.cancel", { token: sheet.data.token }).catch(() => {});
   // a preview starting empty: asked once, the button in Settings stays
   if (sheet && sheet.kind === "restore" && sheet.data.fromStable) call("preview.answered").catch(() => {});
   sheet = null;
@@ -2318,7 +2054,7 @@ function closeSheet() {
 
 const SHEETS = { install: sheetInstall, allow: sheetAllow, create: sheetCreate, error: sheetError, pluginNew: sheetPluginNew, pluginAllow: sheetPluginAllow, pluginGet: sheetPluginGet,
   layoutNew: sheetLayoutNew, layoutManage: sheetLayoutManage, restore: sheetRestore, themeSaveAs: sheetThemeSaveAs, themeInstall: sheetThemeInstall,
-  deskStart: sheetDeskStart, deskExport: sheetDeskExport, deskImport: sheetDeskImport, deskAi: sheetDeskAi };
+  deskStart: sheetDeskStart, deskExport: sheetDeskExport, deskImport: sheetDeskImport };
 
 /** Restoring a backup: what it holds, and that it replaces what's here. A preview copying the
     stable FullWidget's data (fromStable) gets the same facts with its own words. */
@@ -2596,7 +2332,7 @@ $("sheet").addEventListener("mousedown", (e) => { if (e.target === e.currentTarg
 // the export and import sheets keep what's chosen in their data, and read the host again when the
 // desktop or the screen changes
 function onDeskField(e) {
-  if (!sheet || sheet.kind === "deskAi") return;
+  if (!sheet) return;
   const el = e.target;
   const d = sheet.data;
   if (el.dataset.deskSet !== undefined) {

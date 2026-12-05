@@ -523,7 +523,13 @@ sealed partial class App
 
     bool deskWallpaperShown;
 
-    /// Shows the desk over the screen it would go on; the control center steps aside meanwhile.
+    /// The window that stepped aside for the desk over the screen, and gets its buttons: the
+    /// control center (a .fwdesk, the market's) or the AI workshop (the AI's desk).
+    enum DeskSide { None, ControlCenter, Workshop }
+    DeskSide deskAside;
+    string? deskShown; // the token of the desk over the screen
+
+    /// Shows the desk over the screen it would go on; the window it came from steps aside meanwhile.
     public async Task LookAtDeskAsync(string token, string? screen, bool wallpaper)
     {
         var d = Pending(token);
@@ -547,25 +553,34 @@ sealed partial class App
             mode = "overlay", width = Math.Round(wa.Width / k, 1), height = Math.Round(wa.Height / k, 1), locale = Strings.Lang,
             wallpaper = deskWallpaperShown, fit = d.Desk.Wallpaper?.Fit ?? "fill",
             banner = new { title = Strings.DeskLookTitle(d.Desk.Name), text = ai ? Strings.DeskAiLookText : Strings.DeskLookText },
-            bar = new { apply = Strings.DeskApply, back = Strings.DeskBack },
+            bar = new { apply = Strings.DeskApply, back = ai ? Strings.DeskBackToWorkshop : Strings.DeskBack },
             say = deskOverlay.Typing ? new { hint = Strings.DeskAiSayHint, button = Strings.DeskAiSay } : null,
             items = await DeskCards(d.Desk, rects, d, deskOverlay),
         };
-        controlCenter?.StepAside(true);
+        deskShown = token;
+        if (ai && workshop is { IsDisposed: false } ws) { ws.StepAside(true); deskAside = DeskSide.Workshop; }
+        else { controlCenter?.StepAside(true); deskAside = DeskSide.ControlCenter; }
         await deskOverlay.ShowOverAsync(wa, show);
     }
 
-    /// The overlay's buttons: back to the control center, or apply from there.
+    /// The overlay's buttons: back to the window it came from, or apply from there.
     void OnDeskOverlay(string action)
     {
+        bool ai = deskAside == DeskSide.Workshop;
         HideDeskOverlay();
-        controlCenter?.Post("deskAction", action);
+        if (ai) workshop?.Tell("deskAction", action);
+        else controlCenter?.Post("deskAction", action);
     }
 
+    /// The overlay goes, and the window that stepped aside for it comes back.
     void HideDeskOverlay()
     {
         deskOverlay?.Hide();
-        controlCenter?.StepAside(false);
+        var side = deskAside;
+        deskAside = DeskSide.None;
+        deskShown = null;
+        if (side == DeskSide.Workshop) workshop?.StepAside(false);
+        else if (side == DeskSide.ControlCenter) controlCenter?.StepAside(false);
     }
 
     /// The page the desk's wallpaper comes from, in the browser (the address from the desk itself).
@@ -577,7 +592,7 @@ sealed partial class App
 
     public void CancelDesk(string token)
     {
-        HideDeskOverlay();
+        if (deskShown == token) HideDeskOverlay();
         if (pendingDesks.Remove(token, out var d)) Desks.Drop(d);
         if (deskAi is { } ai && ai.Desk.Token == token)
         {

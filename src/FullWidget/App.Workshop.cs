@@ -17,7 +17,13 @@ sealed partial class App
         if (workshop == null || workshop.IsDisposed)
         {
             workshop = new WorkshopWindow(this);
-            workshop.FormClosed += (_, _) => { workshop = null; Trim.Soon(); };
+            workshop.FormClosed += (_, _) =>
+            {
+                workshop = null;
+                // the desk the AI was arranging there goes with it
+                if (deskAi is { } s) CancelDesk(s.Desk.Token);
+                Trim.Soon();
+            };
             workshop.Show();
         }
         else
@@ -28,15 +34,9 @@ sealed partial class App
         return workshop;
     }
 
-    /// "排整個桌面" from the workshop: the control center's "用一句話排桌面", with the sentence, asked at
-    /// once (in free mode, as picked in the workshop: the prompt to copy is ready instead).
-    public void ArrangeDeskWithAi(string text, bool free)
-    {
-        text = text.Trim();
-        if (text.Length > 600) text = text[..600];
-        OpenControlCenter();
-        controlCenter?.Post("deskAi", new { text, free });
-    }
+    /// "用一句話排桌面" (the control center's 桌面方案…): the workshop, on "排整個桌面" (or the desk
+    /// being arranged there).
+    public void OpenDeskInWorkshop() => ShowWorkshop().StartDesk();
 
     /// "用 AI 做組件": the workshop, with what the user asked for already in the box.
     public void OpenWorkshop(string? request = null) => ShowWorkshop().Start(request, null);

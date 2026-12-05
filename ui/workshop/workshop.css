@@ -211,6 +211,80 @@ button.del:hover { color: var(--danger); background: rgba(255, 123, 110, 0.1); }
 button.del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .menu .menu-row button.del { width: 30px; padding: 0; justify-content: center; }
 
+
+/* the start: back to the desk being arranged, and where a widget made for it goes */
+.back-desk { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 -2px -4px; padding: 3px 8px 3px 4px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--accent); font-size: 13px; }
+.back-desk:hover { background: var(--accent-soft); }
+.back-desk svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.start-card p.for-desk { padding: 8px 12px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font-size: 12.5px; }
+
+/* 排整個桌面: the screen drawn small, the plan beside it */
+.msg b { font-weight: 600; color: var(--fg); }
+.bar-title { font-size: 12.5px; color: var(--muted); }
+#desk-stage { flex: 1; min-height: 0; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.025), transparent 60%), var(--stage); }
+.screen { position: relative; width: 640px; height: 360px; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(160deg, #1c232d, #10141a 70%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 26px 64px rgba(0, 0, 0, 0.55); }
+.screen .wall { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fade 0.5s ease both; }
+@keyframes fade { from { opacity: 0; } }
+.faces, .cards { position: absolute; inset: 0; }
+.face { position: absolute; border: 1.5px dashed rgba(255, 255, 255, 0.6); border-radius: 12px; }
+.face i { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); white-space: nowrap; padding: 1px 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.5); color: #fff; font: 600 10.5px var(--text); font-style: normal; }
+.card { position: absolute; display: flex; align-items: center; gap: 7px; padding: 0 9px; min-width: 0; overflow: hidden; border-radius: 9px;
+  background: rgba(12, 14, 18, 0.66); backdrop-filter: blur(10px) saturate(1.2); border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--fg); font-size: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); animation: card-in 0.45s var(--click) both;
+  transition: border-color 0.15s, box-shadow 0.15s; }
+@keyframes card-in { from { opacity: 0; transform: scale(0.9); } }
+.card .tile { width: 24px; height: 24px; border-radius: 7px; }
+.card .tile img { width: 15px; height: 15px; }
+.card .tile .letter { font-size: 12px; }
+.cname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.cstate { flex: none; font-size: 10.5px; color: var(--warn); }
+.card.market { border-style: dashed; border-color: rgba(255, 181, 71, 0.55); }
+.card.gone { border-style: dashed; opacity: 0.55; }
+.card.tall { flex-direction: column; justify-content: center; gap: 6px; padding: 6px; }
+.card.tall .cname { flex: none; max-width: 100%; text-align: center; }
+.card.tiny { justify-content: center; padding: 0; }
+.card.tiny .cname, .card.tiny .cstate { display: none; }
+.card.hot { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(125, 226, 196, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3); }
+.screen-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: rgba(255, 255, 255, 0.88);
+  font-size: 13.5px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.screen-hint:empty { display: none; }
+.screen.bare .screen-hint { background: rgba(9, 11, 14, 0.38); }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+  background: linear-gradient(105deg, transparent 35%, rgba(125, 226, 196, 0.16) 50%, transparent 65%); background-size: 250% 100%; }
+.screen.busy::after { opacity: 1; animation: sweep 1.6s linear infinite; }
+@keyframes sweep { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+.screen.busy .cards { opacity: 0.5; transition: opacity 0.3s; }
+.screen-cap { margin: 0; padding: 0 20px 16px; text-align: center; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.nb { white-space: nowrap; }
+.swatch-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin: 0 4px 0 2px; vertical-align: -1px; box-shadow: 0 0 0 1px var(--line-strong); }
+
+.side-head { display: flex; align-items: center; height: 42px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 600; flex: none; }
+.pane h3 .num { font-weight: 400; color: var(--faint); margin-left: 2px; }
+.plist { list-style: none; margin: 0 -6px; padding: 0; display: grid; gap: 2px; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 8px; border: 1px solid transparent; transition: background 0.15s, border-color 0.15s; }
+.prow.hot { background: var(--accent-soft); border-color: rgba(125, 226, 196, 0.3); }
+.tile { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); }
+.tile img { width: 18px; height: 18px; }
+.tile .letter { font-size: 13px; font-weight: 600; color: var(--accent); line-height: 1; }
+.pname { flex: 1; min-width: 0; }
+.pname b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pname small { display: block; font-size: 12px; color: var(--faint); }
+.pname small.perms-line { color: var(--muted); }
+.pname.wrap b { white-space: normal; font-weight: 500; line-height: 1.45; }
+.pstate { flex: none; font-size: 12px; color: var(--muted); }
+.pstate.ok { color: var(--accent); }
+.pstate.off { color: var(--faint); }
+.pinstall { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.pinstall .btn { flex: none; }
+.pline { margin: 0; font-size: 13px; line-height: 1.6; }
+.plook { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.pane .fine.faint { color: var(--faint); }
+.toast .btn { flex: none; }
+
 /* dialogs */
 .sheet-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 8, 0.62); opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s 0.18s; }
 .sheet-back.show { opacity: 1; visibility: visible; transition: opacity 0.18s ease; }

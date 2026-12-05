@@ -191,6 +191,7 @@ static class Strings
     public static string DeskLookText => T("虛線框是方案裏的組件，現在桌面上的組件不會動。", "虚线框是方案里的组件，现在桌面上的组件不会动。", "Dashed outlines are the desk's widgets; the ones on your desktop stay as they are.");
     public static string DeskApply => T("套用", "应用", "Apply");
     public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
+    public static string DeskBackToWorkshop => T("回到 AI 工坊", "回到 AI 工坊", "Back to the AI Workshop");
 
     // ── one sentence, a whole desk (App.DeskAi.cs) ──
     public static string DeskAiName => T("AI 排的桌面", "AI 排的桌面", "AI desk");

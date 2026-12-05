@@ -390,6 +390,8 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             // the AI workshop (App.Workshop.cs)
             case "workshop.open": app.Post(() => app.OpenWorkshop(Str(p, "request"))); break;
             case "workshop.edit": { var m = Widget(); app.Post(() => app.EditWithAi(m)); break; }
+            // one sentence, a whole desk: arranged in the workshop (App.DeskAi.cs)
+            case "workshop.desk": app.Post(app.OpenDeskInWorkshop); break;
             case "ai.set":
                 app.SetAi(Str(p, "provider"), Str(p, "baseUrl"), Str(p, "model"),
                     p.ValueKind == JsonValueKind.Object && p.TryGetProperty("screenshots", out var ss) && ss.ValueKind is JsonValueKind.True or JsonValueKind.False ? ss.GetBoolean() : null);
@@ -424,25 +426,6 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "desk.apply": return app.ApplyDeskAsync(Req(p, "token"), Str(p, "screen"), On("wallpaper")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
             case "desk.cancel": app.CancelDesk(Req(p, "token")); break;
             case "desk.openLink": app.OpenDeskLink(Req(p, "token")); break;
-            // one sentence, a whole desk (App.DeskAi.cs); looking, installing, applying and
-            // cancelling go through the desk.* calls above with its token
-            case "deskAi.start": return app.DeskAiStartAsync(Str(p, "screen")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
-            case "deskAi.screen": return app.DeskAiScreenAsync(Req(p, "token"), Str(p, "screen")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
-            case "deskAi.ask": return app.DeskAiAskAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
-            case "deskAi.stop": app.DeskAiStop(Req(p, "token")); break;
-            case "deskAi.copy":
-                return app.DeskAiPromptAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t =>
-                {
-                    if (t.IsFaulted) throw t.Exception!.InnerException!;
-                    return (object?)t.Result;
-                }).ContinueWith(t =>
-                {
-                    if (t.IsFaulted) throw t.Exception!.InnerException!;
-                    Clipboard.SetText(t.Result as string ?? "");
-                    return (object?)new { chars = (t.Result as string)?.Length ?? 0 };
-                }, TaskScheduler.FromCurrentSynchronizationContext());
-            case "deskAi.paste": return app.DeskAiPasteAsync(Req(p, "token"), Req(p, "text")).ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
-            case "deskAi.make": app.DeskAiMake(Req(p, "token"), Req(p, "key")); break;
             case "market.installDesk": return app.Market.InstallDeskAsync(Req(p, "id"));
             case "market.open":
             {

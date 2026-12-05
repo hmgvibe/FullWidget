@@ -423,8 +423,8 @@ sealed partial class App : ApplicationContext
             {
                 controlCenter = null;
                 SetEditMode(false);
-                // a desk being looked at goes with it
-                foreach (var t in pendingDesks.Keys.ToList()) CancelDesk(t);
+                // a desk being looked at goes with it (not the AI's: that's the workshop's)
+                foreach (var t in pendingDesks.Keys.Where(t => deskAi?.Desk.Token != t).ToList()) CancelDesk(t);
                 Trim.Soon();
             };
             controlCenter.Show();
@@ -804,6 +804,7 @@ sealed partial class App : ApplicationContext
         Catalog.Scan(); // load errors are written in the UI language
         foreach (var w in Windows) w.Reload();
         if (controlCenter is { IsDisposed: false }) controlCenter.Text = $"{Strings.AppName} {Strings.ControlCenter}";
+        if (workshop is { IsDisposed: false }) { workshop.Text = $"{Strings.AppName} {Strings.Workshop}"; workshop.PushState(); }
         if (docs is { IsDisposed: false }) docs.Close(); // the guide comes in another language
     }
 

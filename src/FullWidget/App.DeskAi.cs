@@ -14,7 +14,7 @@ namespace FullWidget;
 /// PendingDesk), so looking at it over the screen, installing the market's widgets and applying it
 /// as a new layout go the same way (App.Desks.cs). Another sentence changes the plan, not the
 /// layout; widgets the AI wanted but that don't exist can be made in the AI workshop and take
-/// their place in it.
+/// their place in it. It all happens in the AI workshop's window ("排整個桌面").
 sealed partial class App
 {
     sealed class DeskAi
@@ -49,7 +49,7 @@ sealed partial class App
 
     DeskAi DeskAiOf(string token) => deskAi is { } s && s.Desk.Token == token && pendingDesks.ContainsKey(token) ? s : throw new BridgeException(Strings.AlreadyHandled);
 
-    /// The sheet opened: a new go (one before it goes), with the wallpaper of the screen looked at.
+    /// "排整個桌面" in the workshop: a new go (one before it goes), with the wallpaper of the screen looked at.
     public async Task<object> DeskAiStartAsync(string? screen)
     {
         if (deskAi is { } old) CancelDesk(old.Desk.Token);
@@ -200,7 +200,7 @@ sealed partial class App
                 var answer = await AiClient.ChatAsync(url, model, key, messages, piece =>
                 {
                     s.Chars += piece.Length;
-                    if ((DateTime.UtcNow - s.Told).TotalMilliseconds > 200) { s.Told = DateTime.UtcNow; controlCenter?.Post("deskAiProgress", new { token, chars = s.Chars }); }
+                    if ((DateTime.UtcNow - s.Told).TotalMilliseconds > 200) { s.Told = DateTime.UtcNow; workshop?.Tell("deskProgress", new { token, chars = s.Chars }); }
                 }, ct);
                 if (answer.Tokens is int used) s.Tokens = (s.Tokens ?? 0) + used;
                 var plan = DeskPlans.Parse(answer.Text, id => PlanEntryOf(s, id), id => PlanThemeOk(s, id), Strings.DeskAiName, out var problem);
@@ -368,12 +368,20 @@ sealed partial class App
 
     async Task PostDeskAiAsync(DeskAi s)
     {
-        try { controlCenter?.Post("deskAi", await DeskAiInfoAsync(s)); }
+        try { workshop?.Tell("desk", await DeskAiInfoAsync(s)); }
         catch (Exception ex) { Log.Error("Desk AI: couldn't show it", ex); }
     }
 
-    /// What the sheet shows: the screen and its wallpaper, the AI service, and the plan with its
-    /// widgets' state (installed, from the market, where they went).
+    /// The go there is now (the workshop opened again, or its page reloaded), or null.
+    public async Task<object?> DeskAiNowAsync() => deskAi is { } s && pendingDesks.ContainsKey(s.Desk.Token) ? await DeskAiInfoAsync(s) : null;
+
+    /// The wallpaper of the go's screen as Windows shows it on the work area (a PNG 640 wide), for the
+    /// workshop's picture of the desk; null when there's no picture.
+    public string? DeskAiWall(string token) =>
+        DeskAiOf(token) is var s && s.Looks.GetValueOrDefault(s.Screen)?.Picture is { } png ? "data:image/png;base64," + Convert.ToBase64String(png) : null;
+
+    /// What the workshop shows: the screen and its wallpaper, the AI service, and the plan with its
+    /// widgets' state (installed, from the market, where they went, and where they are on the screen).
     async Task<object> DeskAiInfoAsync(DeskAi s)
     {
         var scr = ScreenNamed(s.Screen);
@@ -400,10 +408,12 @@ sealed partial class App
                     perms = Market.PermissionsOf(e);
                     can = true;
                 }
-                int at = WallLooks.NinthOf(s.Rects[n].Cx, s.Rects[n].Cy, W, H);
+                var r = s.Rects[n];
+                int at = WallLooks.NinthOf(r.Cx, r.Cy, W, H);
                 widgets.Add(new
                 {
                     widget = x.Widget, name = m?.DisplayName ?? FullWidget.Core.Text.Pick(x.Name, x.Widget), icon, installed = m != null, can,
+                    x = Math.Round(r.X, 1), y = Math.Round(r.Y, 1), w = Math.Round(r.W, 1), h = Math.Round(r.H, 1),
                     region = DeskPlans.Regions[at], asked = DeskPlans.Regions[s.Asked[n]],
                     size = plan.Widgets.FirstOrDefault(w => w.Id == x.Widget)?.Size ?? "m",
                     settings = x.Settings?.Count ?? 0,
@@ -419,6 +429,8 @@ sealed partial class App
             token = s.Desk.Token,
             screens = ScreenList(),
             screen = scr.DeviceName,
+            // the work area in DIP, which the widgets' places are in
+            area = new { w = Math.Round(W, 1), h = Math.Round(H, 1) },
             ai = new
             {
                 ready = AiKey() != null,
@@ -480,8 +492,8 @@ sealed partial class App
         catch (BridgeException ex) { deskOverlay?.Tell("problem", ex.Message); }
     }
 
-    /// A widget the AI wanted but that doesn't exist: the AI workshop, with its description; once
-    /// made there, it takes its place in the plan (DeskAiMade).
+    /// A widget the AI wanted but that doesn't exist: a new draft in the workshop, with its
+    /// description; once made there, it takes its place in the plan (DeskAiMade).
     public void DeskAiMake(string token, string key)
     {
         var s = DeskAiOf(token);

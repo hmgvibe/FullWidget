@@ -645,39 +645,8 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .market-tabs .badge, .nav b.badge { min-width: 17px; height: 17px; padding: 0 5px; border-radius: 99px; background: var(--warn); color: #1d1405; font: 600 11px/17px var(--num); text-align: center; }
 .gallery-head:has(> span:only-child) { margin-top: 0; }
 
-/* one sentence, a whole desk (App.DeskAi.cs) */
+/* one sentence, a whole desk: opens the AI workshop (App.DeskAi.cs) */
 .dx-choice.wide { grid-column: 1 / -1; border-color: rgba(125, 226, 196, 0.28); background: linear-gradient(135deg, var(--accent-soft), transparent 70%); }
-.dai .dai-text { min-height: 84px; font-size: 14px; }
-.dai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
-.dai-chips .chip { height: 28px; font-size: 12.5px; }
-.dai-chips .chip:disabled { opacity: 0.5; }
-.dai .dai-wall { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
-.dai-accent { white-space: nowrap; margin-left: 4px; }
-.dai-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin: 0 4px 0 2px; vertical-align: -1px; box-shadow: 0 0 0 1px var(--line-strong); }
-.dai .seg { margin: 2px 0 4px; }
-.dai-steps { margin: 8px 0 6px; padding-left: 20px; font-size: 13px; color: var(--fg); line-height: 1.6; }
-.dai-steps li + li { margin-top: 6px; }
-.dai-steps li > span { margin-right: 10px; }
-.dai-steps .btn { vertical-align: middle; }
-.dai .dai-paste { min-height: 72px; font: 12px/1.55 var(--num); }
-.dai-row-end { display: flex; justify-content: flex-end; margin-top: 6px; }
-.dai-busy { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 13px; color: var(--fg); }
-.dai-busy .btn { margin-left: auto; }
-.dai-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: dai-pulse 0.9s ease-in-out infinite alternate; flex: none; }
-@keyframes dai-pulse { from { opacity: 0.25; transform: scale(0.8); } }
-.dai-wait { display: grid; place-items: center; height: 120px; }
-.dai-said { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
-.dai-quote { font-size: 12.5px; color: var(--fg); padding: 4px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dai-quote::before { content: "“"; color: var(--faint); }
-.dai-quote::after { content: "”"; color: var(--faint); }
-.dai .dx-name small { display: block; }
-.dai-what b { white-space: normal !important; font-weight: 500 !important; line-height: 1.45; }
-.dai-look { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.dai-say { display: flex; gap: 8px; margin-top: 6px; }
-.dai-say .field { flex: 1; min-width: 0; }
-.dai .dai-free-say { margin-top: 6px; }
-.sheet-deskAi .sheet-foot .btn.quiet:first-child { margin-right: auto; }
 
 /* Settings → AI 工坊 → 模型: the box, and the service's models to pick from under it (app.js, openModelPick) */
 .model-field { display: flex; gap: 8px; align-items: center; width: 100%; }

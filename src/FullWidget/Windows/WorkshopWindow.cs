@@ -17,6 +17,9 @@ namespace FullWidget.Windows;
 /// Free mode: FullWidget writes the prompt, the user copies it into any AI chat and pastes the
 /// answer back. API mode: FullWidget asks the user's chosen service itself (Workshop/Ai.cs) and
 /// fixes what its check finds, twice at most. Either way each change is a version (Draft).
+///
+/// "排整個桌面" happens here too: a sentence, the AI's plan drawn over a picture of the screen,
+/// another sentence to change it, a look over the real screen, and applying it (App.DeskAi.cs).
 sealed class WorkshopWindow : Form
 {
     const string Host = "workshop.fullwidget.local";
@@ -125,6 +128,9 @@ sealed class WorkshopWindow : Form
 
     void Push() => Post("state", State());
 
+    /// An event for the page from elsewhere in FullWidget (the desk the AI arranges: App.DeskAi.cs).
+    public void Tell(string ev, object? data) => Post(ev, data);
+
     async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         JsonElement msg;
@@ -174,8 +180,27 @@ sealed class WorkshopWindow : Form
         {
             case "ws.state": return State();
             case "ws.new": return Opened(await NewDraftAsync(Req(p, "request")));
-            // "排整個桌面" on the start page: arranged in the control center, drawn on the desktop (App.DeskAi.cs)
-            case "ws.desk": app.ArrangeDeskWithAi(Req(p, "text"), Str(p, "mode") == "free"); return null;
+
+            // "排整個桌面": one sentence, a whole desk (App.DeskAi.cs, App.Desks.cs)
+            case "ws.deskStart": return await app.DeskAiStartAsync(Str(p, "screen"));
+            case "ws.deskNow": return await app.DeskAiNowAsync();
+            case "ws.deskWall": return app.DeskAiWall(Req(p, "token"));
+            case "ws.deskScreen": return await app.DeskAiScreenAsync(Req(p, "token"), Str(p, "screen"));
+            case "ws.deskAsk": return await app.DeskAiAskAsync(Req(p, "token"), Req(p, "text"));
+            case "ws.deskStop": app.DeskAiStop(Req(p, "token")); return null;
+            case "ws.deskCopy":
+            {
+                var text = await app.DeskAiPromptAsync(Req(p, "token"), Req(p, "text"));
+                Clipboard.SetText(text);
+                return new { chars = text.Length };
+            }
+            case "ws.deskPaste": return await app.DeskAiPasteAsync(Req(p, "token"), Req(p, "text"));
+            case "ws.deskMake": app.DeskAiMake(Req(p, "token"), Req(p, "key")); return null;
+            case "ws.deskInstall": return await app.InstallDeskWidgetsAsync(Req(p, "token"), Str(p, "screen"));
+            case "ws.deskLook": await app.LookAtDeskAsync(Req(p, "token"), Str(p, "screen"), false); return null;
+            case "ws.deskApply": return await app.ApplyDeskAsync(Req(p, "token"), Str(p, "screen"), false);
+            case "ws.deskUndo": app.SwitchLayout(Req(p, "id")); return null;
+            case "ws.deskClose": app.CancelDesk(Req(p, "token")); return null;
             case "ws.open": OpenDraft(Req(p, "id")); return null;
             case "ws.closeDraft": CloseDraft(); return null;
             case "ws.rename":
@@ -847,7 +872,28 @@ sealed class WorkshopWindow : Form
         startFor = forDesk;
         if (edit != null) { Edit(edit); return; }
         CloseDraft();
-        Post("start", new { request });
+        Post("start", new { request, desk = forDesk != null });
+    }
+
+    /// From App: "排整個桌面" (the desk being arranged, when there is one).
+    public void StartDesk()
+    {
+        CloseDraft();
+        Post("startDesk", null);
+    }
+
+    /// While the desk is shown over the screen the window is out of its way; back after.
+    public void StepAside(bool away)
+    {
+        if (IsDisposed || Disposing) return;
+        if (away)
+        {
+            if (Visible) { Hide(); Log.Info("Workshop: out of the way while a desk is shown"); }
+            return;
+        }
+        if (!Visible) { Show(); Log.Info("Workshop: back"); }
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
     }
 
     public Task<object?> AskPointed(string request) => AskPointedAsync(request);

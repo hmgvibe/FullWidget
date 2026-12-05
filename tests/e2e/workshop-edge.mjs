@@ -294,14 +294,16 @@ check(await ws.wait("!asking && !document.getElementById('b-undo').disabled"), "
 
 // free mode by its buttons: copy the prompt, paste an answer
 await ws.click('[data-a=mode][data-v=free]');
-const restoreClip = saveClipboard();
-await ws.eval(`(document.getElementById('ask').value = "按鈕改成藍色", true)`);
-await ws.click('[data-a=copy]');
-await sleep(800);
-const copied = clipText();
-restoreClip();
-check(copied && copied.includes("按鈕改成藍色") && copied.includes("index.html"), "點「複製提示詞」：提示詞在剪貼簿裏（測完放回原來的）");
-check(await ws.eval("/提示詞已複製/.test(document.getElementById('toast').textContent)"), "說了已複製和下一步");
+if (process.env.FULLWIDGET_TEST_CLIPBOARD !== "0") {
+  const restoreClip = saveClipboard();
+  await ws.eval(`(document.getElementById('ask').value = "按鈕改成藍色", true)`);
+  await ws.click('[data-a=copy]');
+  await sleep(800);
+  const copied = clipText();
+  restoreClip();
+  check(copied && copied.includes("按鈕改成藍色") && copied.includes("index.html"), "點「複製提示詞」：提示詞在剪貼簿裏（測完放回原來的）");
+  check(await ws.eval("/提示詞已複製/.test(document.getElementById('toast').textContent)"), "說了已複製和下一步");
+} else console.log("  (skipped: copying the prompt writes the clipboard; FULLWIDGET_TEST_CLIPBOARD=0)");
 await ws.click('#composer [data-a=paste]');
 check(await ws.wait("document.getElementById('sheet').classList.contains('show') && document.getElementById('paste-text')"), "點「貼上回覆…」開出對話框");
 await ws.eval(`(document.getElementById('paste-text').value = "好：\\n\\nstyle.css\\n<<<<<<< SEARCH\\n  font-size: 2.2rem;\\n=======\\n  font-size: 2.2rem;\\n  color: #4aa3ff;\\n>>>>>>> REPLACE\\n", true)`);
