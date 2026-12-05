@@ -90,19 +90,9 @@ sealed class ControlCenter : Form
         }
     }
 
-    // Widgets set to "always on top" would otherwise cover this window's buttons. While the user
-    // works here it stays above them; once another app is active it goes back to normal.
-    protected override void OnActivated(EventArgs e)
-    {
-        base.OnActivated(e);
-        TopMost = true;
-    }
-
-    protected override void OnDeactivate(EventArgs e)
-    {
-        base.OnDeactivate(e);
-        TopMost = false;
-    }
+    // Widgets set to "always on top" would otherwise cover this window's buttons (OnTopWhileActive.cs).
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); OnTopWhileActive.Activated(this); }
+    protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); OnTopWhileActive.Deactivated(this); }
 
     public void Select(string instanceId) => Post("select", instanceId);
 

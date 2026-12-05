@@ -97,8 +97,8 @@ sealed class WorkshopWindow : Form
         catch (Exception ex) { Log.Error("Workshop failed to load", ex); }
     }
 
-    protected override void OnActivated(EventArgs e) { base.OnActivated(e); TopMost = true; }
-    protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); TopMost = false; }
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); OnTopWhileActive.Activated(this); }
+    protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); OnTopWhileActive.Deactivated(this); }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
