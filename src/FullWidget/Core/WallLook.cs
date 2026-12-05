@@ -142,6 +142,66 @@ static class WallLooks
         return ms.ToArray();
     }
 
+    /// The picture of the work area as a model that sees is sent it: a faint grid every 10% of its
+    /// width and height, numbered along the top and the left edge, and the boxes given (x, y, width,
+    /// height in percent; numbered from 1: the widgets where they are now). The picture as it was
+    /// when it can't be read.
+    public static byte[] Sketch(byte[] png, IReadOnlyList<double[]>? boxes = null)
+    {
+        try
+        {
+            using var src = Image.FromStream(new MemoryStream(png));
+            using var bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.DrawImage(src, 0, 0, src.Width, src.Height);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                float w = bmp.Width, h = bmp.Height;
+                using var shade = new Pen(Color.FromArgb(80, 0, 0, 0), 1);
+                using var line = new Pen(Color.FromArgb(110, 255, 255, 255), 1);
+                using var small = new Font("Segoe UI", 10f, FontStyle.Bold, GraphicsUnit.Pixel);
+                void Words(string text, Font font, float x, float y)
+                {
+                    g.DrawString(text, font, Brushes.Black, x + 1, y + 1);
+                    g.DrawString(text, font, Brushes.White, x, y);
+                }
+                for (int k = 1; k < 10; k++)
+                {
+                    float x = (float)Math.Round(w * k / 10), y = (float)Math.Round(h * k / 10);
+                    g.DrawLine(shade, x + 1, 0, x + 1, h);
+                    g.DrawLine(line, x, 0, x, h);
+                    g.DrawLine(shade, 0, y + 1, w, y + 1);
+                    g.DrawLine(line, 0, y, w, y);
+                    Words((k * 10).ToString(), small, x + 2, 1);
+                    Words((k * 10).ToString(), small, 2, y + 1);
+                }
+                if (boxes != null)
+                {
+                    using var fill = new SolidBrush(Color.FromArgb(150, 14, 17, 22));
+                    using var edge = new Pen(Color.FromArgb(235, 255, 255, 255), 2);
+                    using var big = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
+                    using var middle = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    for (int i = 0; i < boxes.Count; i++)
+                    {
+                        var b = boxes[i];
+                        var r = new RectangleF((float)(b[0] / 100 * w), (float)(b[1] / 100 * h), (float)(b[2] / 100 * w), (float)(b[3] / 100 * h));
+                        g.FillRectangle(fill, r);
+                        g.DrawRectangle(edge, r.X, r.Y, r.Width, r.Height);
+                        g.DrawString((i + 1).ToString(), big, Brushes.White, r, middle);
+                    }
+                }
+            }
+            using var ms = new MemoryStream();
+            bmp.Save(ms, ImageFormat.Png);
+            return ms.ToArray();
+        }
+        catch (Exception ex) when (ex is ArgumentException or ExternalException or OutOfMemoryException)
+        {
+            return png;
+        }
+    }
+
     /// Detail (how much the brightness changes from pixel to pixel) and lightness per ninth, and
     /// the main colours, from a small copy of the work area.
     static (double[] detail, double[] light, List<string> colors, string? accent) Measure(Image image, string fit, Rectangle bounds, Rectangle workArea)

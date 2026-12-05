@@ -755,7 +755,10 @@ function fitScreen() {
 function renderDeskSide() {
   const pane = $("pane");
   const sent = t("會送給 AI：你說的話、可用的組件和主題、螢幕大小、桌布分析的結果（哪裏空、哪裏有人臉）。");
-  const picture = ui.mode === "api" && D.ai.picture ? t("這個模型能看圖，也會附上一張縮小的桌布（設定 → AI 工坊可以關掉）。") : t("桌布本身不會送出去。");
+  // a model that sees gets the wallpaper and places the widgets itself; one that could, when screenshots are off, is said so
+  const picture = ui.mode !== "api" ? t("桌布本身不會送出去。")
+    : D.ai.picture ? t("這個模型能看圖：會附上一張縮小的桌布，讓它自己決定每個組件放哪裏（設定 → AI 工坊可以關掉）。")
+    : t("桌布本身不會送出去。") + (D.ai.sees ? t("這個模型看得懂圖：在設定 → AI 工坊打開「附上截圖」，它就能看著縮小的桌布，自己決定每個組件放哪裏。") : "");
   const p = D.plan;
   if (!p) {
     setHtml(pane, `<div class="none">${t("AI 排好後，這裏列出它挑的組件、主題，還有它想要、但還沒有的組件。")}</div>
@@ -766,7 +769,8 @@ function renderDeskSide() {
   const rows = p.widgets.map((w, i) => {
     const state = w.installed ? `<span class="pstate ok">${t("已安裝")}</span>` : w.can ? `<span class="pstate">${t("市場")}</span>` : `<span class="pstate off">${t("找不到")}</span>`;
     const perms = !w.installed && w.can ? `<small class="perms-line">${w.permissions.length ? t("需要：") + esc(list(w.permissions.map(permName))) : t("不需要任何權限")}</small>` : "";
-    const where = w.region === w.asked ? regionName(w.region) : t("{now}（{asked}放不下）", { now: regionName(w.region), asked: regionName(w.asked) });
+    const where = w.own ? regionName(w.region) + (w.moved ? " · " + t("挪開了") : "")
+      : w.region === w.asked ? regionName(w.region) : t("{now}（{asked}放不下）", { now: regionName(w.region), asked: regionName(w.asked) });
     const size = w.size === "l" ? t("大") : w.size === "s" ? t("小") : "";
     return `<li class="prow" data-i="${i}">${tile(w)}<div class="pname"><b>${esc(w.name)}</b><small>${esc(where)}${size ? " · " + esc(size) : ""}${w.settings ? " · " + t("{n} 項設定", { n: w.settings }) : ""}</small>${perms}</div>${state}</li>`;
   }).join("");
@@ -783,10 +787,13 @@ function renderDeskSide() {
     if (k === "shadow") return name + t(v ? "：開" : "：關");
     return `${name} <span class="num">${esc(v)}</span>`;
   });
+  const moved = p.widgets.filter((w) => w.moved).map((w) => w.name);
+  const own = p.own ? (moved.length ? t("位置是 AI 看著螢幕排的；{list}會蓋到別的組件或人臉，FullWidget 挪到了最近的空位。", { list: list(moved) }) : t("位置是 AI 看著螢幕排的。")) : "";
   const th = p.theme;
   const themeLine = th ? esc(th.market ? t("主題「{name}」，套用時從 FullWidget 市場安裝", { name: th.name }) : t("主題「{name}」", { name: th.name })) : t("用你現在的主題");
   setHtml(pane, `<h3>${t("組件")} <span class="num">${p.widgets.length}</span></h3>
     <ul class="plist">${rows}</ul>
+    ${own ? `<p class="fine">${esc(own)}</p>` : ""}
     ${can.length ? `<div class="pinstall"><button class="btn small primary" data-a="deskInstall"${D.installing ? " disabled" : ""}>${D.installing ? t("安裝中…") : t("安裝缺的 {n} 個組件", { n: can.length })}</button>
       <span>${t("照上面列出的權限安裝；不裝的話，套用時會略過它們。")}</span></div>` : ""}
     ${p.crowded ? `<p class="fine warn-text">${t("螢幕放不下全部，有 {n} 個組件疊在一起，套用後可以在排列模式裏挪開。", { n: p.crowded })}</p>` : ""}

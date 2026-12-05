@@ -7,7 +7,10 @@
 // the plan, not onto the desktop), and apply it: a new layout with the theme and its accent, every
 // widget inside the screen, none on another or on the face; then switch back from the workshop's
 // toast. Then what goes wrong: answers with nothing usable, a stopped answer, a bad key, the
-// English page, and a new desk instead. The key is never in plain text anywhere.
+// English page, and a new desk instead. Then a model that sees: it gets the screen with a grid on
+// it and draws a box for each widget; they stay where it put them, except the one on another
+// widget and the one on the face, and another sentence sends the desk as it is now, numbered.
+// The key is never in plain text anywhere.
 // FULLWIDGET_TEST_CLIPBOARD=0 leaves out copying the prompt (the only step that uses the clipboard).
 //
 //   node tests/e2e/desk-ai.mjs
@@ -19,6 +22,7 @@ import { Profile, ROOT, check, finish, saveClipboard, sleep } from "./lib.mjs";
 
 const KEY = "sk-fake-desk-ai-test-3b8e51"; // a made-up key for the fake service below
 const MODEL = "fake-planner-1";
+const SEER = "fake-seer-1"; // one that sees pictures, as the service's list of models says
 const until = async (what, fn, timeout = 15000) => {
   const end = Date.now() + timeout;
   while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(200); }
@@ -35,7 +39,7 @@ const server = http.createServer((req, res) => {
     // its list of models (read when the key is set): not a question
     if (req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ object: "list", data: [{ id: MODEL }] }));
+      res.end(JSON.stringify({ object: "list", data: [{ id: MODEL }, { id: SEER, architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } }] }));
       return;
     }
     let j = {};
@@ -347,6 +351,65 @@ await sleep(500);
 const gone = await ws.eval(`call("ws.deskScreen", { token: ${JSON.stringify(token)} }).then(() => "", (e) => e.message)`);
 check(gone.length > 0 && !(await desk()), "「排一個新的桌面」後，上一次就沒了", gone);
 check(!fs.readdirSync(path.join(p.dir, "widgets", ".install"), { withFileTypes: true }).some((e) => e.name.startsWith("deskai-")), "它的暫存資料夾也清掉了");
+
+// ── a model that sees the screen places the widgets itself ──
+const A = d.area;
+const pc = (v, of) => Math.round(v / of * 1000) / 10;
+const fx = face ? pc(face.x + face.w / 2, A.w) : 80, fy = face ? pc(face.y + face.h / 2, A.h) : 30;
+const SEEN = {
+  name: "看得見的桌面", theme: "instrument", avoid: ["right"], note: "照著桌布的空處排。",
+  widgets: [
+    { id: "fullwidget.flipclock", box: [3, 4, 20, 15], region: "top-left" },
+    { id: "fullwidget.todo", box: [5, 12, 18, 30], region: "left" }, // on the clock
+    { id: "fullwidget.notes", box: [3, 70, 16, 22], region: "bottom-left" },
+    { id: "fullwidget.calendar", box: [Math.min(84, Math.max(0, fx - 8)), Math.min(76, Math.max(0, fy - 12)), 16, 24], region: "right" }, // on the face
+  ],
+};
+await cc.call("ai.set", { model: SEER, screenshots: true });
+answers.push({ text: json(SEEN), tokens: 1200 });
+await ws.eval(`document.getElementById('start-text').value = "簡潔的桌面", true`);
+mark = p.log().length;
+let n0 = asked.length;
+await mouse(ws, '[data-a="desk"]');
+d = await until("the plan it placed", async () => { const x = await desk(); return x && x.plan && !x.busy ? x : null; }, 30000);
+const seen = asked[n0]?.body;
+check(asked.length === n0 + 1 && seen.model === SEER, "用看得見圖的模型問了一次", { asked: asked.length - n0, model: seen?.model });
+const partsOf = (m) => Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content }];
+const textOf = (m) => partsOf(m).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+const picOf = (m) => partsOf(m).some((c) => c.type === "image_url" && c.image_url.url.startsWith("data:image/png;base64,"));
+check(picOf(seen.messages[1]), "附上了螢幕的樣子（桌布加上格線）");
+check(seen.messages[0].content.includes('"box": [') && seen.messages[0].content.includes("grid every 10%") && textOf(seen.messages[1]).includes('"pct":['),
+  "請 AI 用螢幕的百分比畫出每個組件的框，也說了每個組件平常佔螢幕多少");
+check(d.ai.picture && d.plan.own && d.plan.widgets.every((w) => w.own), "這次的位置是 AI 自己排的", { ai: d.ai, own: d.plan.own });
+const mid = (w) => [(w.x + w.w / 2) / A.w * 100, (w.y + w.h / 2) / A.h * 100];
+const inBox = (w, b) => { const [cx, cy] = mid(w); return Math.abs(cx - (b[0] + b[2] / 2)) < 0.3 && Math.abs(cy - (b[1] + b[3] / 2)) < 0.3; };
+const clear = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+const apart = (a, b) => a.x + a.w + 15.9 <= b.x || b.x + b.w + 15.9 <= a.x || a.y + a.h + 15.9 <= b.y || b.y + b.h + 15.9 <= a.y;
+let pw = d.plan.widgets;
+check(!pw[0].moved && inBox(pw[0], SEEN.widgets[0].box) && !pw[2].moved && inBox(pw[2], SEEN.widgets[2].box), "空的地方：組件就在 AI 畫的框裏", pw.map((w) => [w.x, w.y, w.w, w.h, w.moved]));
+check(pw[1].moved && apart(pw[0], pw[1]) && Math.abs(pw[1].x - pw[0].x) < 60, "畫在時鐘上的待辦清單：FullWidget 挪到最近的空位（時鐘下面）", [pw[0], pw[1]]);
+if (face) check(pw[3].moved && clear(pw[3], face), "畫在人臉上的日曆：挪開了", { calendar: pw[3], face });
+check(pw.every((a, i) => pw.every((b, j) => i >= j || apart(a, b))), "挪完後彼此相隔 16，沒有疊在一起");
+text = await shown();
+check(text.includes("位置是 AI 看著螢幕排的") && text.includes("挪開了") && text.includes("會蓋到別的組件或人臉"), "旁邊說位置是 AI 排的，哪幾個被挪開了", text.slice(0, 400));
+check(new RegExp(`it saw the screen: 4 placed by it, ${face ? 2 : 1} moved`).test(p.log().slice(mark)), "記錄裏寫了 AI 排了幾個、挪了幾個");
+// another sentence: the desk as it is now goes along, each widget's box numbered
+const MOVED = JSON.parse(JSON.stringify(SEEN));
+MOVED.widgets[0].box = [40, 4, 20, 15];
+MOVED.widgets[1].box = [3, 4, 18, 30];
+answers.push({ text: json(MOVED) });
+await ws.eval(`document.getElementById('desk-ask').value = "時鐘放到上面中間", true`);
+n0 = asked.length;
+await mouse(ws, '#composer [data-a="deskSend"]');
+d = await until("the change", async () => { const x = await desk(); return x && !x.busy && x.changes.at(-1) === "時鐘放到上面中間" ? x : null; }, 30000);
+const again = asked[n0].body.messages;
+check(again.length === 4 && again[2].content.includes('"box"') && picOf(again[3]) && textOf(again[3]).includes("numbered: 1 fullwidget.flipclock, 2 fullwidget.todo"),
+  "再說一句：連同現在的樣子（每個組件的框，編了號）一起送", textOf(again[3]).slice(0, 200));
+pw = d.plan.widgets;
+check(inBox(pw[0], MOVED.widgets[0].box) && inBox(pw[1], MOVED.widgets[1].box) && !pw[0].moved && !pw[1].moved, "時鐘到了上面中間，待辦清單到了左上", pw.map((w) => [w.x, w.y]));
+// screenshots off: the model could place them itself, and the page says how
+await cc.call("ai.set", { screenshots: false });
+check(await until("the hint", async () => (await shown()).includes("打開「附上截圖」"), 5000), "關掉附上截圖：旁邊說打開它，AI 就能看著桌布自己排");
 
 // ── the key is nowhere in plain text ──
 await p.stop();

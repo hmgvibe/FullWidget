@@ -75,8 +75,16 @@ sealed partial class App
         if (!AiModels.CanRead(s.Url, key)) return;
         _ = Task.Run(async () =>
         {
-            if (await AiModels.RefreshAsync(s.Url, key)) Post(() => { Config.Notify(); workshop?.PushState(); });
+            if (await AiModels.RefreshAsync(s.Url, key)) Post(() => { Config.Notify(); AiChanged(); });
         });
+    }
+
+    /// The service, its key or its models changed: the workshop hears it, and the desk being
+    /// arranged says again what goes to the AI (a model that sees gets the wallpaper).
+    void AiChanged()
+    {
+        workshop?.PushState();
+        if (deskAi is { } s && pendingDesks.ContainsKey(s.Desk.Token)) _ = PostDeskAiAsync(s);
     }
 
     /// The key for the service as it is now: only when it was given for this address.
@@ -101,7 +109,7 @@ sealed partial class App
         if (model != null) ai.Model = model.Trim().Length > 0 ? model.Trim() : null;
         if (screenshots != null) ai.Screenshots = screenshots.Value;
         Config.SaveSoon();
-        workshop?.PushState();
+        AiChanged();
         RefreshAiModels();
     }
 
@@ -112,7 +120,7 @@ sealed partial class App
         if (!string.IsNullOrWhiteSpace(key) && AiKeys.HostOf(s.Url).Length == 0) throw new BridgeException(Strings.AiBadAddress);
         AiKeys.Set(s.Provider.Id, s.Url, key);
         Config.Notify();
-        workshop?.PushState();
+        AiChanged();
         RefreshAiModels(); // with the new key, the service's list of its models
     }
 

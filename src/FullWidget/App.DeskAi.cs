@@ -10,7 +10,9 @@ namespace FullWidget;
 /// One sentence, a whole desk (stage 5): the AI hears what the user wants and picks the widgets,
 /// a theme and which ninth of the screen each goes in (Workshop/DeskPrompts.cs); FullWidget checks
 /// the answer and lays it out on the chosen screen around the wallpaper's faces and busy parts
-/// (Core/DeskPlan.cs, Core/WallLook.cs). What comes of it is a desk like an imported .fwdesk (a
+/// (Core/DeskPlan.cs, Core/WallLook.cs). A model that sees the screen (a picture of it is sent)
+/// draws a box for each widget itself; FullWidget keeps them, moving only one on another or on a
+/// face. What comes of it is a desk like an imported .fwdesk (a
 /// PendingDesk), so looking at it over the screen, installing the market's widgets and applying it
 /// as a new layout go the same way (App.Desks.cs). Another sentence changes the plan, not the
 /// layout; widgets the AI wanted but that don't exist can be made in the AI workshop and take
@@ -41,6 +43,11 @@ sealed partial class App
         public List<DeskLayout.RectD> Rects { get; set; } = new();
         /// The ninth each card was asked for.
         public List<int> Asked { get; set; } = new();
+        /// The plan's boxes count: it came from a model that saw the screen.
+        public bool Boxes { get; set; }
+        /// The cards the AI put somewhere itself (a box), and the ones of those FullWidget moved.
+        public List<bool> Own { get; set; } = new();
+        public HashSet<int> Moved { get; set; } = new();
         public int Crowded { get; set; }
         public DateTime Told { get; set; }
     }
@@ -192,6 +199,7 @@ sealed partial class App
         try
         {
             var facts = await FactsAsync(s, picture: AiCanSee() && Config.Data.Ai.Screenshots);
+            bool sees = facts.Picture && facts.Wall?.Picture != null;
             var messages = change ? DeskPrompts.Change(facts, s.Request, s.Changes, s.Plan!, text) : DeskPrompts.Ask(facts, text);
             await PostDeskAiAsync(s);
             var started = DateTime.UtcNow;
@@ -207,9 +215,10 @@ sealed partial class App
                 if (plan != null)
                 {
                     if (change) s.Changes.Add(text); else s.Request = text;
-                    TakePlan(s, plan);
+                    TakePlan(s, plan, sees);
                     Log.Info($"Desk AI: {(change ? "changed" : "planned")} '{plan.Name}' with {provider.Id} / {model} in {(DateTime.UtcNow - started).TotalSeconds:0.0} s: " +
-                             $"{plan.Widgets.Count} widget(s), {plan.Missing.Count} missing, {plan.Dropped.Count} dropped, {s.Crowded} crowded");
+                             $"{plan.Widgets.Count} widget(s), {plan.Missing.Count} missing, {plan.Dropped.Count} dropped, {s.Crowded} crowded" +
+                             (sees ? $"; it saw the screen: {s.Own.Count(o => o)} placed by it, {s.Moved.Count} moved" : ""));
                     break;
                 }
                 Log.Warn($"Desk AI: answer {attempt + 1} has no plan ({problem})");
@@ -278,18 +287,20 @@ sealed partial class App
         if (s.Plan != null && s.CopiedChange is { } c) s.Changes.Add(c);
         s.CopiedChange = null;
         s.Error = null;
-        TakePlan(s, plan);
+        TakePlan(s, plan, false);
         Log.Info($"Desk AI: pasted '{plan.Name}': {plan.Widgets.Count} widget(s), {plan.Missing.Count} missing, {plan.Dropped.Count} dropped, {s.Crowded} crowded");
         return await DeskAiInfoAsync(s);
     }
 
-    /// A new plan: the missing widgets already sent to the workshop (or made there) stay so.
-    void TakePlan(DeskAi s, DeskPlan plan)
+    /// A new plan: the missing widgets already sent to the workshop (or made there) stay so. Its
+    /// boxes count only when the model saw the screen (sees).
+    void TakePlan(DeskAi s, DeskPlan plan, bool sees)
     {
         if (s.Plan != null)
             foreach (var m in plan.Missing)
                 if (s.Plan.Missing.FirstOrDefault(o => o.What == m.What) is { } was) (m.Key, m.Sent) = (was.Key, was.Sent);
         s.Plan = plan;
+        s.Boxes = sees;
         RebuildDeskAi(s);
     }
 
@@ -312,6 +323,8 @@ sealed partial class App
         };
         s.Rects = new();
         s.Asked = new();
+        s.Own = new();
+        s.Moved = new();
         s.Crowded = 0;
         if (plan != null)
         {
@@ -321,6 +334,18 @@ sealed partial class App
             foreach (var w in plan.Widgets)
             {
                 if (PlanEntryOf(s, w.Id) is not { } e) continue;
+                w.Placed = null;
+                if (s.Boxes && w.Box is { } b)
+                {
+                    // where the AI drew it, at a size the widget allows (around the same middle)
+                    var (bw, bh) = PlanLayout.SizeOfBox(e.Size, b[2] / 100 * W, b[3] / 100 * H, W, H);
+                    double cx = (b[0] + b[2] / 2) / 100 * W, cy = (b[1] + b[3] / 2) / 100 * H;
+                    int at = WallLooks.NinthOf(cx, cy, W, H);
+                    used.Add(at);
+                    cards.Add(new PlanLayout.Card(bw, bh, e.Size.MinWidth, e.Size.MinHeight, at, new DeskLayout.RectD(cx - bw / 2, cy - bh / 2, bw, bh)));
+                    shown.Add((w, e));
+                    continue;
+                }
                 var (cw, ch) = PlanLayout.SizeOf(e.Size, w.Size, W, H);
                 // no place given: the calmest corner or edge nothing else uses
                 int ninth = w.Region != null ? Array.IndexOf(DeskPlans.Regions, w.Region) : FreeNinth(used, look);
@@ -329,7 +354,7 @@ sealed partial class App
                 shown.Add((w, e));
             }
             var avoid = plan.Avoid.Select(r => Array.IndexOf(DeskPlans.Regions, r)).Where(i => i >= 0).ToList();
-            var rects = PlanLayout.Arrange(cards, W, H, look?.Faces ?? new(), look?.Detail, avoid, out int crowded);
+            var rects = PlanLayout.Arrange(cards, W, H, look?.Faces ?? new(), look?.Detail, avoid, out int crowded, out var moved);
             for (int n = 0; n < shown.Count; n++)
             {
                 var (w, e) = shown[n];
@@ -341,9 +366,13 @@ sealed partial class App
                     Width = rects[n].W, Height = rects[n].H, Place = DeskLayout.PlaceOf(rects[n], W, H),
                     Settings = settings.Count > 0 ? settings : null,
                 });
+                var r = rects[n];
+                w.Placed = new[] { Math.Round(r.X / W * 100, 1), Math.Round(r.Y / H * 100, 1), Math.Round(r.W / W * 100, 1), Math.Round(r.H / H * 100, 1) };
             }
             s.Rects = rects;
             s.Asked = cards.Select(c => c.Ninth).ToList();
+            s.Own = cards.Select(c => c.Want != null).ToList();
+            s.Moved = moved.ToHashSet();
             s.Crowded = crowded;
             if (plan.Theme != null || plan.Look.Count > 0)
             {
@@ -415,6 +444,8 @@ sealed partial class App
                     widget = x.Widget, name = m?.DisplayName ?? FullWidget.Core.Text.Pick(x.Name, x.Widget), icon, installed = m != null, can,
                     x = Math.Round(r.X, 1), y = Math.Round(r.Y, 1), w = Math.Round(r.W, 1), h = Math.Round(r.H, 1),
                     region = DeskPlans.Regions[at], asked = DeskPlans.Regions[s.Asked[n]],
+                    // the AI put it there itself (it saw the screen), and FullWidget moved it off another or a face
+                    own = s.Own[n], moved = s.Moved.Contains(n),
                     size = plan.Widgets.FirstOrDefault(w => w.Id == x.Widget)?.Size ?? "m",
                     settings = x.Settings?.Count ?? 0,
                     permissions = perms.Where(Permissions.IsKnown).Distinct(StringComparer.OrdinalIgnoreCase),
@@ -437,6 +468,8 @@ sealed partial class App
                 provider = svc?.Provider.Name is { Length: > 0 } pn ? pn : svc?.Url,
                 model = svc?.Model,
                 picture = svc != null && AiCanSee() && Config.Data.Ai.Screenshots && look?.Picture != null,
+                // the model could see the screen, were screenshots on
+                sees = svc != null && AiCanSee(),
             },
             wall = look == null
                 ? (object)new { none = true, file = s.WallFiles.ContainsKey(scr.DeviceName) }
@@ -472,6 +505,8 @@ sealed partial class App
                 }),
                 dropped = plan.Dropped.Distinct().Take(12),
                 crowded = s.Crowded,
+                // the AI placed the widgets itself, looking at the screen
+                own = s.Own.Any(o => o),
             },
             before = Layout(Config.Data.ActiveLayout ?? "")?.Name ?? Strings.DeskBefore,
         };
@@ -514,7 +549,7 @@ sealed partial class App
         miss.Made = m.Id;
         miss.Sent = true;
         if (!plan.Widgets.Any(w => w.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase)))
-            plan.Widgets.Add(new PlanWidget { Id = m.Id, Region = miss.Region, Size = miss.Size });
+            plan.Widgets.Add(new PlanWidget { Id = m.Id, Region = miss.Region, Size = miss.Size, Box = miss.Box });
         RebuildDeskAi(s);
         Log.Info($"Desk AI: {m.Id} made in the workshop for '{miss.What}'");
         _ = PostDeskAiAsync(s);

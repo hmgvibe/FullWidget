@@ -18,8 +18,9 @@ sealed class PlanEntry
 }
 
 /// What the AI answered for "one sentence, a whole desk": a name, a theme and its tweaks, which
-/// widgets go in which ninth of the screen and how big, and the widgets it wanted but that don't
-/// exist. Kept to what can be used (DeskPlans.Parse); FullWidget lays it out (PlanLayout).
+/// widgets go in which ninth of the screen and how big (or, from a model that saw the screen, the
+/// box each goes in), and the widgets it wanted but that don't exist. Kept to what can be used
+/// (DeskPlans.Parse); FullWidget lays it out (PlanLayout).
 sealed class DeskPlan
 {
     public string Name { get; set; } = "";
@@ -43,6 +44,10 @@ sealed class PlanWidget
     public string? Region { get; set; }
     /// "s", "m" or "l".
     public string Size { get; set; } = "m";
+    /// Where a model that saw the screen put it: x, y, width and height in percent of the work area.
+    public double[]? Box { get; set; }
+    /// Where it is (in the same percent) once laid out, for the AI to hear with the plan.
+    [JsonIgnore] public double[]? Placed { get; set; }
     public Dictionary<string, JsonElement>? Settings { get; set; }
 }
 
@@ -52,6 +57,7 @@ sealed class PlanMissing
     public string What { get; set; } = "";
     public string? Region { get; set; }
     public string Size { get; set; } = "m";
+    public double[]? Box { get; set; }
     /// Which one it is, for the workshop to say a widget was made for it.
     [JsonIgnore] public string Key { get; set; } = Guid.NewGuid().ToString("N")[..8];
     /// Sent to the workshop, and the widget made there (put on the desk in the AI's place).
@@ -155,7 +161,7 @@ static class DeskPlans
                 var e = widget(Catalog.Migrate(id.ToLowerInvariant()));
                 if (e == null) { plan.Dropped.Add(Short(id, 64)!); continue; }
                 if (plan.Widgets.Count >= MaxWidgets || plan.Widgets.Count(w => w.Id == e.Id) >= MaxSame) { plan.Dropped.Add(e.Name); continue; }
-                var pw = new PlanWidget { Id = e.Id, Region = RegionOf(Str(x, "region") ?? Str(x, "area") ?? Str(x, "position")), Size = SizeOf(Str(x, "size")) };
+                var pw = new PlanWidget { Id = e.Id, Region = RegionOf(Str(x, "region") ?? Str(x, "area") ?? Str(x, "position")), Size = SizeOf(Str(x, "size")), Box = BoxOf(Prop(x, "box")) };
                 if (Prop(x, "settings") is { ValueKind: JsonValueKind.Object } s)
                 {
                     // a key given twice: the last one counts, as in JavaScript
@@ -176,7 +182,8 @@ static class DeskPlans
                 if (plan.Missing.Count >= MaxMissing) break;
                 string? what = x.ValueKind == JsonValueKind.String ? x.GetString() : x.ValueKind == JsonValueKind.Object ? Str(x, "what") ?? Str(x, "description") : null;
                 if (Short(what, 300) is not { } w) continue;
-                plan.Missing.Add(new PlanMissing { What = w, Region = x.ValueKind == JsonValueKind.Object ? RegionOf(Str(x, "region")) : null, Size = x.ValueKind == JsonValueKind.Object ? SizeOf(Str(x, "size")) : "m" });
+                bool o = x.ValueKind == JsonValueKind.Object;
+                plan.Missing.Add(new PlanMissing { What = w, Region = o ? RegionOf(Str(x, "region")) : null, Size = o ? SizeOf(Str(x, "size")) : "m", Box = o ? BoxOf(Prop(x, "box")) : null });
             }
 
         if (Prop(root, "avoid") is { ValueKind: JsonValueKind.Array } av)
@@ -298,6 +305,29 @@ static class DeskPlans
         return row.Length > 0 && col.Length > 0 ? $"{row}-{col}" : row.Length > 0 ? row : col;
     }
 
+    /// A box as an answer gave it: [x, y, width, height] or {x, y, w, h}, in percent of the screen
+    /// (fractions of 1 also do), kept on the screen; null when it isn't one.
+    public static double[]? BoxOf(JsonElement? v)
+    {
+        static double? Num(JsonElement e) =>
+            e.ValueKind == JsonValueKind.Number ? e.GetDouble()
+            : e.ValueKind == JsonValueKind.String && double.TryParse(e.GetString()!.Trim().TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null;
+        double?[] n;
+        if (v is { ValueKind: JsonValueKind.Array } a && a.GetArrayLength() == 4) n = a.EnumerateArray().Select(Num).ToArray();
+        else if (v is { ValueKind: JsonValueKind.Object } o)
+        {
+            double? P(params string[] keys) => keys.Select(k => Prop(o, k)).FirstOrDefault(e => e != null) is { } e ? Num(e) : null;
+            n = new[] { P("x", "left"), P("y", "top"), P("w", "width"), P("h", "height") };
+        }
+        else return null;
+        if (n.Any(d => d is not { } x || !double.IsFinite(x))) return null;
+        var b = n.Select(d => d!.Value).ToArray();
+        if (b.All(d => d <= 1)) b = b.Select(d => d * 100).ToArray(); // fractions
+        if (b[2] <= 0 || b[3] <= 0 || b[0] >= 100 || b[1] >= 100 || b[0] + b[2] <= 0 || b[1] + b[3] <= 0) return null;
+        double w = Math.Min(b[2], 100), h = Math.Min(b[3], 100);
+        return new[] { Math.Round(Math.Clamp(b[0], 0, 100 - w), 1), Math.Round(Math.Clamp(b[1], 0, 100 - h), 1), Math.Round(w, 1), Math.Round(h, 1) };
+    }
+
     public static string SizeOf(string? s) => s?.Trim().ToLowerInvariant() switch
     {
         "s" or "small" or "小" or "sm" => "s",
@@ -305,14 +335,15 @@ static class DeskPlans
         _ => "m",
     };
 
-    /// The plan as the AI wrote it (for the next question: "make the clock bigger").
-    public static string ToJson(DeskPlan p) => JsonSerializer.Serialize(new
+    /// The plan as the AI wrote it (for the next question: "make the clock bigger"); with boxes,
+    /// where each widget is now, for a model that sees the screen.
+    public static string ToJson(DeskPlan p, bool boxes = false) => JsonSerializer.Serialize(new
     {
         name = p.Name,
         theme = p.Theme,
         look = p.Look.Count > 0 ? p.Look : null,
-        widgets = p.Widgets.Select(w => new { id = w.Id, region = w.Region ?? "center", size = w.Size, settings = w.Settings }),
-        missing = p.Missing.Where(m => m.Made == null).Select(m => new { what = m.What, region = m.Region, size = m.Size }),
+        widgets = p.Widgets.Select(w => new { id = w.Id, box = boxes ? w.Placed ?? w.Box : null, region = w.Region ?? "center", size = w.Size, settings = w.Settings }),
+        missing = p.Missing.Where(m => m.Made == null).Select(m => new { what = m.What, box = boxes ? m.Box : null, region = m.Region, size = m.Size }),
         avoid = p.Avoid.Count > 0 ? p.Avoid : null,
         note = p.Note,
     }, Json.File);
@@ -334,12 +365,14 @@ static class DeskPlans
 /// edges, lined up with each other. A card that doesn't fit in its ninth goes to the nearest one
 /// that is free (one the plan doesn't use, calm on the wallpaper), never on a face or another card;
 /// only when there's no room at all is it made smaller, and as a last resort left overlapping
-/// (crowded). Rectangles are in DIP from the work area's top-left corner.
+/// (crowded). A card a model that saw the screen put somewhere itself (Want) stays there, unless
+/// it would be on another card or a face: then it goes to the nearest free place (moved).
+/// Rectangles are in DIP from the work area's top-left corner.
 static class PlanLayout
 {
     public const double Gap = 16;
 
-    public sealed record Card(double W, double H, double MinW, double MinH, int Ninth);
+    public sealed record Card(double W, double H, double MinW, double MinH, int Ninth, DeskLayout.RectD? Want = null);
 
     /// A card's size: the widget's own for "m", 80% or 130% of it for "s" and "l" (within what it
     /// allows), and never more than half the screen across or 60% of it down.
@@ -358,22 +391,67 @@ static class PlanLayout
         return (Math.Round(w), Math.Round(h));
     }
 
+    /// The size of a box a model drew for a widget: within what the widget allows and, like
+    /// SizeOf, never more than half the screen across or 60% of it down; its own size when it
+    /// can't be resized.
+    public static (double W, double H) SizeOfBox(SizeSpec s, double w, double h, double screenW, double screenH)
+    {
+        if (!s.Resizable) return SizeOf(s, "m", screenW, screenH);
+        w = Math.Clamp(w, s.MinWidth, Math.Max(s.MinWidth, s.MaxWidth));
+        h = Math.Clamp(h, s.MinHeight, Math.Max(s.MinHeight, s.MaxHeight));
+        double maxW = Math.Max(s.MinWidth, Math.Min(screenW - 2 * Gap, screenW * 0.5)), maxH = Math.Max(s.MinHeight, Math.Min(screenH - 2 * Gap, screenH * 0.6));
+        return (Math.Round(Math.Min(w, maxW)), Math.Round(Math.Min(h, maxH)));
+    }
+
     /// Where each card goes. faces: no card on them (with some room around); detail: how busy each
     /// ninth of the wallpaper is (a card that has to move goes to calm ones first); avoid: ninths
     /// with the picture's subject. crowded: how many had to be left overlapping.
     public static List<DeskLayout.RectD> Arrange(IReadOnlyList<Card> cards, double W, double H, IReadOnlyList<DeskLayout.RectD> faces,
-        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded)
+        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded) => Arrange(cards, W, H, faces, detail, avoid, out crowded, out _);
+
+    /// The same; moved: the cards with a place of their own (Want) that had to go elsewhere, as
+    /// they were on another card or a face.
+    public static List<DeskLayout.RectD> Arrange(IReadOnlyList<Card> cards, double W, double H, IReadOnlyList<DeskLayout.RectD> faces,
+        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded, out List<int> moved)
     {
         crowded = 0;
+        moved = new List<int>();
         var blocked = faces.Select(f => Grow(f, 0.2 * Math.Max(f.W, f.H))).ToList();
         var result = new DeskLayout.RectD?[cards.Count];
         var used = new bool[9];
         foreach (var c in cards) used[c.Ninth] = true;
+        var placed = new List<DeskLayout.RectD>();
+        // the places a model chose first, as it chose them (inside the screen's margin), in the
+        // plan's order; one on another card or a face goes as little away as it can
+        for (int i = 0; i < cards.Count; i++)
+        {
+            if (cards[i].Want is not { } want) continue;
+            var c = cards[i];
+            var asked = Inside(new DeskLayout.RectD(Math.Round(want.X, 1), Math.Round(want.Y, 1), want.W, want.H), W, H);
+            DeskLayout.RectD? spot = Fits(asked, placed, blocked, W, H) ? asked : null;
+            double w = asked.W, h = asked.H;
+            for (int shrink = 0; spot == null && shrink < 5; shrink++)
+            {
+                spot = Nearest(asked with { W = w, H = h }, placed, blocked, W, H);
+                if (spot != null) break;
+                double nw = Math.Max(c.MinW, w * 0.88), nh = Math.Max(c.MinH, h * 0.88);
+                if (nw >= w && nh >= h) break;
+                (w, h) = (nw, nh);
+            }
+            if (spot == null)
+            {
+                crowded++;
+                spot = asked;
+            }
+            else if (spot.Value != asked) moved.Add(i);
+            result[i] = spot;
+            placed.Add(spot.Value);
+        }
         // the corners first (the most fixed places), then the edges, then the middle; in each, the
         // order the plan gave
         int[] rank = { 0, 1, 0, 1, 2, 1, 0, 1, 0 };
-        var order = Enumerable.Range(0, cards.Count).OrderBy(i => rank[cards[i].Ninth]).ThenBy(i => cards[i].Ninth).ThenBy(i => i).ToList();
-        var placed = new List<DeskLayout.RectD>();
+        var order = Enumerable.Range(0, cards.Count).Where(i => cards[i].Want == null)
+            .OrderBy(i => rank[cards[i].Ninth]).ThenBy(i => cards[i].Ninth).ThenBy(i => i).ToList();
         foreach (int i in order)
         {
             var c = cards[i];
@@ -466,13 +544,39 @@ static class PlanLayout
         return best;
     }
 
+    /// The free place nearest to where a card was put (the same size): beside the cards and faces
+    /// in the way, or against the screen's edges.
+    static DeskLayout.RectD? Nearest(DeskLayout.RectD want, List<DeskLayout.RectD> placed, List<DeskLayout.RectD> blocked, double W, double H)
+    {
+        double w = want.W, h = want.H;
+        var xs = new HashSet<double> { want.X, Gap, W - Gap - w };
+        var ys = new HashSet<double> { want.Y, Gap, H - Gap - h };
+        foreach (var o in placed.Concat(blocked))
+        {
+            xs.UnionWith(new[] { o.Right + Gap, o.X - Gap - w });
+            ys.UnionWith(new[] { o.Bottom + Gap, o.Y - Gap - h });
+        }
+        DeskLayout.RectD? best = null;
+        double bestScore = double.MaxValue;
+        foreach (var x in xs)
+            foreach (var y in ys)
+            {
+                var r = new DeskLayout.RectD(Math.Round(x, 1), Math.Round(y, 1), w, h);
+                double score = Math.Sqrt((r.X - want.X) * (r.X - want.X) + (r.Y - want.Y) * (r.Y - want.Y));
+                if (score >= bestScore || !Fits(r, placed, blocked, W, H)) continue;
+                best = r;
+                bestScore = score;
+            }
+        return best;
+    }
+
     /// The cards of a middle ninth (top, bottom, left, right, centre) centred as a group along
-    /// the screen's middle, when that keeps them free.
+    /// the screen's middle, when that keeps them free (not the ones a model placed itself).
     static void Centre(List<DeskLayout.RectD> rects, IReadOnlyList<Card> cards, List<DeskLayout.RectD> blocked, double W, double H)
     {
         foreach (int ninth in new[] { 1, 7, 3, 5, 4 })
         {
-            var group = Enumerable.Range(0, rects.Count).Where(i => cards[i].Ninth == ninth && WallLooks.NinthOf(rects[i].Cx, rects[i].Cy, W, H) == ninth).ToList();
+            var group = Enumerable.Range(0, rects.Count).Where(i => cards[i].Want == null && cards[i].Ninth == ninth && WallLooks.NinthOf(rects[i].Cx, rects[i].Cy, W, H) == ninth).ToList();
             if (group.Count == 0) continue;
             double left = group.Min(i => rects[i].X), right = group.Max(i => rects[i].Right), top = group.Min(i => rects[i].Y), bottom = group.Max(i => rects[i].Bottom);
             double dx = ninth % 3 == 1 ? W / 2 - (left + right) / 2 : 0, dy = ninth / 3 == 1 ? H / 2 - (top + bottom) / 2 : 0;

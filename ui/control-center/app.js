@@ -1136,9 +1136,9 @@ function aiRows() {
       : `<input class="field" type="password" id="ai-key" placeholder="${esc(t("貼上 key"))}" autocomplete="off" spellcheck="false"><button class="btn small primary" data-action="aiKeySave">${t("保存")}</button>${p.keyPage ? `<button class="link" data-action="aiKeyPage">${t("去哪裏拿？")}</button>` : ""}`, { key: "ai-key" });
   html += row("測試連線", aiTest ? aiTest : "問它一句話，看看地址、key 和模型都對。", `<button class="btn small" data-action="aiTest"${a.hasKey ? "" : " disabled"}>${t("測試")}</button>`, { key: "ai-test" });
   const sees = a.canSee ?? p.vision;
-  html += row("指哪改哪附上截圖", sees ? "在工坊裏選了組件的一部分再問 AI 時，附上那一塊的截圖，AI 看得更準。"
+  html += row("附上截圖", sees ? "在工坊裏選了組件的一部分再問 AI 時，附上那一塊的截圖；排整個桌面時，附上一張縮小的桌布，讓 AI 看著它決定每個組件放哪裏。"
     : a.models ? "這個模型看不了圖。要附截圖，換一個標著「看得了圖」的模型。" : "這個服務的模型看不了圖。",
-    control({ key: "screenshots", type: "toggle", label: "指哪改哪附上截圖" }, a.screenshots && sees, "ai"), { key: "ai-shots", off: !sees });
+    control({ key: "screenshots", type: "toggle", label: "附上截圖" }, a.screenshots && sees, "ai"), { key: "ai-shots", off: !sees });
   return html;
 }
 let aiTest = "";
