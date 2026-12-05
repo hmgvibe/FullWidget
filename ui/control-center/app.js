@@ -293,7 +293,7 @@ function pageMine() {
       <button class="btn quiet" data-action="deskStart" title="${esc(t("匯出或匯入整套桌面（.fwdesk）"))}">${t("桌面方案…")}</button>
       <button class="btn" data-action="goto" data-page="add">${t("＋ 添加組件")}</button></div>
     <div class="mine stagger" data-key="mine">
-      <div class="list scroll" style="--i:0"><div class="list-mark"></div>${items}</div>
+      <div class="list scroll" style="--i:0" role="group" aria-label="${esc(t("桌面上的組件"))}"><div class="list-mark"></div>${items}</div>
       <section class="editor" style="--i:1">${editor(inst, nm[inst.id])}</section>
     </div>`;
 }
@@ -1159,6 +1159,8 @@ function openModelPick(btn) {
   const q = el.querySelector("input");
   q.addEventListener("input", () => { modelPick.i = -1; fillModelPick(); });
   q.addEventListener("keydown", pickKeys);
+  // Esc from a row (reached with Tab, gone through with the arrows) closes it too
+  el.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target !== q) pickKeys(e); });
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-model]"); if (b) chooseModel(b.dataset.model); });
   // pressing a row keeps the typing in the search line (and the page doesn't redraw under the press)
   el.addEventListener("mousedown", (e) => { if (e.target.closest(".pick-row")) e.preventDefault(); });
@@ -1554,6 +1556,7 @@ function render() {
 
   morph($("main"), `<div data-key="page-${ui.page}" style="display:contents">${PAGES[ui.page]()}</div>`);
   placeMarks();
+  keyNavRefresh();
   if (modelPick) {
     // the list follows the model box; it goes when the box does (another page, another service)
     const box = document.querySelector(".model-field");
@@ -1599,6 +1602,103 @@ function fillRange(r) {
   r.style.setProperty("--p", `${p}%`);
 }
 
+// ───────────────────────── arrow keys: focus moves within a group ─────────────────────────
+
+/** Groups the arrow keys move focus in; Tab still goes from group to group. "roving": the group is
+ *  one stop for Tab (its chosen item, or the one last focused), the arrows go round it. "grid":
+ *  ←/→ the next one in order, ↑/↓ the one above or below. `to` is what gets focus for an item. */
+const KEY_GROUPS = [
+  { sel: ".nav", items: "button[data-page]", dir: "v", roving: true },
+  { sel: ".list", items: ".item", dir: "v", roving: true },
+  { sel: ".tabs", items: "[role=tab]", dir: "h", roving: true },
+  { sel: ".layouts", items: ".lay", dir: "h", roving: true },
+  { sel: ".seg", items: "button", dir: "h", roving: true },
+  { sel: ".cats", items: ".chip", dir: "h", roving: true },
+  { sel: ".pick-list", items: ".pick-row", dir: "v" },
+  { sel: ".gallery", items: ".card", dir: "grid" },
+  { sel: ".themes", items: ".theme-slot", dir: "grid", to: (i) => i.querySelector(".theme") },
+  { sel: ".dx-start", items: ".dx-choice", dir: "grid" },
+  { sel: ".dx-list", items: "input[type=checkbox]", dir: "v" },
+  { sel: ".ed-actions, .t-actions, .sheet-foot", items: ".btn, .link", dir: "h" },
+];
+const KEY_GROUP_SEL = KEY_GROUPS.map((g) => g.sel).join(", ");
+
+const usable = (el) => el && !el.disabled && el.getClientRects().length > 0;
+function groupOf(el) { return KEY_GROUPS.find((g) => el.matches(g.sel)); }
+function groupItems(box, g) { return [...box.querySelectorAll(g.items)].filter((i) => i.closest(KEY_GROUP_SEL) === box && usable(g.to ? g.to(i) : i)); }
+const focusTarget = (g, item) => (g.to ? g.to(item) : item);
+const chosen = (i) => i.classList.contains("on") || i.getAttribute("aria-selected") === "true";
+
+/** Gives each roving group its one Tab stop, and makes cards focusable for the arrows (not Tab). */
+function keyNavRefresh() {
+  for (const g of KEY_GROUPS.filter((x) => x.roving)) {
+    for (const box of document.querySelectorAll(g.sel)) {
+      const items = groupItems(box, g);
+      const stop = items.find((i) => i === document.activeElement) || items.find(chosen) || items[0];
+      for (const i of items) i.tabIndex = i === stop ? 0 : -1;
+    }
+  }
+  document.querySelectorAll(".gallery .card:not([tabindex])").forEach((c) => { c.tabIndex = -1; });
+}
+
+/** The item ↑ or ↓ of `cur` in a grid: in the nearest row that way, the closest across. */
+function gridStep(items, cur, down) {
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2;
+  const way = items.map((i) => ({ i, b: i.getBoundingClientRect() }))
+    .filter(({ b }) => (down ? b.top >= r.bottom - 4 : b.bottom <= r.top + 4));
+  if (!way.length) return null;
+  const edge = down ? Math.min(...way.map((x) => x.b.top)) : Math.max(...way.map((x) => x.b.bottom));
+  const row = way.filter(({ b }) => Math.abs((down ? b.top : b.bottom) - edge) < 12);
+  // the closest across; as close on both sides (under a wide one), the left one
+  const off = (x) => Math.abs(x.b.left + x.b.width / 2 - cx);
+  row.sort((a, b) => (Math.abs(off(a) - off(b)) > 2 ? off(a) - off(b) : a.b.left - b.b.left));
+  return row[0].i;
+}
+
+/** Where an arrow (or Home/End) goes from `item` in a group; null when it doesn't go anywhere there. */
+function keyStep(g, items, item, key) {
+  const n = items.length, at = items.indexOf(item);
+  if (!n || at < 0) return null;
+  if (key === "Home") return items[0];
+  if (key === "End") return items[n - 1];
+  const back = key === "ArrowUp" || key === "ArrowLeft";
+  if (g.dir === "grid") {
+    if (key === "ArrowLeft" || key === "ArrowRight") return items[at + (back ? -1 : 1)] || null;
+    return gridStep(items, item, !back);
+  }
+  if ((g.dir === "v") !== (key === "ArrowUp" || key === "ArrowDown")) return null;
+  const next = at + (back ? -1 : 1);
+  return g.roving ? items[(next + n) % n] : items[next] || null;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || recording) return;
+  const el = e.target;
+  if (!(el instanceof Element)) return;
+  // the card itself: Enter or Space presses its main button
+  if ((e.key === "Enter" || e.key === " ") && el.matches(".gallery .card")) {
+    e.preventDefault();
+    (el.querySelector(".card-foot .btn:not([disabled])") || [...el.querySelectorAll("button")].find(usable))?.click();
+    return;
+  }
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  // what's typed into, picked from or slid keeps its keys
+  if (el.matches("textarea, select, [contenteditable], [contenteditable] *") || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
+  for (let box = el.closest(KEY_GROUP_SEL); box; box = box.parentElement && box.parentElement.closest(KEY_GROUP_SEL)) {
+    const g = groupOf(box);
+    const items = groupItems(box, g);
+    const item = items.find((i) => i === el || i.contains(el));
+    const to = item && keyStep(g, items, item, e.key);
+    if (!to) continue;
+    e.preventDefault();
+    if (g.roving) for (const i of items) i.tabIndex = i === to ? 0 : -1;
+    const f = focusTarget(g, to);
+    f.focus({ preventScroll: true });
+    f.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
+});
+
 /** Updates `target` to match `html` in place, keeping focus, scroll, typing and animations. */
 let dragging = null;
 function morph(target, html) {
@@ -1634,7 +1734,8 @@ function morphChildren(a, b) {
 }
 
 function syncAttrs(x, y) {
-  for (const { name } of [...x.attributes]) if (!y.hasAttribute(name) && name !== "style" && name !== "data-placed") x.removeAttribute(name);
+  // tabindex is keyNavRefresh's: which item of a group Tab stops at
+  for (const { name } of [...x.attributes]) if (!y.hasAttribute(name) && name !== "style" && name !== "data-placed" && name !== "tabindex") x.removeAttribute(name);
   for (const { name, value } of [...y.attributes]) {
     if (name === "style" && /(nav|list|tabs|seg)-mark/.test(x.className)) continue; // positioned by slide()
     if (x.getAttribute(name) !== value) x.setAttribute(name, value);
@@ -1717,6 +1818,7 @@ function onControl(el) {
     const segEl = el.closest(".seg");
     segEl.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === el));
     placeMarks();
+    keyNavRefresh();
     commit(segEl.dataset.scope, segEl.dataset.k, JSON.parse(el.dataset.v));
   } else if (el.dataset.act === "reset") {
     commit(el.dataset.scope, el.dataset.k, null);
@@ -2027,6 +2129,7 @@ function onAction(a) {
 // ───────────────────────── dialogs, drawn in the page ─────────────────────────
 
 let sheet = null; // { kind, data }
+let sheetOpener = null; // what had the keyboard when a sheet opened
 
 /** A preview's first start next to a stable FullWidget: ask once whether to copy its data. */
 let stableOffered = false;
@@ -2084,8 +2187,12 @@ function sheetRestore(d) {
 function renderSheet() {
   const box = $("sheet");
   if (!sheet) {
+    const inside = box.contains(document.activeElement) || document.activeElement === document.body;
     box.classList.remove("show");
     box.setAttribute("aria-hidden", "true");
+    // the keyboard goes back to what opened it
+    if (inside && sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
+    sheetOpener = null;
     return;
   }
   const html = SHEETS[sheet.kind](sheet.data);
@@ -2093,14 +2200,20 @@ function renderSheet() {
   // drawn again (a choice in it changed): it stays scrolled where it was, and focus stays put
   const again = box.classList.contains("show") && box.dataset.kind === sheet.kind;
   const top = again ? box.querySelector(".sheet-body")?.scrollTop || 0 : 0;
+  const focusables = () => [...box.querySelectorAll("button, input, select, textarea, [tabindex]")];
+  const had = again ? focusables().indexOf(document.activeElement) : -1;
+  if (!box.classList.contains("show") && !box.contains(document.activeElement)) sheetOpener = document.activeElement;
   box.innerHTML = `<div class="sheet sheet-${sheet.kind}" role="dialog" aria-modal="true" aria-labelledby="sheet-title">${html}</div>`;
   box.dataset.kind = sheet.kind;
   box.classList.add("show");
   box.removeAttribute("aria-hidden");
   if (top) box.querySelector(".sheet-body").scrollTop = top;
   placeMarks();
+  if (had >= 0) focusables()[had]?.focus({ preventScroll: true });
+  keyNavRefresh();
   if (again) return;
-  const focus = box.querySelector("[autofocus]") || box.querySelector(".sheet-foot .btn.primary");
+  const focus = box.querySelector("[autofocus]") || box.querySelector(".sheet-foot .btn.primary")
+    || [...box.querySelectorAll(".sheet-body button, .sheet-foot .btn")].find(usable);
   if (focus) focus.focus();
 }
 
@@ -2378,7 +2491,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Enter" && e.target.classList.contains("lay-name")) { e.preventDefault(); e.target.blur(); }
   else if (e.key === "Tab") {
     // keep focus inside the dialog
-    const f = [...$("sheet").querySelectorAll("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select")];
+    const f = [...$("sheet").querySelectorAll("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select")].filter((x) => x.tabIndex >= 0);
     if (!f.length) return;
     const i = f.indexOf(document.activeElement);
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }

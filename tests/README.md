@@ -25,6 +25,7 @@ node tests/e2e/desks-market.mjs      # 市場上的桌面方案：審核規則�
 node tests/e2e/workshop.mjs          # AI 工坊：假的 AI 服務，自動修正、免費模式、屬性面板、版本、放上桌面、key 不留明文
 node tests/e2e/workshop-edge.mjs     # AI 工坊出錯和被惡意利用時：惡意的回覆和組件、服務出錯、地址換了、用真的按鈕走一遍、英文
 node tests/e2e/desk-ai.mjs           # 一句話排桌面：假的 AI 服務、帶人臉的替身桌布，在螢幕上看看再說一句、免費模式、缺的組件交給工坊、套用、出錯時
+node tests/e2e/keyboard.mjs          # 控制中心用鍵盤：方向鍵在側欄、卡片、模型清單、對話框、分段按鈕裏移動焦點，輸入框的方向鍵不被搶走，三種語言
 ```
 
 - e2e 要 Node 22 以上。跑的時候組件會出現在桌面上，跑完自己關掉。
@@ -34,6 +35,7 @@ node tests/e2e/desk-ai.mjs           # 一句話排桌面：假的 AI 服務、�
 - `theme-widgets.mjs` 也用 `market-test/`：從那裏把有主題專屬樣式的組件裝上（走安裝畫面）。`theme-studio.mjs` 會把一個 Windows 字體換個名字放進測試主題，只在測試設定檔裏用。
 - `desks.mjs` 和 `desks-market.mjs` 不碰真的桌布：`FULLWIDGET_TEST_WALLPAPER` 指到測試設定檔裏的一個檔案，程式讀寫的「桌布」是它（`Shell/Wallpaper.cs`），圖片用 `build/preview-photos` 裏的。解壓和打包 .fwdesk 用 Windows 自帶的 `tar.exe`。`desks.mjs` 還把匯出的方案改成在 2560 × 1600（150%）上做的，再放到這台電腦的螢幕上；其他解析度在 `DeskLayoutTests` 裏測。`desks-market.mjs` 用 `market-test/` 裏的範例方案 `hmgvibe.sakura-study`。
 - `workshop.mjs` 和 `workshop-edge.mjs` 在本機開一個假的 AI 服務（OpenAI 的 chat completions 格式，串流），key 是假的，不連任何真的服務。`workshop.mjs` 選 OpenRouter 的那段也不連 openrouter.ai：`FULLWIDGET_TEST_AI_MODELS` 指到測試設定檔裏的一份假模型清單。免費模式那一步會用到剪貼簿：測之前記下裏面的文字，測完放回去。`workshop-edge.mjs` 回答到一半時用 `WM_CLOSE` 關掉測試副本自己的工坊視窗（只找這個測試副本的程序）。`desk-ai.mjs` 也用假的 AI 服務和剪貼簿（一樣測完放回去）；替身桌布是 `build/preview-photos` 的風景加上 Windows 自帶的一張人像（設定裏帳戶頁用的那張，`C:\Windows\SystemApps\…\portrait-lighting.png`），用 PowerShell 合成在測試設定檔裏，不碰真的桌布。這台 Windows 沒有那張圖時，跳過人臉那幾項。單元測試 `DeskAiTests` 也用同一張圖測 Windows 的人臉偵測。
+- `keyboard.mjs` 用 `Input.dispatchKeyEvent` 真的按鍵；OpenRouter 的模型清單一樣用 `FULLWIDGET_TEST_AI_MODELS` 指到測試設定檔裏的假清單，不連網。
 - 腳本出錯停下時會關掉自己開的測試副本。還有沒關的話：`FullWidget.exe --data-dir=<那個設定檔> --exit`。
 
 ## 寫新的 e2e

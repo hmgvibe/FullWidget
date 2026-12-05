@@ -37,6 +37,9 @@ const PHRASES = [
   ["可以再試一次。如果一直這樣，請在問題回報附上資料夾 local › logs 裡的 app.log。", "可以再试一次。如果一直这样，请在问题反馈中附上文件夹 local › logs 里的 app.log。", "Try again. If it keeps happening, please attach app.log from the local › logs folder to your report."],
   ["再試一次", "再试一次", "Try again"],
   ["打開資料夾", "打开文件夹", "Open folder"],
+  // ── the arrow keys (KEY_GROUPS in app.js): names for the groups they move in ──
+  ["頁面", "页面", "Pages"],
+  ["桌面上的組件", "桌面上的组件", "Widgets on the desktop"],
 
   // ── layers ──
   ["置頂", "置顶", "Top"],
