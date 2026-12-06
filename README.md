@@ -46,6 +46,8 @@ Desktop widgets for Windows — [English below](#english).
 
 這些服務只會收到查詢需要的內容（例如城市名稱），以及連線本身帶的 IP 位址。
 
+**自動切換**不連網：規則看的前景程式、時間、電源、媒體、網路名稱，都只在這台電腦上讀，不會送出。
+
 ---
 
 ## English
@@ -86,3 +88,5 @@ This program will not transfer any information to other networked systems unless
 - **One sentence, a whole desk:** in API mode, what you say, the widgets and themes you can use (their names, descriptions and settings), the screen's size, and what FullWidget found when it looked at your wallpaper on this PC (where it's calm or busy, where faces are, its main colours) go to the same service. The wallpaper itself only goes, made small, when the model can see pictures and "send a screenshot" is on; faces are found by Windows' own face detection, on this PC. Your widgets' settings and what they keep aren't sent. Free mode sends nothing here either.
 
 These services receive only what the request needs (such as a city name) and the IP address any connection carries.
+
+**Automation** doesn't connect: what its rules look at (the program in front, the time, power, media, network names) is read on this PC and never sent.

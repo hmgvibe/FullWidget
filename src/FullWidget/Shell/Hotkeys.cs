@@ -25,7 +25,7 @@ sealed class Hotkeys : NativeWindow, IDisposable
     /// 一瞥: every widget above every window for a look (App.Glance.cs).
     public const string Glance = "glance";
     public static readonly string[] Actions = { ToggleAll, Glance, Notes, Todo, NextLayout, NextTheme };
-    public static Dictionary<string, string> Defaults() => new() { [ToggleAll] = "Ctrl+Alt+W", [Glance] = "Ctrl+Alt+Space", [Notes] = "Ctrl+Alt+N", [Todo] = "Ctrl+Alt+T" };
+    public static Dictionary<string, string> Defaults() => new() { [ToggleAll] = "Ctrl+Alt+W", [Glance] = "Ctrl+Alt+G", [Notes] = "Ctrl+Alt+N", [Todo] = "Ctrl+Alt+T" };
 
     const int WM_HOTKEY = 0x0312;
     const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_WIN = 8, MOD_NOREPEAT = 0x4000;
