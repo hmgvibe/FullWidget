@@ -392,6 +392,9 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "workshop.edit": { var m = Widget(); app.Post(() => app.EditWithAi(m)); break; }
             // one sentence, a whole desk: arranged in the workshop (App.DeskAi.cs)
             case "workshop.desk": app.Post(app.OpenDeskInWorkshop); break;
+            // the workshop by hand (App.Handshop.cs): its start page or arranging a desk, or this widget in its code editor
+            case "workshop.hand": { var what = Str(p, "what"); app.Post(() => app.OpenHandshop(what)); break; }
+            case "workshop.handEdit": { var m = Widget(); app.Post(() => app.EditByHand(m)); break; }
             case "ai.set":
                 app.SetAi(Str(p, "provider"), Str(p, "baseUrl"), Str(p, "model"),
                     p.ValueKind == JsonValueKind.Object && p.TryGetProperty("screenshots", out var ss) && ss.ValueKind is JsonValueKind.True or JsonValueKind.False ? ss.GetBoolean() : null);

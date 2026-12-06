@@ -227,12 +227,27 @@ sealed class DeskPreview : Form
             if (mime.StartsWith("text/html", StringComparison.Ordinal))
                 headers += "\nContent-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' data:; " +
                            $"img-src 'self' data: blob:{(MarketOrigin != null ? " " + MarketOrigin : "")}; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; frame-src 'self' data: blob: about:";
-            e.Response = env.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(file)), 200, "OK", headers);
+            // a widget's own widget.json may have comments: the widget host reads plain JSON
+            var bytes = rel.StartsWith("widgets/", StringComparison.Ordinal) && Path.GetFileName(file).Equals("widget.json", StringComparison.OrdinalIgnoreCase) ? PlainJson(file) : File.ReadAllBytes(file);
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK", headers);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
         {
             e.Response = env.CreateWebResourceResponse(new MemoryStream(), 404, "Not Found", "");
         }
+    }
+
+    /// A JSON file without its comments and trailing commas (widget.json may have them; the
+    /// website's widget host reads it with JSON.parse). As it is when it can't be read as JSON.
+    public static byte[] PlainJson(string file)
+    {
+        var bytes = File.ReadAllBytes(file);
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(bytes, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return node == null ? bytes : Encoding.UTF8.GetBytes(node.ToJsonString());
+        }
+        catch (JsonException) { return bytes; }
     }
 
     /// The file behind a path of the page, or null when it may not have it.

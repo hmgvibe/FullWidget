@@ -192,6 +192,18 @@ static class Strings
     public static string DeskApply => T("套用", "应用", "Apply");
     public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
     public static string DeskBackToWorkshop => T("回到 AI 工坊", "回到 AI 工坊", "Back to the AI Workshop");
+    public static string DeskBackToHandshop => T("回到人工工坊", "回到人工工坊", "Back to the Workbench");
+
+    // ── the workshop by hand (App.Handshop.cs) ──
+    public static string Handshop => T("人工工坊", "人工工坊", "Workbench");
+    public static string DeskHandName => T("我排的桌面", "我排的桌面", "My desk");
+    public static string DeskHandCopy => T("{0}（新排法）", "{0}（新排法）", "{0} (new)");
+    public static string DeskHandLookText => T("虛線框是你排的組件，現在桌面上的組件不會動。", "虚线框是你排的组件，现在桌面上的组件不会动。", "Dashed outlines are the widgets you arranged; the ones on your desktop stay as they are.");
+    public static string DeskHandEmpty => T("桌面上還沒有組件：從左邊拖一個進來", "桌面上还没有组件：从左边拖一个进来", "No widgets on it yet: drag one in from the left");
+    public static string HandWidgetName => T("我的組件", "我的组件", "My widget");
+    public static string WsBadFile => T("檔名只能用英文字母、數字、- 和 _，副檔名是 .html、.css、.js、.json、.svg、.md 或 .txt", "文件名只能用英文字母、数字、- 和 _，扩展名是 .html、.css、.js、.json、.svg、.md 或 .txt", "A file name may use letters, digits, - and _, ending in .html, .css, .js, .json, .svg, .md or .txt");
+    public static string WsFileThere => T("已經有這個檔案了", "已经有这个文件了", "There is a file by that name already");
+    public static string WsCantRemove => T("widget.json 和組件的入口頁不能刪", "widget.json 和组件的入口页不能删", "widget.json and the widget's entry page can't be deleted");
 
     // ── one sentence, a whole desk (App.DeskAi.cs) ──
     public static string DeskAiName => T("AI 排的桌面", "AI 排的桌面", "AI desk");

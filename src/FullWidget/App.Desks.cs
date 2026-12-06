@@ -341,6 +341,7 @@ sealed partial class App
             pendingDesks.Clear();
             deskAi?.Asking?.Cancel();
             deskAi = null;
+            handDesk = null;
             pendingDesks[d.Token] = d;
             foreach (var (id, pkg) in d.Themes)
                 try { d.ThemeInfos[id] = ThemePackages.UnpackTo(File.ReadAllBytes(pkg), Path.Combine(d.Dir, "theme-" + id), id); }
@@ -375,6 +376,12 @@ sealed partial class App
     /// desk is laid out from its plan for that screen (App.DeskAi.cs).
     List<DeskLayout.RectD> PlaceDesk(PendingDesk d, Screen scr, out int crowded)
     {
+        // arranged by hand on this screen: exactly where the user put them
+        if (handDesk is { } hd && hd.Desk == d && hd.Screen == scr.DeviceName)
+        {
+            crowded = 0;
+            return hd.Rects;
+        }
         if (deskAi is { } ai && ai.Desk == d)
         {
             if (ai.Screen != scr.DeviceName) { ai.Screen = scr.DeviceName; RebuildDeskAi(ai); }
@@ -524,8 +531,9 @@ sealed partial class App
     bool deskWallpaperShown;
 
     /// The window that stepped aside for the desk over the screen, and gets its buttons: the
-    /// control center (a .fwdesk, the market's) or the AI workshop (the AI's desk).
-    enum DeskSide { None, ControlCenter, Workshop }
+    /// control center (a .fwdesk, the market's), the AI workshop (the AI's desk) or the workshop by
+    /// hand (a desk arranged there, App.Handshop.cs).
+    enum DeskSide { None, ControlCenter, Workshop, Handshop }
     DeskSide deskAside;
     string? deskShown; // the token of the desk over the screen
 
@@ -546,19 +554,20 @@ sealed partial class App
         deskWallpaperShown = wallpaper && d.WallpaperFile != null;
         deskOverlay.WallpaperFile = deskWallpaperShown ? d.WallpaperFile : null;
         // the AI's desk: another sentence can change it from here (with the AI service set up)
-        bool ai = deskAi?.Desk == d;
+        bool ai = deskAi?.Desk == d, hand = handDesk?.Desk == d;
         deskOverlay.Typing = ai && AiKey() != null;
         var show = new
         {
             mode = "overlay", width = Math.Round(wa.Width / k, 1), height = Math.Round(wa.Height / k, 1), locale = Strings.Lang,
             wallpaper = deskWallpaperShown, fit = d.Desk.Wallpaper?.Fit ?? "fill",
-            banner = new { title = Strings.DeskLookTitle(d.Desk.Name), text = ai ? Strings.DeskAiLookText : Strings.DeskLookText },
-            bar = new { apply = Strings.DeskApply, back = ai ? Strings.DeskBackToWorkshop : Strings.DeskBack },
+            banner = new { title = Strings.DeskLookTitle(d.Desk.Name), text = ai ? Strings.DeskAiLookText : hand ? Strings.DeskHandLookText : Strings.DeskLookText },
+            bar = new { apply = Strings.DeskApply, back = ai ? Strings.DeskBackToWorkshop : hand ? Strings.DeskBackToHandshop : Strings.DeskBack },
             say = deskOverlay.Typing ? new { hint = Strings.DeskAiSayHint, button = Strings.DeskAiSay } : null,
             items = await DeskCards(d.Desk, rects, d, deskOverlay),
         };
         deskShown = token;
         if (ai && workshop is { IsDisposed: false } ws) { ws.StepAside(true); deskAside = DeskSide.Workshop; }
+        else if (hand && handshop is { IsDisposed: false } hs) { hs.StepAside(true); deskAside = DeskSide.Handshop; }
         else { controlCenter?.StepAside(true); deskAside = DeskSide.ControlCenter; }
         await deskOverlay.ShowOverAsync(wa, show);
     }
@@ -566,9 +575,10 @@ sealed partial class App
     /// The overlay's buttons: back to the window it came from, or apply from there.
     void OnDeskOverlay(string action)
     {
-        bool ai = deskAside == DeskSide.Workshop;
+        var side = deskAside;
         HideDeskOverlay();
-        if (ai) workshop?.Tell("deskAction", action);
+        if (side == DeskSide.Workshop) workshop?.Tell("deskAction", action);
+        else if (side == DeskSide.Handshop) handshop?.Tell("deskAction", action);
         else controlCenter?.Post("deskAction", action);
     }
 
@@ -580,6 +590,7 @@ sealed partial class App
         deskAside = DeskSide.None;
         deskShown = null;
         if (side == DeskSide.Workshop) workshop?.StepAside(false);
+        else if (side == DeskSide.Handshop) handshop?.StepAside(false);
         else if (side == DeskSide.ControlCenter) controlCenter?.StepAside(false);
     }
 
@@ -599,6 +610,7 @@ sealed partial class App
             ai.Asking?.Cancel();
             deskAi = null;
         }
+        if (handDesk?.Desk.Token == token) handDesk = null;
     }
 
     /// A free layout name made from a desk's ("Cozy", "Cozy 2"…).
@@ -698,6 +710,7 @@ sealed partial class App
         pendingDesks.Remove(token);
         Desks.Drop(d);
         if (deskAi?.Desk == d) deskAi = null;
+        if (handDesk?.Desk == d) handDesk = null;
         Log.Info($"Desk: applied '{d.Desk.Name}' as layout {l.Id} '{l.Name}' on {scr.DeviceName}: {added} widget(s), {skipped} not installed, {crowded} crowded{(l.Wallpaper != null ? ", with its wallpaper" : "")}; before: {before.Id} '{before.Name}'");
         return new { id = l.Id, name = l.Name, before = before.Id, beforeName = before.Name, added, skipped, crowded };
     }

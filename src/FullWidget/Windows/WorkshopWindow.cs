@@ -20,9 +20,16 @@ namespace FullWidget.Windows;
 ///
 /// "排整個桌面" happens here too: a sentence, the AI's plan drawn over a picture of the screen,
 /// another sentence to change it, a look over the real screen, and applying it (App.DeskAi.cs).
+///
+/// The same window is the workshop by hand (人工工坊, Hand, App.Handshop.cs): a code editor where
+/// the conversation is, the files written as they are typed and the preview reloaded, a version
+/// made whenever the user pauses; and a desk arranged by dragging widgets on a picture of the
+/// screen (ui/workshop/stage.html, on a host of its own so the widgets running there are kept in
+/// by its CSP, as on the desk preview).
 sealed class WorkshopWindow : Form
 {
     const string Host = "workshop.fullwidget.local";
+    public const string StageHost = "stage.fullwidget.local";
     static readonly Color Surface = Color.FromArgb(14, 16, 19);
     static readonly Color StageColor = Color.FromArgb(9, 11, 14);
     const int MaxFixes = 2;
@@ -41,10 +48,14 @@ sealed class WorkshopWindow : Form
     readonly List<string> pageErrors = new();
     CancellationTokenSource? asking;
 
-    public WorkshopWindow(App app)
+    /// The workshop by hand: no AI here.
+    public bool Hand { get; }
+
+    public WorkshopWindow(App app, bool hand = false)
     {
         this.app = app;
-        Text = $"{Strings.AppName} {Strings.Workshop}";
+        Hand = hand;
+        Text = $"{Strings.AppName} {(hand ? Strings.Handshop : Strings.Workshop)}";
         Icon = AppIcon.Create();
         BackColor = Surface;
         StartPosition = FormStartPosition.Manual;
@@ -93,9 +104,19 @@ sealed class WorkshopWindow : Form
                 if (!a.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
                 else ready = false;
             };
-            watch = new PageWatch("Workshop", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
+            if (Hand)
+            {
+                // the stage a desk is arranged on, and the widgets in it: nowhere else
+                core.AddWebResourceRequestedFilter($"https://{StageHost}/*", CoreWebView2WebResourceContext.All);
+                core.WebResourceRequested += OnStageResource;
+                core.FrameNavigationStarting += (_, a) =>
+                {
+                    if (!a.Uri.StartsWith($"https://{StageHost}/", StringComparison.OrdinalIgnoreCase) && !a.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
+                };
+            }
+            watch = new PageWatch(Hand ? "Handshop" : "Workshop", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
             watch.Attach(core);
-            core.Navigate($"https://{Host}/index.html");
+            core.Navigate($"https://{Host}/index.html{(Hand ? "?hand=1" : "")}");
         }
         catch (Exception ex) { Log.Error("Workshop failed to load", ex); }
     }
@@ -106,6 +127,7 @@ sealed class WorkshopWindow : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         asking?.Cancel();
+        try { CommitHand(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Workshop: the last edits weren't kept as a version ({ex.Message})"); }
         ClosePreviews();
         watch?.Dispose();
         base.OnFormClosed(e);
@@ -133,6 +155,8 @@ sealed class WorkshopWindow : Form
 
     async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        // only the workshop's own page, not a frame in it (a widget on the stage)
+        if (!e.Source.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) return;
         JsonElement msg;
         try { msg = JsonSerializer.Deserialize<JsonElement>(e.WebMessageAsJson); }
         catch { return; }
@@ -180,6 +204,29 @@ sealed class WorkshopWindow : Form
         {
             case "ws.state": return State();
             case "ws.new": return Opened(await NewDraftAsync(Req(p, "request")));
+
+            // by hand: a widget written in the code editor (the preview and property panel as above)
+            case "ws.newHand": return Opened(NewHandDraft(Str(p, "name")));
+            case "ws.files": { var d = Current; return new { current = d.Current, files = d.TextFilesNow() }; }
+            case "ws.write": WriteLive(Req(p, "path"), Str(p, "text") ?? ""); return null;
+            case "ws.commit": CommitHand(); Push(); return new { current = draft?.Current };
+            case "ws.addFile": AddFile(Req(p, "path")); return new { current = Current.Current };
+            case "ws.removeFile": RemoveFile(Req(p, "path")); return null;
+            case "ws.manifest": EditManifest(p); return null;
+
+            // by hand: a desk arranged on a picture of the screen (App.Handshop.cs)
+            case "ws.handWidgets": return app.HandWidgets();
+            case "ws.handThemes": return app.HandThemes(StageHost);
+            case "ws.handScreen":
+            {
+                var (info, png) = await app.HandScreenAsync(Str(p, "screen"));
+                stagePicture = png;
+                stagePictureRev++;
+                return new { info, picture = png != null ? $"https://{StageHost}/workarea.png?v={stagePictureRev}" : null };
+            }
+            case "ws.handFrom": return app.HandFrom(Str(p, "source"), Str(p, "screen"), StageHost);
+            case "ws.handLook": await app.HandLookAsync(p); return null;
+            case "ws.handApply": return await app.HandApplyAsync(p);
 
             // "排整個桌面": one sentence, a whole desk (App.DeskAi.cs, App.Desks.cs)
             case "ws.deskStart": return await app.DeskAiStartAsync(Str(p, "screen"));
@@ -248,6 +295,7 @@ sealed class WorkshopWindow : Form
             case "ws.reload": _ = ReloadAsync(); return null;
             case "ws.theme": previewTheme = Str(p, "id"); if (preview != null) { preview.Cfg.ThemeId = previewTheme; preview.ApplyAppearance(); } Push(); return null;
             case "ws.grant":
+                CommitHand();
                 Current.Grants = DeclaredPermissions(Current);
                 Current.Save();
                 Push();
@@ -256,18 +304,19 @@ sealed class WorkshopWindow : Form
             case "ws.pick": await PickAsync(On(p, "on"), Str(p, "selector")); return null;
             case "ws.style":
                 NotWhileAnswering();
+                CommitHand();
                 Style(Req(p, "selector"), Req(p, "prop"), Str(p, "value"), On(p, "important"));
                 return null;
 
             // versions
-            case "ws.undo": NotWhileAnswering(); Current.Undo(); AfterVersion(); return null;
-            case "ws.redo": NotWhileAnswering(); Current.Redo(); AfterVersion(); return null;
-            case "ws.restore": NotWhileAnswering(); Current.Restore((int)Num(p, "n")); AfterVersion(); return null;
-            case "ws.compare": Compare((int)Num(p, "a"), (int)Num(p, "b")); return null;
+            case "ws.undo": NotWhileAnswering(); CommitHand(); Current.Undo(); AfterVersion(); return null;
+            case "ws.redo": NotWhileAnswering(); CommitHand(); Current.Redo(); AfterVersion(); return null;
+            case "ws.restore": NotWhileAnswering(); CommitHand(); Current.Restore((int)Num(p, "n")); AfterVersion(); return null;
+            case "ws.compare": CommitHand(); Compare((int)Num(p, "a"), (int)Num(p, "b")); return null;
             case "ws.compareEnd": EndCompare(); return null;
 
             // done
-            case "ws.install": return Install(On(p, "confirmed"));
+            case "ws.install": CommitHand(); return Install(On(p, "confirmed"));
             case "ws.marketCheck": return MarketCheck(Str(p, "github"));
             case "ws.export": return Export(Str(p, "github"));
             case "ws.contributing":
@@ -304,6 +353,7 @@ sealed class WorkshopWindow : Form
     void CloseDraft()
     {
         asking?.Cancel();
+        CommitHand();
         ClosePreviews();
         draft = null;
         pickOn = false;
@@ -314,6 +364,9 @@ sealed class WorkshopWindow : Form
 
     public void OpenDraft(string id)
     {
+        // open in one workshop at a time: the other lets it go (its last edits kept) first
+        app.OtherWorkshop(this)?.DraftTaken(id);
+        CommitHand();
         var d = Draft.Load(id) ?? throw new BridgeException(Strings.NoDraft);
         EndCompare();
         pickOn = false;
@@ -452,6 +505,7 @@ sealed class WorkshopWindow : Form
     async Task ReloadAsync()
     {
         if (draft == null) { ClosePreviews(); return; }
+        checks++; // a check of the page before this one doesn't count
         EndCompare();
         preview?.Close();
         preview = null;
@@ -467,11 +521,14 @@ sealed class WorkshopWindow : Form
     /// first three seconds (an unallowed permission isn't the AI's to fix: the user allows it).
     List<string> LastProblems { get; set; } = new();
 
+    int checks;
+
     async Task CheckAsync()
     {
         var d = draft;
+        int check = ++checks;
         await Task.Delay(3000);
-        if (d != draft) return;
+        if (d != draft || check != checks) return;
         var problems = new List<string>();
         try { Catalog.Load(d!.WidgetDir, builtin: false); }
         catch (InvalidDataException ex) { problems.Add("widget.json: " + ex.Message); }
@@ -816,6 +873,172 @@ sealed class WorkshopWindow : Form
         return new { path = dlg.FileName, name = Path.GetFileName(dlg.FileName), id };
     }
 
+    // ───────────────────────── by hand: the code editor ─────────────────────────
+
+    /// Files written from the editor since the last version: the page asks for a version once the
+    /// user pauses (ws.commit), and one is made before anything else makes one or the draft goes.
+    readonly HashSet<string> handDirty = new(StringComparer.OrdinalIgnoreCase);
+
+    Draft NewHandDraft(string? name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) name = Strings.HandWidgetName;
+        var d = Draft.Create(name, Draft.FreeWidgetId(name, id => app.Catalog.Find(id) != null));
+        OpenDraft(d.Id);
+        return d;
+    }
+
+    /// A file as it is typed: into the folder at once and the preview's page loaded again (the
+    /// whole preview when widget.json changed: its size, its permissions), then checked.
+    void WriteLive(string path, string text)
+    {
+        NotWhileAnswering();
+        var d = Current;
+        string rel;
+        try { rel = d.WriteLive(path, text); }
+        catch (Draft.DraftException ex) { throw new BridgeException(ex.Message); }
+        handDirty.Add(rel);
+        if (rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) || preview == null || compareA != null) { Push(); _ = ReloadAsync(); return; }
+        pageErrors.Clear();
+        Post("preview", new { ok = true });
+        preview.Reload();
+        _ = CheckAsync();
+    }
+
+    /// What was typed since the last version becomes a version ("手寫").
+    void CommitHand()
+    {
+        if (draft == null || handDirty.Count == 0) return;
+        var files = handDirty.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        handDirty.Clear();
+        draft.Snapshot("hand", string.Join("、", files));
+    }
+
+    /// A new file, empty, as a version of its own.
+    void AddFile(string path)
+    {
+        var d = Current;
+        CommitHand();
+        var rel = Draft.SafePath(path) ?? throw new BridgeException(Strings.WsBadFile);
+        if (File.Exists(Path.Combine(d.WidgetDir, rel))) throw new BridgeException(Strings.WsFileThere);
+        try { d.Write(new Dictionary<string, string> { [rel] = "" }, "hand", "＋ " + rel); }
+        catch (Draft.DraftException ex) { throw new BridgeException(ex.Message); }
+        Push();
+    }
+
+    /// A file deleted (not widget.json, nor the page the widget starts from), as a version.
+    void RemoveFile(string path)
+    {
+        var d = Current;
+        CommitHand();
+        var rel = Draft.SafePath(path) ?? throw new BridgeException(Strings.WsBadFile);
+        string entry = "index.html";
+        try { entry = Catalog.Load(d.WidgetDir, false).Entry; } catch (InvalidDataException) { }
+        if (rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) || rel.Equals(entry, StringComparison.OrdinalIgnoreCase)) throw new BridgeException(Strings.WsCantRemove);
+        if (!File.Exists(Path.Combine(d.WidgetDir, rel))) return;
+        d.Write(new Dictionary<string, string>(), "hand", "－ " + rel, remove: new[] { rel });
+        Push();
+        _ = ReloadAsync();
+    }
+
+    /// The 組件 panel: the widget's name, what it is and its size, into widget.json with its
+    /// comments and layout kept (Workshop/ManifestText.cs), as a version.
+    void EditManifest(JsonElement p)
+    {
+        var d = Current;
+        NotWhileAnswering();
+        CommitHand();
+        var path = Path.Combine(d.WidgetDir, "widget.json");
+        string text = File.Exists(path) ? File.ReadAllText(path) : "{}";
+        var notes = new List<string>();
+        if (Str(p, "name") is { } name)
+        {
+            name = name.Trim();
+            if (name.Length == 0) throw new BridgeException(Strings.EnterName);
+            text = ManifestText.SetString(text, "name", name.Length > 40 ? name[..40] : name);
+            notes.Add("name");
+        }
+        if (Str(p, "about") is { } about)
+        {
+            text = ManifestText.SetString(text, "description", about.Trim().Length > 200 ? about.Trim()[..200] : about.Trim());
+            notes.Add("description");
+        }
+        var size = new Dictionary<string, object>();
+        foreach (var k in new[] { "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight" })
+            if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty(k, out var v) && v.TryGetDouble(out var n) && double.IsFinite(n))
+                size[k] = Math.Round(Math.Clamp(n, 32, 4000));
+        if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("resizable", out var rz) && rz.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            size["resizable"] = rz.ValueKind == JsonValueKind.True;
+        if (size.Count > 0)
+        {
+            text = ManifestText.SetSize(text, size);
+            notes.Add("size");
+        }
+        if (notes.Count == 0) return;
+        try { ManifestText.Check(text); }
+        catch (InvalidDataException ex) { throw new BridgeException("widget.json: " + ex.Message); }
+        try { d.Write(new Dictionary<string, string> { ["widget.json"] = text }, "edit", "widget.json: " + string.Join(", ", notes)); }
+        catch (Draft.DraftException ex) { throw new BridgeException(ex.Message); }
+        if (Str(p, "name") is { Length: > 0 } nm) { d.Name = nm.Trim().Length > 40 ? nm.Trim()[..40] : nm.Trim(); d.Save(); }
+        Push();
+        _ = ReloadAsync();
+    }
+
+    // ───────────────────────── by hand: the stage a desk is arranged on ─────────────────────────
+
+    /// The picture of the screen's wallpaper the stage shows (App.HandScreenAsync).
+    byte[]? stagePicture;
+    int stagePictureRev;
+
+    void OnStageResource(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var env = app.Env!;
+        CoreWebView2WebResourceResponse NotFound() => env.CreateWebResourceResponse(new MemoryStream(), 404, "Not Found", "");
+        try
+        {
+            var uri = new Uri(e.Request.Uri);
+            if (!uri.Host.Equals(StageHost, StringComparison.OrdinalIgnoreCase)) return;
+            var rel = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
+            if (rel == "workarea.png")
+            {
+                e.Response = stagePicture is { } png ? env.CreateWebResourceResponse(new MemoryStream(png), 200, "OK", "Content-Type: image/png\nCache-Control: no-cache") : NotFound();
+                return;
+            }
+            var file = StageFile(rel);
+            if (file == null || !File.Exists(file)) { e.Response = NotFound(); return; }
+            string mime = Mime.For(file);
+            string headers = $"Content-Type: {mime}\nCache-Control: no-cache";
+            if (mime.StartsWith("text/html", StringComparison.Ordinal))
+                headers += "\nContent-Security-Policy: default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' data:; " +
+                           "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; frame-src 'self' data: blob: about:; frame-ancestors https://" + Host;
+            // a widget's own widget.json may have comments: the widget host reads plain JSON
+            var bytes = Path.GetFileName(file).Equals("widget.json", StringComparison.OrdinalIgnoreCase) ? DeskPreview.PlainJson(file) : File.ReadAllBytes(file);
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK", headers);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
+        {
+            e.Response = NotFound();
+        }
+    }
+
+    /// The file behind a path of the stage, or null when it may not have it: its own page, the
+    /// widget host and the SDK, the installed widgets' folders and the user's themes'.
+    string? StageFile(string rel)
+    {
+        if (rel is "" or "stage.html") return Path.Combine(Paths.WorkshopUiDir, "stage.html");
+        if (rel is "stage.js" or "stage.css") return Path.Combine(Paths.WorkshopUiDir, rel);
+        if (rel == "host/widget-host.js") return Path.Combine(Paths.SiteDir, "widget-host.js");
+        string root, rest;
+        var parts = rel.Split('/', 3);
+        if (parts[0] == "sdk" && parts.Length > 1) { root = Paths.SdkDir; rest = rel["sdk/".Length..]; }
+        else if (parts[0] == "widgets" && parts.Length == 3 && app.Catalog.Find(parts[1]) is { } m) { root = m.Dir; rest = parts[2]; }
+        else if (parts[0] == "themes" && parts.Length == 3 && Themes.Find(parts[1]) is { Builtin: false } t) { root = t.Dir; rest = parts[2]; }
+        else return null;
+        root = Path.GetFullPath(root);
+        var file = Path.GetFullPath(Path.Combine(root, rest));
+        return file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? file : null;
+    }
+
     // ───────────────────────── what the page shows ─────────────────────────
 
     object State()
@@ -831,6 +1054,14 @@ sealed class WorkshopWindow : Form
             cur = new
             {
                 id = d.Id, name = d.Name, widgetId = d.WidgetId, from = d.From,
+                // what widget.json says, for the workshop by hand's 組件 panel
+                widget = m == null ? null : new
+                {
+                    name = m.DisplayName, about = FullWidget.Core.Text.Pick(m.Description), entry = m.Entry, version = m.Version,
+                    width = m.Size.Width, height = m.Size.Height, minWidth = m.Size.MinWidth, minHeight = m.Size.MinHeight,
+                    maxWidth = m.Size.MaxWidth, maxHeight = m.Size.MaxHeight, resizable = m.Size.Resizable,
+                },
+                edited = handDirty.Count > 0,
                 fromName = d.From != null ? app.Catalog.Find(d.From)?.DisplayName ?? d.From : null,
                 fresh = Fresh(d),
                 versions = d.Versions.OrderByDescending(v => v.N).Select(v => new { n = v.N, time = v.Time.ToUnixTimeMilliseconds(), kind = v.Kind, note = v.Note }),
@@ -845,6 +1076,7 @@ sealed class WorkshopWindow : Form
         return new
         {
             lang = Strings.Lang,
+            hand = Hand,
             drafts = Draft.All().Select(x => new { id = x.Id, name = x.Name, updated = x.Updated.ToUnixTimeMilliseconds(), installed = x.Installed }),
             draft = cur,
             ai = new
@@ -880,6 +1112,21 @@ sealed class WorkshopWindow : Form
     {
         CloseDraft();
         Post("startDesk", null);
+    }
+
+    /// From App: the workshop by hand on its start page ("widget") or on arranging a desk ("desk").
+    public void StartHand(string? what)
+    {
+        CloseDraft();
+        Post("startHand", new { what });
+    }
+
+    /// The other workshop opened the draft that is open here: it goes back to its start.
+    public void DraftTaken(string id)
+    {
+        if (draft?.Id != id) return;
+        CloseDraft();
+        Post("taken", new { id });
     }
 
     /// While the desk is shown over the screen the window is out of its way; back after.

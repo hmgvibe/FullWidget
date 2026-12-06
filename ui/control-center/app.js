@@ -567,6 +567,7 @@ function editor(i, name) {
         <button class="btn quiet" data-action="reload">${t("重新載入")}</button>
         <button class="btn quiet" data-action="duplicate">${t("複製一份")}</button>
         <button class="btn quiet" data-action="aiEdit" title="${esc(t(i.builtin ? "在 AI 工坊裏複製一份來改" : "在 AI 工坊裏改它"))}">${t("用 AI 改")}</button>
+        <button class="btn quiet" data-action="handEdit" title="${esc(t(i.builtin ? "在人工工坊裏複製一份，自己改程式碼" : "在人工工坊裏改它的程式碼"))}">${t("手工改")}</button>
         <button class="btn quiet" data-action="power" data-id="${i.id}" title="${esc(t("從桌面拿走，設定都保留"))}">${t("關閉")}</button>
         <button class="btn quiet danger" data-action="remove">${t("移除")}</button>
       </div>
@@ -861,8 +862,8 @@ function pageAdd() {
     </article>`;
   const dev = found || (ui.cat && ui.cat !== "other") ? "" : `<article class="card dev" data-key="c-dev" style="--i:${n}">
       <div class="card-top"><div><h3>${t("自己寫一個組件")}</h3><div class="by">HTML / CSS / JS</div></div></div>
-      <p>${t("從模板開始，十分鐘做出第一個。改了檔案存檔，桌面上就會更新。")}</p>
-      <div class="card-foot wrap"><button class="btn primary small" data-action="create">${t("新建組件")}</button>
+      <p>${t("在人工工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
+      <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開人工工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
         <button class="btn small" data-action="guide">${t("開發文檔")}</button>
         ${S.developer ? "" : `<button class="btn quiet small" data-action="rescan" title="${esc(t("放進新的組件資料夾後按這裏"))}">${t("重新掃描")}</button>`}</div>
     </article>`;
@@ -2075,6 +2076,8 @@ function onAction(a) {
     case "restart": api("app.restart"); break;
     case "layoutNew": openSheet("layoutNew", {}); break;
     case "workshop": api("workshop.open"); break;
+    case "handshop": api("workshop.hand"); break;
+    case "handEdit": { const it = S.instances.find((x) => x.id === ui.sel); if (it) api("workshop.handEdit", { widget: it.widget }); break; }
     case "aiEdit": { const it = S.instances.find((x) => x.id === ui.sel); if (it) api("workshop.edit", { widget: it.widget }); break; }
     case "aiKeySave": {
       const key = $("ai-key").value.trim();

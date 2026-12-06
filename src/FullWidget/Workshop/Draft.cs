@@ -200,6 +200,21 @@ sealed class Draft
         return written;
     }
 
+    /// One file as the workshop's code editor has it now, written at once without a version
+    /// (Snapshot makes one when the user pauses). widget.json keeps this draft's id. Returns its path.
+    public string WriteLive(string path, string text)
+    {
+        var rel = SafePath(path) ?? throw new DraftException(Shell.Strings.WsBadFile);
+        var full = Path.GetFullPath(Path.Combine(WidgetDir, rel));
+        if (!full.StartsWith(Path.GetFullPath(WidgetDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new DraftException($"{path}: outside");
+        var content = rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) ? SetIdAndName(text, WidgetId, null) : text;
+        long size = FolderBytes() + Encoding.UTF8.GetByteCount(content) - (File.Exists(full) ? new FileInfo(full).Length : 0);
+        if (size > MaxBytes) throw new DraftException(Shell.Strings.DraftTooBig);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, content, new UTF8Encoding(false));
+        return rel;
+    }
+
     public long FolderBytes() => Directory.EnumerateFiles(WidgetDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
 
     // ───────────────────────── versions ─────────────────────────
@@ -285,7 +300,7 @@ sealed class DraftVersion
 {
     public int N { get; set; }
     public DateTimeOffset Time { get; set; }
-    /// "start", "ai", "paste", "edit" (the property panel), "fix", "restore".
+    /// "start", "ai", "paste", "edit" (the property panel), "fix", "restore", "hand" (the code editor).
     public string Kind { get; set; } = "";
     public string? Note { get; set; }
 }

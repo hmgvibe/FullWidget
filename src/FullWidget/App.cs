@@ -1432,6 +1432,7 @@ sealed partial class App : ApplicationContext
                 case "control": OpenControlCenter(a.Length > 1 ? Target().Cfg.Id : null); break;
                 case "page": OpenControlCenter(page: Arg(1)); break; // for testing: "page market", "page settings" ("online" is the market's old name)
                 case "workshop": OpenWorkshop(a.Length > 1 ? string.Join(' ', a.Skip(1)) : null); break; // for testing: the AI workshop, with a request in its box
+                case "handshop": OpenHandshop(a.Length > 1 ? a[1] : null); break; // for testing: the workshop by hand ("handshop desk": on arranging a desk)
                 case "widget-updates": _ = Market.CheckUpdatesAsync(); break; // for testing: look for new widget versions now
                 case "wake": OnWake(a.Length > 1 ? a[1] : "resume"); break; // for testing: as if the PC had just woken up
                 case "layout-new": CreateLayout(string.Join(' ', a.Skip(1))); break;

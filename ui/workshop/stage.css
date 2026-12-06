@@ -1,0 +1,68 @@
+/* The screen a desk is arranged on (stage.js): the work area scaled to fit, its widgets at their
+   real size inside it. --inv is 1 / the scale: what has to stay its size on the page (handles,
+   labels, lines) is multiplied by it. */
+:root { color-scheme: dark; } /* as the workshop's page: a frame in another scheme gets a white backdrop */
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+[hidden] { display: none !important; }
+body { font: 12px/1.4 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", sans-serif; color: #e9ecef; user-select: none; -webkit-font-smoothing: antialiased; }
+.num { font-family: "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+body.moving, body.moving * { cursor: grabbing !important; }
+
+#screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 2.5;
+  background: linear-gradient(160deg, #1c232d, #10141a 70%) 0 0 / 100% 100% no-repeat;
+  border-radius: calc(8px * var(--inv));
+  box-shadow: 0 0 0 calc(1px * var(--inv)) rgba(255, 255, 255, 0.1), 0 calc(24px * var(--inv)) calc(60px * var(--inv)) rgba(0, 0, 0, 0.55); }
+#screen:not(.bare) { animation: fade 0.45s ease both; }
+@keyframes fade { from { opacity: 0.4; } }
+#cards, #guides { position: absolute; inset: 0; }
+#guides { pointer-events: none; z-index: 20000; }
+#empty, #note { position: absolute; pointer-events: none; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+#empty { inset: 0; display: grid; place-items: center; font-size: calc(15px * var(--inv)); }
+#empty::before { content: ""; position: absolute; inset: calc(18px * var(--inv)); border: calc(1.5px * var(--inv)) dashed rgba(255, 255, 255, 0.28); border-radius: calc(10px * var(--inv)); }
+#note { left: calc(14px * var(--inv)); bottom: calc(12px * var(--inv)); font-size: calc(11.5px * var(--inv)); color: rgba(255, 255, 255, 0.55); }
+#note:empty { display: none; }
+
+.card { position: absolute; }
+.card .body { position: absolute; inset: 0; }
+.card iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; pointer-events: none; }
+.card .hit { position: absolute; inset: 0; cursor: grab; }
+/* the outline: dashed when the pointer is over it, solid and lit when picked */
+.card::after { content: ""; position: absolute; inset: calc(-3px * var(--inv)); border-radius: calc(5px * var(--inv)); pointer-events: none;
+  border: calc(1.5px * var(--inv)) dashed transparent; transition: border-color 0.15s; }
+.card:hover::after { border-color: rgba(255, 255, 255, 0.45); }
+.card.sel::after { border: calc(2px * var(--inv)) solid #7de2c4; box-shadow: 0 0 0 calc(4px * var(--inv)) rgba(125, 226, 196, 0.18); }
+.card.sel { z-index: 10000 !important; }
+.card.active .body { opacity: 0.88; }
+
+.tag { position: absolute; left: calc(-3px * var(--inv)); bottom: 100%; margin-bottom: calc(7px * var(--inv)); display: none; align-items: center; gap: calc(7px * var(--inv));
+  padding: calc(3px * var(--inv)) calc(9px * var(--inv)); border-radius: 999px; white-space: nowrap; pointer-events: none;
+  background: rgba(11, 13, 16, 0.86); box-shadow: 0 calc(4px * var(--inv)) calc(14px * var(--inv)) rgba(0, 0, 0, 0.35); font-size: calc(12px * var(--inv)); }
+.tag b { font-weight: 600; }
+.tag span { color: #959ca6; font-size: calc(11px * var(--inv)); }
+.card.below .tag { bottom: auto; top: 100%; margin: calc(7px * var(--inv)) 0 0; }
+.card:hover .tag, .card.sel .tag { display: inline-flex; }
+.card.sel .tag b { color: #7de2c4; }
+
+/* handles on the corners and sides of the one picked (none when its widget keeps its size) */
+.h { position: absolute; display: none; z-index: 2; width: calc(11px * var(--inv)); height: calc(11px * var(--inv)); margin: calc(-5.5px * var(--inv)) 0 0 calc(-5.5px * var(--inv));
+  border-radius: 50%; background: #7de2c4; box-shadow: 0 0 0 calc(2px * var(--inv)) #0b1512; }
+.card.sel:not(.fixed) .h { display: block; }
+.h.nw { left: 0; top: 0; cursor: nwse-resize; }
+.h.n { left: 50%; top: 0; cursor: ns-resize; }
+.h.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.h.e { left: 100%; top: 50%; cursor: ew-resize; }
+.h.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.h.s { left: 50%; top: 100%; cursor: ns-resize; }
+.h.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.h.w { left: 0; top: 50%; cursor: ew-resize; }
+.h.n, .h.s, .h.e, .h.w { border-radius: calc(3px * var(--inv)); }
+
+/* lined up: a thin line along the edge or middle it went to */
+#guides i { position: absolute; background: #7de2c4; box-shadow: 0 0 calc(6px * var(--inv)) rgba(125, 226, 196, 0.8); }
+#guides .gx { top: 0; bottom: 0; width: calc(1px * var(--inv)); margin-left: calc(-0.5px * var(--inv)); }
+#guides .gy { left: 0; right: 0; height: calc(1px * var(--inv)); margin-top: calc(-0.5px * var(--inv)); }
+
+/* a widget that isn't installed: its name where it would be */
+.ghost { position: absolute; inset: 0; display: grid; place-content: center; gap: calc(4px * var(--inv)); text-align: center; padding: 8px;
+  border: calc(1.5px * var(--inv)) dashed rgba(255, 181, 71, 0.7); border-radius: 14px; background: rgba(12, 14, 18, 0.6); font-size: 15px; }
+.ghost small { color: #ffb547; font-size: 12px; }

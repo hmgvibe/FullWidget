@@ -99,6 +99,18 @@ button { cursor: pointer; }
 .nav-ai-text small { font-size: 11.5px; line-height: 1.35; color: var(--muted); text-wrap: pretty; }
 .nav-ai .open { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.15s, transform 0.2s var(--slide); }
 .nav-ai:hover .open { stroke: var(--accent); transform: translate(1px, -1px); }
+/* the workshop by hand, under it: the same shape, quieter (the AI one stays the lit thing) */
+.nav-ai + .nav-hand { margin-top: -6px; }
+.nav-hand {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 9px 10px 9px 9px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--fg); text-align: left;
+  transition: border-color 0.15s, background-color 0.15s, transform 0.15s var(--click);
+}
+.nav-hand:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.045); }
+.nav-hand:active { transform: scale(0.98); }
+.nav-hand .pen { flex: none; width: 28px; height: 28px; padding: 5px; border-radius: 8px; background: rgba(255, 255, 255, 0.07); fill: none; stroke: var(--fg); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nav-hand .open { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.15s, transform 0.2s var(--slide); }
+.nav-hand:hover .open { stroke: var(--fg); transform: translate(1px, -1px); }
 .arrange { padding: 12px; border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--line); }
 .arrange-top { display: flex; justify-content: space-between; align-items: center; }
 .arrange-title { font-weight: 600; font-size: 13px; }
@@ -508,7 +520,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .toast:not(:has(button)) { padding-right: 16px; }
 
 /* ── first entry: sidebar first, then the page, in reading order ── */
-.enter .nav-ai, .enter .nav button, .enter .stagger > * { animation: rise 0.42s var(--slide) backwards; animation-delay: calc(var(--i, 0) * 45ms + 60ms); }
+.enter .nav-ai, .enter .nav-hand, .enter .nav button, .enter .stagger > * { animation: rise 0.42s var(--slide) backwards; animation-delay: calc(var(--i, 0) * 45ms + 60ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,7 @@
 "use strict";
 /* FullWidget AI workshop (Windows/WorkshopWindow.cs). The host sends "state" on every change and
-   events as things happen; the widget itself runs in a window the host lays over #stage. */
+   events as things happen; the widget itself runs in a window the host lays over #stage. The same
+   page is the workshop by hand (?hand=1, hand.js): no AI, a code editor and a desk to arrange. */
 
 // the bridge to FullWidget; now and then it comes a moment after the page starts (see connect below)
 let host = window.chrome && window.chrome.webview;
@@ -10,11 +11,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 let S = null;          // the host's state
 let seq = 0;
 const pending = new Map();
-const ui = (() => { try { return JSON.parse(localStorage.getItem("ws")) || {}; } catch { return {}; } })();
+/** The workshop by hand (人工工坊): this page without the AI (hand.js). */
+const HAND = /[?&]hand=1\b/.test(location.search);
+const STORE = HAND ? "hs" : "ws";
+const ui = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
 ui.tab ||= "props";
 ui.mode ||= "free";
 ui.what = ui.what === "desk" ? "desk" : "widget"; // the start page: make a widget, or arrange the whole desk
-const remember = () => { try { localStorage.setItem("ws", JSON.stringify({ tab: ui.tab, mode: ui.mode, what: ui.what })); } catch { } };
+const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ tab: ui.tab, mode: ui.mode, what: ui.what })); } catch { } };
 
 let built = null;      // the draft the columns were built for
 let picked = null;     // what the picker sent last
@@ -69,16 +73,19 @@ function connect() {
         S = d;
         LANG = S.lang || "zh-TW";
         // another language: everything drawn again in it (what's typed on the start page stays)
-        if (relang) { const keep = $("start-text") ? $("start-text").value : ""; built = null; if (!S.draft && !(view === "desk" && D)) showStart(keep); }
+        if (relang) { const keep = $("start-text") ? $("start-text").value : ""; built = null; if (!S.draft && !(view === "desk" && D) && view !== "hdesk") showStart(keep); }
         render();
-        if (first) deskNow();
+        if (first && !HAND) deskNow();
+        if (first && HAND) handFirst();
         break;
       }
+      case "startHand": handStart(d && d.what); break;
+      case "taken": toast(t("這個草稿在另一個工坊裏打開了")); break;
       case "start": if (d && d.request) { ui.what = "widget"; view = "start"; showStart(d.request); } break;
       case "startDesk": ui.what = "desk"; remember(); view = D ? "desk" : "start"; built = null; render(); break;
       case "desk": takeDesk(d); break;
       case "deskProgress": if (D && D.token === d.token && D.busy) { D.chars = d.chars; renderDeskWriting(); } break;
-      case "deskAction": if (d === "apply") applyDesk(); break;
+      case "deskAction": if (HAND) handDeskAction(d); else if (d === "apply") applyDesk(); break;
       case "log": logLines.push(d); if (logLines.length > 200) logLines.shift(); if (d.level === "error") renderStage(); else if (showLog) renderLog(); break;
       case "preview": checking = !!d.ok; logLines = []; renderStage(); break;
       case "checked": checking = false; if (S) { S.problems = d.problems; S.pending = d.pending || S.pending; } renderStage(); renderChat(); break;
@@ -107,7 +114,7 @@ else {
 
 // ───────────────────────── words and little things ─────────────────────────
 
-const KIND = { start: "開始", ai: "AI", paste: "貼上的回覆", edit: "屬性面板", fix: "自動修正", restore: "回到舊版本" };
+const KIND = { start: "開始", ai: "AI", paste: "貼上的回覆", edit: "屬性面板", fix: "自動修正", restore: "回到舊版本", hand: "手寫" };
 const permName = (p) => p === "system" ? t("系統資訊") : p === "notify" ? t("通知") : p === "audio" ? t("音量") : p === "media" ? t("媒體播放")
   : p === "shell.open" ? t("打開網址") : p === "shell.launch" ? t("打開程式") : p === "shell.run" ? t("執行命令")
   : p.startsWith("network:") ? (p.slice(8) === "*" ? t("連到任何網站") : t("連網 {host}", { host: p.slice(8) })) : p.startsWith("plugin:") ? t("插件 {name}", { name: p.slice(7) }) : p;
@@ -161,11 +168,14 @@ function setHtml(el, html) {
 
 function render() {
   if (!S) return;
-  document.title = t("FullWidget AI 工坊");
+  document.title = t(HAND ? "FullWidget 人工工坊" : "FullWidget AI 工坊");
   const d = S.draft;
+  if (HAND && !d) return handRender();
   const desk = !d && view === "desk" && !!D;
   $("d-name").textContent = d ? d.name : desk ? (D.plan ? D.plan.name : t("排整個桌面")) : t("AI 工坊");
-  setHtml($("mode"), `<span class="seg-mark"></span>${[["free", "免費模式"], ["api", "API 模式"]].map(([v, l]) =>
+  $("mode").hidden = HAND;
+  $("b-submit").hidden = $("b-install").hidden = false;
+  if (!HAND) setHtml($("mode"), `<span class="seg-mark"></span>${[["free", "免費模式"], ["api", "API 模式"]].map(([v, l]) =>
     `<button data-a="mode" data-v="${v}" class="${ui.mode === v ? "on" : ""}" title="${esc(t(v === "free" ? "複製提示詞到任何 AI 聊天，再把回覆貼回來" : "FullWidget 直接問你選的 AI 服務，會自己修正錯誤"))}">${t(l)}</button>`).join("")}`);
   // not while the AI answers: its answer goes on top of the version it started from
   $("b-undo").disabled = !d || !d.canUndo || asking;
@@ -196,6 +206,7 @@ function render() {
     return;
   }
   if (built !== d.id) build();
+  if (HAND) renderEditor();
   renderChat();
   renderComposer();
   renderStage();
@@ -208,6 +219,7 @@ const WIDGET_EXAMPLES = ["課表：今天和明天的課", "匯率走勢：美�
 const DESK_EXAMPLES = ["寫論文用的桌面，暗色、簡潔", "賽博朋克風的遊戲桌面", "給長輩用，字大、只要時間天氣"];
 
 function showStart(request) {
+  if (HAND) return handShowStart();
   built = "start";
   const main = $("main");
   main.className = "start";
@@ -259,9 +271,9 @@ function build() {
   built = S.draft.id;
   picked = null; picking = false; writing = null; logLines = []; compareSel.clear(); comparing = null;
   const main = $("main");
-  main.className = "";
+  main.className = HAND ? "hand" : "";
   main.innerHTML = `
-    <section class="col chat"><div class="msgs scroll" id="msgs"></div><div class="composer" id="composer"></div></section>
+    ${HAND ? `<section class="col code" id="code"></section>` : `<section class="col chat"><div class="msgs scroll" id="msgs"></div><div class="composer" id="composer"></div></section>`}
     <section class="col stage-col">
       <div class="stage-bar" id="stage-bar"></div>
       <div id="stage"></div>
@@ -356,7 +368,7 @@ function renderStage() {
   const status = checking ? `<button class="check busy" data-a="problems"><i></i>${t("檢查中")}</button>`
     : probs.length ? `<button class="check bad" data-a="problems"><i></i>${t("{n} 個問題", { n: probs.length })}</button>`
     : `<button class="check ok" data-a="problems"><i></i>${t("沒有發現問題")}</button>`;
-  bar.innerHTML = `<button class="tool${picking ? " on" : ""}" data-a="pick" title="${esc(t("點組件裏的一個地方，在右邊改它，或告訴 AI 改它。拖一個框選一塊，按住 Ctrl 多選。"))}">
+  bar.innerHTML = `<button class="tool${picking ? " on" : ""}" data-a="pick" title="${esc(t(HAND ? "點組件裏的一個地方，在右邊改它的顏色、字和間距。拖一個框選一塊，按住 Ctrl 多選。" : "點組件裏的一個地方，在右邊改它，或告訴 AI 改它。拖一個框選一塊，按住 Ctrl 多選。"))}">
       <svg viewBox="0 0 24 24"><path d="M4 4l7 17 2.5-7.5L21 11z"/></svg>${t("選取")}</button>
     <button class="tool" data-a="reload" title="${esc(t("重新載入"))}"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <select class="select" data-a="theme" title="${esc(t("用哪套主題看"))}">${S.themes.map((x) => `<option value="${esc(x.id)}"${x.id === S.theme ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
@@ -416,7 +428,9 @@ function renderSide() {
   const tabs = $("tabs"), pane = $("pane");
   if (!tabs || !S.draft) return;
   const d = S.draft;
-  tabs.innerHTML = [["props", "屬性"], ["versions", "版本"], ["files", "檔案"]].map(([k, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? "on" : ""}">${t(l)}${k === "versions" ? ` <span class="num" style="color:var(--faint);font-size:12px">${d.versions.length}</span>` : ""}</button>`).join("");
+  if (HAND && ui.tab === "files") ui.tab = "widget";
+  if (!HAND && ui.tab === "widget") ui.tab = "files";
+  tabs.innerHTML = (HAND ? [["props", "屬性"], ["widget", "組件"], ["versions", "版本"]] : [["props", "屬性"], ["versions", "版本"], ["files", "檔案"]]).map(([k, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? "on" : ""}">${t(l)}${k === "versions" ? ` <span class="num" style="color:var(--faint);font-size:12px">${d.versions.length}</span>` : ""}</button>`).join("");
   if (ui.tab === "versions") {
     pane.innerHTML = `<div class="versions">${d.versions.map((v) => `<label class="ver${v.n === d.current ? " on" : v.n > d.current ? " after" : ""}">
         <input type="checkbox" data-a="cmp" data-n="${v.n}"${compareSel.has(v.n) ? " checked" : ""} aria-label="${esc(t("選來比較"))}">
@@ -424,9 +438,10 @@ function renderSide() {
         <span style="text-align:right"><span class="when">${time(v.time)}</span><br>${v.n === d.current ? `<span class="tag">${t("現在")}</span>` : `<button class="link" data-a="restore" data-n="${v.n}">${t("回到這版")}</button>`}</span>
       </label>`).join("")}</div>
       <div class="row-btns">${comparing ? `<button class="btn small" data-a="compareEnd">${t("結束比較")}</button>` : `<button class="btn small" data-a="compare"${compareSel.size === 2 ? "" : " disabled"}>${t("並排比較選中的兩個")}</button>`}</div>
-      <p class="fine">${t("每次 AI 改、貼上回覆或在屬性面板改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。")}</p>`;
+      <p class="fine">${t(HAND ? "打字停下來一會兒、按 Ctrl+S、在屬性面板或組件頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。" : "每次 AI 改、貼上回覆或在屬性面板改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。")}</p>`;
     return;
   }
+  if (ui.tab === "widget") { renderWidgetTab(pane); return; }
   if (ui.tab === "files") {
     pane.innerHTML = `<div class="files">${d.files.map((f) => `<button data-a="file" data-path="${esc(f)}"><span>${esc(f)}</span></button>`).join("")}</div>
       <p class="fine">${t("{size}，id：{id}", { size: kb(d.bytes), id: `<span class="num">${esc(d.widgetId)}</span>` })}</p>
@@ -444,11 +459,11 @@ function renderSide() {
   // what's typed about this part stays when the panel is drawn again
   const typed = $("ask-here"), keep = typed ? typed.value : "", typing = typed && document.activeElement === typed;
   pane.innerHTML = `<div class="picked"><code>${esc(picked.selector)}</code>${picked.text ? `<small>${esc(picked.text)}</small>` : ""}</div>
-    <div class="ask-box">
+    ${HAND ? "" : `<div class="ask-box">
       <p>${t(api ? "告訴 AI 這一塊要怎麼改，它會拿到這個元素和它的 CSS。只改顏色、大小的話，用下面的屬性就好。" : "寫下這一塊要怎麼改，複製的提示詞會附上這個元素和它的 CSS。只改顏色、大小的話，用下面的屬性就好。")}</p>
       <textarea class="area" id="ask-here" placeholder="${esc(t("例如：點這裏時切換成華氏"))}"></textarea>
       <div style="display:flex;justify-content:flex-end;gap:8px">${api ? `<button class="btn small primary" data-a="askHere"${S.ai.ready && !asking ? "" : " disabled"}>${t("送出")}</button>` : `<button class="btn small primary" data-a="copyHere">${t("複製提示詞")}</button>`}</div>
-    </div>
+    </div>`}
     <h3>${t("文字")}</h3>
     ${colorRow("顏色", "color", c.color, COLOR_VARS)}
     <div class="prop"><span>${t("字體")}</span><div class="ctl"><input class="field" value="${esc((picked.own && picked.own["font-family"]) || "")}" placeholder="${esc(t("跟隨主題"))}" data-prop="font-family" data-kind="text" spellcheck="false"></div></div>
@@ -465,8 +480,8 @@ function renderSide() {
     <div class="prop"><span>${t("陰影")}</span><div class="ctl"><div class="seg"><span class="seg-mark"></span>${[["none", "沒有"], ["soft", "柔和"], ["strong", "明顯"]].map(([v, l]) =>
       `<button data-a="shadow" data-v="${v}" class="${shadowKind(c["box-shadow"]) === v ? "on" : ""}">${t(l)}</button>`).join("")}</div></div></div>
     ${picked.rules && picked.rules.length ? `<h3>${t("套用的 CSS")}</h3><div class="rules">${picked.rules.slice().reverse().map((r) => `<b>${esc(r.file)}${r.line ? ":" + r.line : ""}</b><pre>${esc(r.css)}</pre>`).join("")}</div>` : ""}`;
-  if (keep) $("ask-here").value = keep;
-  if (typing) $("ask-here").focus();
+  if (keep && $("ask-here")) $("ask-here").value = keep;
+  if (typing && $("ask-here")) $("ask-here").focus();
   placeMarks();
 }
 
@@ -818,8 +833,9 @@ for (const ev of ["mouseover", "mouseout"])
 
 // ───────────────────────── doing things ─────────────────────────
 
-function setStyle(prop, value) {
+async function setStyle(prop, value) {
   if (!picked) return;
+  if (HAND) await handFlush(); // what's typed goes in first: the panel writes on top of it
   call("ws.style", { selector: picked.selector, prop, value })
     .then(() => toast(t("已寫回 {file}", { file: picked.file || "CSS" })))
     .catch((e) => toast(t("沒有成功：{msg}", { msg: e.message })));
@@ -869,7 +885,7 @@ document.addEventListener("click", (e) => {
     case "desk": startDesk($("start-text").value); break;
     case "open": api("ws.open", { id: a.dataset.id }); break;
     case "drafts": toggleMenu(a); break;
-    case "newDraft": built = null; view = "start"; ui.what = "widget"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
+    case "newDraft": built = null; view = "start"; ui.what = "widget"; remember(); if (HAND) handFlush().then(() => S.draft ? api("ws.closeDraft") : render()); else S.draft ? api("ws.closeDraft") : render(); break;
     case "deskBack": built = null; view = "desk"; S.draft ? api("ws.closeDraft") : render(); break;
     case "deskNew": closeDesk(); built = null; view = "start"; ui.what = "desk"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
     case "deskSend": deskAsk($("desk-ask").value); break;
@@ -881,8 +897,8 @@ document.addEventListener("click", (e) => {
     case "deskApply": applyDesk(); break;
     case "deskInstall": deskInstall(); break;
     case "deskMake": if (D) api("ws.deskMake", { token: D.token, key: a.dataset.v }); break;
-    case "undo": api("ws.undo"); break;
-    case "redo": api("ws.redo"); break;
+    case "undo": (HAND ? handFlush() : Promise.resolve()).then(() => api("ws.undo")); break;
+    case "redo": (HAND ? handFlush() : Promise.resolve()).then(() => api("ws.redo")); break;
     case "copy": copyPrompt($("ask").value); break;
     case "copyFix": copyPrompt("-", "fix"); break;
     case "paste": sheetPaste(); break;
@@ -905,14 +921,14 @@ document.addEventListener("click", (e) => {
     case "shadow": setStyle("box-shadow", SHADOWS[a.dataset.v]); break;
     case "askHere": send($("ask-here").value, true); break;
     case "copyHere": copyPrompt($("ask-here").value, null, true); break;
-    case "restore": api("ws.restore", { n: +a.dataset.n }); break;
+    case "restore": (HAND ? handFlush() : Promise.resolve()).then(() => api("ws.restore", { n: +a.dataset.n })); break;
     case "compare": { const [x, y] = [...compareSel].sort((p, q) => p - q); api("ws.compare", { a: x, b: y }); break; }
     case "compareEnd": compareSel.clear(); api("ws.compareEnd"); break;
     case "file": call("ws.file", { path: a.dataset.path }).then((r) => r && sheetFile(r)); break;
     case "folder": api("ws.folder"); break;
     case "delete": sheetDelete(S.draft); break;
     case "deleteDraft": { const x = S.drafts.find((y) => y.id === a.dataset.id); if (x) sheetDelete(x); break; }
-    case "install": install(false); break;
+    case "install": (HAND ? handFlush() : Promise.resolve()).then(() => install(false)); break;
     case "submit": sheetSubmit(); break;
     case "settings": closeSheet(); api("ws.settings"); break;
     case "sheetClose": closeSheet(); break;
@@ -950,9 +966,10 @@ function toggleMenu(btn) {
   const r = btn.getBoundingClientRect();
   m.style.left = r.left + "px";
   m.style.top = r.bottom + 6 + "px";
-  const desk = D ? `<button data-a="deskBack" class="${!S.draft && view === "desk" ? "on" : ""}">${esc(t("排桌面：{name}", { name: D.plan ? D.plan.name : t("還沒排好") }))}<small>${t("正在排")}</small></button><hr>` : "";
+  const desk = HAND ? handMenuDesk() : D ? `<button data-a="deskBack" class="${!S.draft && view === "desk" ? "on" : ""}">${esc(t("排桌面：{name}", { name: D.plan ? D.plan.name : t("還沒排好") }))}<small>${t("正在排")}</small></button><hr>` : "";
   m.innerHTML = `${desk}${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}<small>${x.installed ? t("在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
-    ${S.drafts.length ? "<hr>" : ""}<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button>`;
+    ${S.drafts.length ? "<hr>" : ""}${HAND ? `<button data-a="newDraft">＋ ${t("寫一個新的組件")}</button><button data-a="h-deskNew">＋ ${t("排一個新的桌面")}</button>`
+      : `<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button>`}`;
   m.hidden = false;
   cover(true);
 }
@@ -1002,7 +1019,7 @@ function sheetProblems() {
   openSheet(`<div class="sheet-head"><h2>${t(probs.length ? "檢查發現的問題" : "沒有發現問題")}</h2>
       <div class="meta">${t("每次改完，FullWidget 會看 widget.json，再讓組件跑三秒，收集它的錯誤。")}</div></div>
     <div class="sheet-body">${probs.length ? `<ul class="rules-list">${probs.map((p) => `<li class="no">✗ <span>${esc(p)}</span></li>`).join("")}</ul>` : `<p>${t("widget.json 沒問題，組件跑起來也沒有錯誤。")}</p>`}</div>
-    ${foot(probs.length ? (ui.mode === "api" ? `<button class="btn quiet" data-a="sheetClose">${t("關閉")}</button><button class="btn primary" data-a="fix">${t("讓 AI 修正")}</button>`
+    ${foot(probs.length ? (HAND ? `<button class="btn primary" data-a="sheetClose">${t("好")}</button>` : ui.mode === "api" ? `<button class="btn quiet" data-a="sheetClose">${t("關閉")}</button><button class="btn primary" data-a="fix">${t("讓 AI 修正")}</button>`
       : `<button class="btn quiet" data-a="sheetClose">${t("關閉")}</button><button class="btn primary" data-a="copyFix">${t("複製修正用的提示詞")}</button>`) : `<button class="btn primary" data-a="sheetClose">${t("好")}</button>`)}`);
   document.querySelectorAll("#sheet [data-a=fix], #sheet [data-a=copyFix]").forEach((b) => b.addEventListener("click", closeSheet));
 }

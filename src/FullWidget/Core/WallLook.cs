@@ -83,6 +83,43 @@ static class WallLooks
         return look;
     }
 
+    /// Only the picture of the work area as the screen shows it, `width` pixels across, as a PNG:
+    /// for the workshop by hand to arrange a desk on (App.Handshop.cs). Null when it can't be read.
+    public static async Task<byte[]?> PictureAsync(string file, string fit, Rectangle bounds, Rectangle workArea, int width)
+    {
+        string key;
+        try
+        {
+            var fi = new FileInfo(file);
+            if (!fi.Exists || fi.Length > 200L << 20) return null;
+            key = $"pic|{fi.FullName}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}|{fit}|{bounds}|{workArea}|{width}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+        lock (Pictures) if (Pictures.TryGetValue(key, out var known)) return known;
+        var png = await Task.Run(() =>
+        {
+            try
+            {
+                using var image = Image.FromFile(file);
+                return Draw(image, fit, bounds, workArea, width);
+            }
+            catch (Exception ex) when (ex is OutOfMemoryException or IOException or ArgumentException or ExternalException)
+            {
+                Log.Warn($"Wallpaper picture: can't draw {Path.GetFileName(file)} ({ex.Message})");
+                return null;
+            }
+        });
+        if (png != null)
+            lock (Pictures)
+            {
+                if (Pictures.Count > 4) Pictures.Clear();
+                Pictures[key] = png;
+            }
+        return png;
+    }
+
+    static readonly Dictionary<string, byte[]> Pictures = new();
+
     /// Where a picture of iw × ih goes on a screen of bw × bh for each way Windows shows it.
     static RectangleF Placed(int iw, int ih, int bw, int bh, string fit)
     {
