@@ -27,6 +27,7 @@ internal static class Win32
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int WM_GETMINMAXINFO = 0x0024;
     public const int WM_WINDOWPOSCHANGING = 0x0046;
+    public const int WM_WINDOWPOSCHANGED = 0x0047;
     public const int WM_NCDESTROY = 0x0082;
     public const int WM_NCLBUTTONDOWN = 0x00A1;
     public const int WM_ENTERSIZEMOVE = 0x0231;
@@ -167,6 +168,26 @@ internal static class Win32
     {
         int vk = GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON;
         return (GetAsyncKeyState(vk) & 0x8000) != 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, IntPtr rect, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    /// The work areas of the monitors there now, asked of Windows each time (Screen.AllScreens
+    /// is kept until .NET hears of a change, which it can miss).
+    public static List<Rectangle> WorkAreas()
+    {
+        var list = new List<Rectangle>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (mon, _, _, _) =>
+        {
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(mon, ref info)) list.Add(Rectangle.FromLTRB(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right, info.rcWork.Bottom));
+            return true;
+        }, IntPtr.Zero);
+        return list;
     }
 
     public static int DpiAt(int x, int y)

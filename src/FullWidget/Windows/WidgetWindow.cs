@@ -69,6 +69,7 @@ sealed class WidgetWindow : NativeWindow
         Manifest = manifest;
         Preview = preview;
         resizeTimer.Tick += ResizeTick;
+        driftTimer.Tick += (_, _) => PutBackIfMoved();
     }
 
     /// Set when this widget is a preview inside another window, not on the desktop.
@@ -170,6 +171,7 @@ sealed class WidgetWindow : NativeWindow
         if (closing) return;
         closing = true;
         resizeTimer.Dispose();
+        driftTimer.Dispose();
         app.Monitor.Unsubscribe(this);
         app.Audio.Unsubscribe(this);
         app.Media.Unsubscribe(this);
@@ -307,6 +309,53 @@ sealed class WidgetWindow : NativeWindow
     {
         var r = OuterRect();
         SetWindowPos(Handle, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    // ── staying where it belongs ──
+    // Windows moves windows by itself when screens change: off a monitor that goes away, back
+    // when it returns, to another size when a screen's scale changes, and sometimes seconds after
+    // the change (a monitor waking up). A widget's place is only ever where the user put it
+    // (Cfg.X/Y, saved when they drag it) or, while its monitor is missing, its stand-in spot
+    // (Away). Found anywhere else, it's put back, locked or not; only the user's own drag or
+    // resize moves it for good. (A locked widget moved by Windows used to stay where Windows left
+    // it, and couldn't be dragged back either.)
+
+    bool sizeMoving; // the user is dragging or resizing it in Windows' move loop
+    readonly System.Windows.Forms.Timer driftTimer = new() { Interval = 700 };
+    int driftFixes;
+    long driftSince;
+
+    /// Where the window is, if that isn't where it belongs; null when it is (or it can't be told now).
+    Rectangle? Drifted()
+    {
+        if (Preview != null || closing || sizeMoving || resizeTimer.Enabled || Handle == IntPtr.Zero || IsIconic(Handle)) return null;
+        if (!GetWindowRect(Handle, out var r)) return null;
+        var now = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+        return now == OuterRect() ? null : now;
+    }
+
+    /// Something moved the window: once things have settled, put it back if it's still off.
+    void Moved()
+    {
+        if (Drifted() == null) return;
+        driftTimer.Stop();
+        driftTimer.Start();
+    }
+
+    void PutBackIfMoved()
+    {
+        driftTimer.Stop();
+        if (Drifted() is not { } was) return;
+        // a window Windows keeps pushing somewhere: a few tries a minute, not a fight
+        long now = Environment.TickCount64;
+        if (now - driftSince > 60_000) { driftSince = now; driftFixes = 0; }
+        if (++driftFixes > 5)
+        {
+            if (driftFixes == 6) Log.Warn($"Instance {Cfg.Id}: Windows keeps moving it; leaving it for a minute");
+            return;
+        }
+        Log.Info($"Instance {Cfg.Id}: moved to ({was.X},{was.Y}) by someone else; back to its place");
+        app.PutBack(this);
     }
 
     void SaveBounds()
@@ -638,6 +687,7 @@ sealed class WidgetWindow : NativeWindow
     }
 
     bool movingInOrder;
+    int dpiNesting; // placing it on another screen changes its scale again: twice at most
 
     /// A mouse button is down with the pointer on this window: Windows is about to lift it.
     bool PressedOnThis()
@@ -852,15 +902,24 @@ sealed class WidgetWindow : NativeWindow
             }
 
             case WM_ENTERSIZEMOVE:
+                sizeMoving = true;
                 if (dragGrab is { } g) moveCursor0 = g; else GetCursorPos(out moveCursor0);
                 dragGrab = null;
                 GetWindowRect(Handle, out moveRect0);
                 break;
 
             case WM_EXITSIZEMOVE:
+                sizeMoving = false;
                 SnapGuides.Hide();
                 SaveBounds();
                 break;
+
+            case WM_WINDOWPOSCHANGED:
+            {
+                var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
+                if ((wp.flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) Moved();
+                break;
+            }
 
             case WM_MOVING:
             {
@@ -874,8 +933,21 @@ sealed class WidgetWindow : NativeWindow
             case WM_DPICHANGED:
             {
                 dpi = (int)(m.WParam.ToInt64() & 0xFFFF);
-                var r = Marshal.PtrToStructure<RECT>(m.LParam);
-                SetWindowPos(Handle, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+                // Dragged to a screen with another scale: where Windows suggests, under the pointer.
+                // Otherwise (a screen changed its scale, or the widget was moved by FullWidget or
+                // by Windows) the card stays where it belongs, at the new size: Windows' suggestion
+                // keeps the old corner in proportion, which can be well off its place.
+                if (Preview == null && !sizeMoving && dpiNesting < 2)
+                {
+                    dpiNesting++;
+                    try { ApplyOuterRect(); }
+                    finally { dpiNesting--; }
+                }
+                else
+                {
+                    var r = Marshal.PtrToStructure<RECT>(m.LParam);
+                    SetWindowPos(Handle, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
                 m.Result = IntPtr.Zero;
                 return;
             }

@@ -63,6 +63,8 @@ sealed partial class App : ApplicationContext
         menuIdle.Tick += (_, _) => ReleaseMenu();
         CommandChannel.Listen(pipeName, cmd => Post(() => Execute(cmd)));
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
         displaySettle.Tick += (_, _) => { displaySettle.Stop(); PlaceAll(); };
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         marginWatch.Tick += (_, _) => WatchMargins();
@@ -74,7 +76,7 @@ sealed partial class App : ApplicationContext
             foreach (var w in BottomUp(windows.Values)) w.SettleDesktopLayer();
         });
         wake = new Shell.Wake(OnWake);
-        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); showDesktop.Check(); wake.Tick(); };
+        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); showDesktop.Check(); wake.Tick(); WatchScreens(); };
         fullscreenWatch.Start();
         _ = StartAsync(startupCommand);
     }
@@ -1338,9 +1340,9 @@ sealed partial class App : ApplicationContext
     {
         double scale = Win32.DpiAt(x, y) / 96.0;
         var card = new Rectangle(x, y, (int)(widthDip * scale), (int)(heightDip * scale));
-        return Screen.AllScreens.Any(s =>
+        return Win32.WorkAreas().Any(wa =>
         {
-            var i = Rectangle.Intersect(s.WorkingArea, card);
+            var i = Rectangle.Intersect(wa, card);
             return i.Width >= 40 && i.Height >= 40;
         });
     }
@@ -1361,12 +1363,44 @@ sealed partial class App : ApplicationContext
     /// Monitors came or went. Windows also shuffles windows around by itself then, so every
     /// widget is put back where it belongs. Monitors waking up can take a moment to settle, so
     /// this runs again a little later.
-    void OnDisplayChanged(object? sender, EventArgs e) => Post(() =>
+    void OnDisplayChanged(object? sender, EventArgs e) => Post(ScreensChanged);
+
+    void ScreensChanged()
     {
+        screensSeen = ScreensNow();
         PlaceAll();
         displaySettle.Stop();
         displaySettle.Start();
-    });
+    }
+
+    // The monitors as they are: each one's work area. Checked every second or two as well, for a
+    // change .NET didn't pass on (it can miss one while the PC is locked).
+    string screensSeen = "";
+    static string ScreensNow() => string.Join(",", Win32.WorkAreas().Select(r => $"{r.X} {r.Y} {r.Width} {r.Height}").Order());
+    void WatchScreens()
+    {
+        var now = ScreensNow();
+        if (now == screensSeen) return;
+        bool first = screensSeen.Length == 0;
+        screensSeen = now;
+        if (first) return;
+        Log.Info($"Screens changed: {now}");
+        ScreensChanged();
+    }
+
+    /// Unlocked, or back from sleep: the monitors may have come and gone meanwhile.
+    void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect) Post(ScreensChanged);
+    }
+    void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Post(ScreensChanged);
+    }
+
+    /// A widget window was moved by someone else (Windows, after a screen change): back to its
+    /// place, or to its stand-in spot while its monitor is missing.
+    public void PutBack(WidgetWindow w) => w.ShowAt(StandIn(w.Cfg, w.Away));
 
     void PlaceAll()
     {
@@ -1501,6 +1535,11 @@ sealed partial class App : ApplicationContext
                     File.WriteAllText(Arg(1), System.Text.Json.JsonSerializer.Serialize(Windows.Select(w => new
                     {
                         id = w.Cfg.Id,
+                        hwnd = w.Handle.ToInt64(),
+                        rect = Native.Win32.GetWindowRect(w.Handle, out var r) ? new[] { r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top } : null,
+                        card = new[] { w.Cfg.X, w.Cfg.Y },
+                        away = w.Away is { } a ? new[] { a.X, a.Y } : null,
+                        locked = w.Cfg.Locked,
                         shown = Native.Win32.IsWindowVisible(w.Handle),
                         topmost = (Native.Win32.GetWindowLongPtr(w.Handle, Native.Win32.GWL_EXSTYLE).ToInt64() & Native.Win32.WS_EX_TOPMOST) != 0,
                         ruleHidden = w.RuleHidden,
@@ -1566,6 +1605,8 @@ sealed partial class App : ApplicationContext
         deskOverlay?.Dispose();
         menu?.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         Config.SaveNow();
         Storage.Flush();
