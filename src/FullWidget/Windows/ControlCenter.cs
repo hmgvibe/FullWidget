@@ -49,11 +49,7 @@ sealed class ControlCenter : Form
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        double s = DeviceDpi / 96.0;
-        MinimumSize = new Size((int)(880 * s), (int)(580 * s));
-        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var size = new Size(Math.Min((int)(1120 * s), wa.Width - 40), Math.Min((int)(740 * s), wa.Height - 40));
-        Bounds = new Rectangle(wa.Left + (wa.Width - size.Width) / 2, wa.Top + (wa.Height - size.Height) / 2, size.Width, size.Height);
+        WindowPlace.Apply(this, "controlCenter", new Size(1120, 740), new Size(880, 580));
 
         try
         {

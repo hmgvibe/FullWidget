@@ -77,11 +77,7 @@ sealed class WorkshopWindow : Form
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        double s = DeviceDpi / 96.0;
-        MinimumSize = new Size((int)(980 * s), (int)(620 * s));
-        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var size = new Size(Math.Min((int)(1280 * s), wa.Width - 40), Math.Min((int)(800 * s), wa.Height - 40));
-        Bounds = new Rectangle(wa.Left + (wa.Width - size.Width) / 2, wa.Top + (wa.Height - size.Height) / 2, size.Width, size.Height);
+        WindowPlace.Apply(this, Hand ? "handshop" : "workshop", new Size(1280, 800), new Size(980, 620));
         try
         {
             await web.EnsureCoreWebView2Async(app.Env);

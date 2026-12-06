@@ -44,11 +44,7 @@ sealed class DocsWindow : Form
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        double s = DeviceDpi / 96.0;
-        MinimumSize = new Size((int)(640 * s), (int)(480 * s));
-        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var size = new Size(Math.Min((int)(1120 * s), wa.Width - 40), Math.Min((int)(780 * s), wa.Height - 40));
-        Bounds = new Rectangle(wa.Left + (wa.Width - size.Width) / 2 + (int)(24 * s), wa.Top + (wa.Height - size.Height) / 2 + (int)(24 * s), size.Width, size.Height);
+        WindowPlace.Apply(this, "docs", new Size(1120, 780), new Size(640, 480), nudge: 24);
         try
         {
             await web.EnsureCoreWebView2Async(app.Env);
