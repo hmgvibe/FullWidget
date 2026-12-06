@@ -66,7 +66,8 @@ await press("ArrowDown");
 check((await focused()).page === "mine", "↓ on the last goes round to the first", await focused());
 await press("ArrowUp");
 await press("ArrowUp");
-check((await focused()).page === "themes", "↑ goes back", await focused());
+check((await focused()).page === "auto", "↑ goes back", await focused());
+await press("ArrowUp");
 await press(" ");
 await until("the themes page", () => cc.eval(`ui.page === "themes" && !!document.querySelector(".themes")`));
 check(true, "Space opens it");
@@ -176,7 +177,7 @@ await press("Home");
 check(await cc.eval(`document.activeElement.selectionStart`) === 0, "Home in a text field goes to its start");
 
 // a slider keeps its arrows
-await focus(".nav button[data-page=settings]");
+await focus(".nav button[data-page=auto]");
 await press("ArrowUp");
 await press("Enter");
 await until("themes", () => cc.eval(`!!document.querySelector('input[type=range][data-scope=glook]')`));

@@ -146,7 +146,7 @@ sealed partial class App : ApplicationContext
     static Point Center(Rectangle r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);
 
     /// The monitor covered by the foreground window, if that window is another app's full-screen one.
-    static Rectangle? FullscreenMonitor()
+    internal static Rectangle? FullscreenMonitor()
     {
         var fg = Win32.GetForegroundWindow();
         if (fg == IntPtr.Zero || !Win32.IsWindowVisible(fg) || Win32.IsIconic(fg)) return null;
@@ -254,6 +254,7 @@ sealed partial class App : ApplicationContext
             Log.Info($"Started with {windows.Count} widget(s)");
             Keys = new Hotkeys(RunShortcut);
             ApplyKeys();
+            StartAutomation();
 
             if (Config.Data.DeveloperMode) StartHotReload();
 
@@ -296,6 +297,8 @@ sealed partial class App : ApplicationContext
         windows[inst.Id] = w;
         w.Create();
         if (fullscreen is { } f && f.Contains(Center(w.CardRect()))) w.SetPaused(true);
+        AutoOpened(w);
+        if (Glancing) w.Glance(true);
         Trim.Soon();
         return w;
     }
@@ -395,6 +398,7 @@ sealed partial class App : ApplicationContext
         Storage.DeleteInstance(inst.Id);
         Backdrop.Delete(inst.Id);
         Config.SaveSoon();
+        AutoForget(widget: inst.Id);
         Trim.Soon();
         Log.Info($"Removed {inst.Id}");
     }
@@ -794,6 +798,7 @@ sealed partial class App : ApplicationContext
         foreach (var l in Config.Data.Layouts.Where(l => l.ThemeId == id)) l.ThemeId = null;
         Config.SaveSoon();
         ReloadThemes();
+        AutoForget(theme: id);
     }
 
     /// Widgets, menus, the control center and messages all follow one language.
@@ -827,6 +832,7 @@ sealed partial class App : ApplicationContext
     void RunShortcut(string action)
     {
         if (action == Hotkeys.ToggleAll) SetHideAll(!Config.Data.HideAll);
+        else if (action == Hotkeys.Glance) Glance();
         else if (action == Hotkeys.Notes) Summon("fullwidget.notes");
         else if (action == Hotkeys.Todo) Summon("fullwidget.todo");
         else if (action == Hotkeys.NextLayout) NextLayout();
@@ -992,6 +998,7 @@ sealed partial class App : ApplicationContext
         ForgetWallpaper(l);
         ApplyKeys();
         Config.SaveSoon();
+        AutoForget(layout: l.Id);
         Log.Info($"Layout {l.Id} '{l.Name}' deleted");
     }
 
@@ -1490,6 +1497,15 @@ sealed partial class App : ApplicationContext
                     });
                     break;
                 }
+                case "dump-windows": // for testing: each widget window as Windows has it (shown, above every window)
+                    File.WriteAllText(Arg(1), System.Text.Json.JsonSerializer.Serialize(Windows.Select(w => new
+                    {
+                        id = w.Cfg.Id,
+                        shown = Native.Win32.IsWindowVisible(w.Handle),
+                        topmost = (Native.Win32.GetWindowLongPtr(w.Handle, Native.Win32.GWL_EXSTYLE).ToInt64() & Native.Win32.WS_EX_TOPMOST) != 0,
+                        ruleHidden = w.RuleHidden,
+                    }), Json.Web));
+                    break;
                 case "rescan": RescanWidgets(); break;
                 case "reload": Target().Reload(); break;
                 case "lock": SetLocked(Target(), Arg(2) == "on"); break;
@@ -1540,6 +1556,8 @@ sealed partial class App : ApplicationContext
         Log.Info("Exiting");
         marginWatch.Stop();
         fullscreenWatch.Stop();
+        autoTimer.Stop();
+        glanceWatch.Stop();
         showDesktop?.Dispose();
         wake.Dispose();
         StopHotReload();

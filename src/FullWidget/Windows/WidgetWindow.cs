@@ -567,9 +567,33 @@ sealed class WidgetWindow : NativeWindow
         }
     }
 
+    bool glancing;
+    /// 一瞥 (App.Glance): above every window for a moment, with the others, without the keyboard.
+    public bool Glancing => glancing;
+
+    /// 一瞥: lifts the widget above every window (showing it even if widgets are hidden, by "hide
+    /// all", a full-screen app or a rule) without taking the keyboard; off, it goes back to its layer.
+    public void Glance(bool on)
+    {
+        if (glancing == on || closing) return;
+        glancing = on;
+        if (on)
+        {
+            ApplyVisibility();
+            if (hidden || Handle == IntPtr.Zero) return;
+            SetWindowLongPtr(Handle, GWLP_HWNDPARENT, IntPtr.Zero); // a desktop-layer owner would hold it down
+            MoveInOrder(HWND_TOPMOST);
+        }
+        else
+        {
+            ApplyLayer();
+            ApplyVisibility();
+        }
+    }
+
     void ApplyLayer()
     {
-        if (peeking || Preview != null) return;
+        if (peeking || glancing || Preview != null) return;
         const uint keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
         if (DesktopLayer)
         {
@@ -626,14 +650,14 @@ sealed class WidgetWindow : NativeWindow
     void ShowNoActivate()
     {
         ShowWindow(Handle, SW_SHOWNOACTIVATE);
-        if (DesktopLayer && !peeking) SettleDesktopLayer();
+        if (DesktopLayer && !peeking && !glancing) SettleDesktopLayer();
     }
 
     /// Where a desktop-layer widget goes: just above the desktop; or, while Show desktop has
     /// brought the desktop in front of everything (Win+D), on top, so it isn't left under it.
     public void SettleDesktopLayer()
     {
-        if (closing || peeking || !DesktopLayer || Handle == IntPtr.Zero) return;
+        if (closing || peeking || glancing || !DesktopLayer || Handle == IntPtr.Zero) return;
         if (app.DesktopShown)
         {
             // An owned window can't rise above its owner's place, and Progman stays at the bottom:
@@ -653,7 +677,7 @@ sealed class WidgetWindow : NativeWindow
         }
     }
 
-    bool userHidden, paused;
+    bool userHidden, paused, ruleHidden;
 
     /// "Hide all widgets".
     public void SetHidden(bool hide)
@@ -661,6 +685,16 @@ sealed class WidgetWindow : NativeWindow
         userHidden = hide;
         ApplyVisibility();
     }
+
+    /// A rule of the automation hides it now (App.Automation.cs); not saved, not part of a layout.
+    public void SetRuleHidden(bool hide)
+    {
+        if (ruleHidden == hide) return;
+        ruleHidden = hide;
+        ApplyVisibility();
+    }
+
+    public bool RuleHidden => ruleHidden;
 
     /// A full-screen app covers this widget's monitor: hide it and stop its page until it's gone.
     public void SetPaused(bool pause)
@@ -673,9 +707,9 @@ sealed class WidgetWindow : NativeWindow
     /// Hidden for any reason: such widgets get no system updates.
     public bool IsHidden => hidden;
 
-    /// Hidden by "hide all", a full-screen app, or a missing monitor (except in arrange mode);
-    /// called up with a shortcut, it shows anyway.
-    bool HideNow => Preview == null && (userHidden || paused || (Away != null && !app.EditMode)) && !peeking;
+    /// Hidden by "hide all", a full-screen app, a rule, or a missing monitor (except in arrange
+    /// mode); called up with a shortcut, it shows anyway, and in 一瞥 too unless its monitor is gone.
+    bool HideNow => Preview == null && (userHidden || paused || ruleHidden || (Away != null && !app.EditMode)) && !peeking && !(glancing && Away == null);
 
     /// After something that decides whether it shows has changed (e.g. arrange mode).
     public void RefreshVisibility() => ApplyVisibility();
@@ -784,7 +818,7 @@ sealed class WidgetWindow : NativeWindow
                 if ((m.WParam.ToInt64() & 0xFFFF) != WA_INACTIVE) ActivatedAt = Environment.TickCount64;
                 if (peeking && (m.WParam.ToInt64() & 0xFFFF) == WA_INACTIVE)
                     app.Post(() => Peek(false)); // another window was used: back to its layer
-                else if (DesktopLayer && !peeking && (m.WParam.ToInt64() & 0xFFFF) != WA_INACTIVE)
+                else if (DesktopLayer && !peeking && !glancing && (m.WParam.ToInt64() & 0xFFFF) != WA_INACTIVE)
                 {
                     app.Post(SettleDesktopLayer);
                     // and once more: the lift can come after this message
@@ -797,7 +831,7 @@ sealed class WidgetWindow : NativeWindow
             case WM_WINDOWPOSCHANGING:
                 // A click on a desktop-layer widget doesn't lift it over the apps, not even for a
                 // moment. Only for a press on it: Show desktop has to be able to move it.
-                if (DesktopLayer && !peeking && !closing && !movingInOrder && !app.DesktopShown && PressedOnThis())
+                if (DesktopLayer && !peeking && !glancing && !closing && !movingInOrder && !app.DesktopShown && PressedOnThis())
                 {
                     var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
                     wp.flags |= SWP_NOZORDER;

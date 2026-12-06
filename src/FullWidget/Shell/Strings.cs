@@ -93,6 +93,7 @@ static class Strings
     public static string Updated(string v) => string.Format(T("FullWidget 已更新到 {0}。", "FullWidget 已更新到 {0}。", "FullWidget is now {0}."), v);
     public static string UpdateTo(string v) => string.Format(T("更新到 {0}…", "更新到 {0}…", "Update to {0}…"), v);
     public static string ShortcutInvalid => T("這個組合不能用，需要包含 Ctrl、Alt、Shift 或 Win（F1–F24 可單獨使用）", "这个组合不能用，需要包含 Ctrl、Alt、Shift 或 Win（F1–F24 可单独使用）", "That combination can't be used: include Ctrl, Alt, Shift or Win (F1–F24 work alone)");
+    public static string TooManyRules => T("最多 50 條規則", "最多 50 条规则", "50 rules at most");
     public static string ShortcutInUse => T("這個組合已經用在另一個快捷鍵上", "这个组合已经用在另一个快捷键上", "That combination is already used by another shortcut");
     public static string PickPackageTitle => T("選擇要安裝的組件", "选择要安装的组件", "Choose a widget to install");
     public static string PackageFilter => T("FullWidget 組件 (*.fwz)|*.fwz;*.dwz|Zip 壓縮檔 (*.zip)|*.zip", "FullWidget 组件 (*.fwz)|*.fwz;*.dwz|Zip 压缩文件 (*.zip)|*.zip", "FullWidget widget (*.fwz)|*.fwz;*.dwz|Zip archive (*.zip)|*.zip");

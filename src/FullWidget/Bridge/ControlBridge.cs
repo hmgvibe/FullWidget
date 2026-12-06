@@ -41,6 +41,16 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
                 on = l.Id == cfg.ActiveLayout ? cfg.Instances.Count(i => !i.Off) : cfg.Instances.Count(i => l.Widgets.TryGetValue(i.Id, out var s) && !s.Off),
             }),
             activeLayout = cfg.ActiveLayout,
+            // context automation (App.Automation.cs): the rules, which hold now, and what they look at
+            automation = new
+            {
+                on = cfg.AutomationOn,
+                rules = cfg.Rules,
+                matching = app.AutoMatching,
+                facts = app.FactsForUi(),
+                held = cfg.AutoHeld is { } h ? new { layout = h.Layout, theme = h.Theme } : null,
+            },
+            glancing = app.Glancing,
             backupDir = Backup.SafetyDir,
             // the AI workshop's service (App.Workshop.cs); the key itself never comes here
             ai = new
@@ -118,6 +128,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
                     size = m?.Size,
                     layer = i.Layer,
                     off = i.Off,
+                    ruleHidden = w?.RuleHidden ?? false, // hidden for now by the automation's rules
                     locked = i.Locked,
                     clickThrough = i.ClickThrough,
                     themeId = i.ThemeId,
@@ -317,6 +328,20 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "layout.switch": app.SwitchLayout(Req(p, "id")); break;
             case "layout.rename": app.RenameLayout(Req(p, "id"), Req(p, "name")); break;
             case "layout.delete": app.DeleteLayout(Req(p, "id")); break;
+
+            case "rule.save":
+            {
+                var r = JsonSerializer.Deserialize<RuleConfig>(Prop(p, "rule").GetRawText(), Json.Web) ?? throw new BridgeException("no rule");
+                return Done(app.SaveRule(r));
+            }
+            case "rule.delete": app.DeleteRule(Req(p, "id")); break;
+            case "rule.move": app.MoveRule(Req(p, "id"), (int)(Num(p, "by") ?? 0)); break;
+            case "automation.on": app.SetAutomation(On()); break;
+            // the programs with a window open, to pick from (reading their names takes a moment)
+            case "automation.programs":
+                return Task.Run(() => (object?)Situation.Programs().Select(x => new { program = x.Program, name = x.Name }).ToList());
+            case "automation.networks": return Task.Run(() => (object?)Situation.Networks());
+            case "glance": app.Glance(); break;
 
             case "backup.create":
             {

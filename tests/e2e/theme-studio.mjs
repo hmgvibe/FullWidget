@@ -154,7 +154,22 @@ check((await themeIs("paper")).id === "paper", "a theme's shortcut switches to i
 p.cmd("shortcut nextTheme");
 const next = await until("the next theme", async () => { const x = await look(); return x.id !== "paper" ? x.id : null; });
 check(next === (await cc.eval(`S.themes[S.themes.findIndex((t) => t.id === "paper") + 1].id`)), "下一個主題 goes to the next one", next);
-check(await cc.eval(`!!S.hotkeys["theme:" + ${JSON.stringify(mine)}] && !!S.hotkeys.nextTheme`), "each theme has a shortcut to set in Settings");
+check(await cc.eval(`!!S.hotkeys["theme:" + ${JSON.stringify(mine)}] && !!S.hotkeys.nextTheme`), "each theme has a shortcut");
+// they're set on the Themes page, under the themes; Settings only points there
+await cc.eval(`document.querySelector('.nav [data-page=settings]').click(), true`);
+await until("the settings page", () => cc.eval(`!!document.querySelector('[data-key="row-hk-all"]')`));
+check(await cc.eval(`!document.querySelector('[data-hk^="theme:"], [data-hk=nextTheme]') && !!document.querySelector('[data-action=themeKeys]')`),
+  "Settings has no theme shortcuts, only a way to them");
+await cc.eval(`document.querySelector('[data-action=themeKeys]').click(), true`);
+await until("the themes page", () => cc.eval(`!!document.querySelector('[data-key="theme-keys"]')`));
+const keyRows = await cc.eval(`[...document.querySelectorAll('[data-key="theme-keys"] [data-hk]')].map((b) => b.dataset.hk)`);
+check(same(keyRows, await cc.eval(`["nextTheme", ...S.themes.map((t) => "theme:" + t.id)]`)), "the Themes page has 下一個主題 and one per theme", keyRows);
+await cc.eval(`document.querySelector('[data-key="theme-keys"] [data-hk="theme:paper"]').click(), true`);
+await until("recording", () => cc.eval(`!!document.querySelector('[data-key="theme-keys"] .hotkey.rec')`), 5000);
+await cc.eval(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "9", code: "Digit9", ctrlKey: true, altKey: true, bubbles: true })), true`);
+await until("saved", async () => (await p.savedConfig()).hotkeys?.["theme:paper"] === "Ctrl+Alt+9", 5000);
+const told = await cc.eval(`document.getElementById("toast").textContent`);
+check(told.includes(await cc.eval(`themeName("paper")`)) && told.includes("Ctrl+Alt+9"), "set there, and the toast names the theme", told);
 void work;
 
 // ── removing one in use by a layout ──

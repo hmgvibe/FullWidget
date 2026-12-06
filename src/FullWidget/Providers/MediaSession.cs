@@ -49,13 +49,33 @@ sealed class MediaSession : IDisposable
         soon.Tick += (_, _) => { soon.Stop(); _ = RefreshAsync(); };
     }
 
+    /// The automation's rules ask whether something plays (App.Automation.cs): the connection stays
+    /// open for them even with no widget listening.
+    bool watched;
+    public bool Watched
+    {
+        get => watched;
+        set
+        {
+            if (watched == value) return;
+            watched = value;
+            if (value) _ = EnsureAsync();
+            else if (subs.Count == 0) Stop();
+        }
+    }
+
+    /// Something plays now (as far as Windows' media controls know).
+    public bool Playing => available && status == 4;
+
+    bool Listened => subs.Count > 0 || watched;
+
     // ── for the bridge ──
 
     public async Task<object> GetAsync()
     {
         await EnsureAsync();
         var s = State();
-        if (subs.Count == 0) Stop();
+        if (!Listened) Stop();
         return s;
     }
 
@@ -68,7 +88,7 @@ sealed class MediaSession : IDisposable
 
     public void Unsubscribe(WidgetWindow w)
     {
-        if (subs.Remove(w) && subs.Count == 0) Stop();
+        if (subs.Remove(w) && !Listened) Stop();
     }
 
     /// play, pause, toggle, next, previous, stop, or seek (to `positionMs` from the start).
@@ -229,7 +249,7 @@ sealed class MediaSession : IDisposable
     void Soon(bool media)
     {
         wantMedia |= media;
-        if (subs.Count == 0) return;
+        if (!Listened) return;
         soon.Stop();
         soon.Start();
     }

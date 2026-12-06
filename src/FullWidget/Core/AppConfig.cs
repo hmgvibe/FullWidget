@@ -65,6 +65,11 @@ sealed class AppConfig
     public List<LayoutConfig> Layouts { get; set; } = new();
     /// The layout in use: what changes on the desktop belongs to it. Null when none is.
     public string? ActiveLayout { get; set; }
+    /// Context automation (Core/Rules.cs, App.Automation.cs): its switch, and the rules, top first.
+    public bool AutomationOn { get; set; } = true;
+    public List<RuleConfig> Rules { get; set; } = new();
+    /// What the rules switched to and from; null while they hold nothing.
+    public AutoHeld? AutoHeld { get; set; }
 }
 
 sealed class AiSettings

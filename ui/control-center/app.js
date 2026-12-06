@@ -18,7 +18,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const round = (n) => Math.round(Number(n) || 0);
 
 let S = null; // latest state from the host
-const PAGE_NAMES = ["mine", "add", "market", "themes", "settings"];
+const PAGE_NAMES = ["mine", "add", "market", "themes", "auto", "settings"];
 const ui = load() || { page: "mine", sel: null, tab: "content" };
 // before the market had a page of its own it was "add" → "online"
 if (ui.source === "online") { if (ui.page === "add") ui.page = "market"; delete ui.source; }
@@ -250,7 +250,8 @@ function lookForm(look, overrides, scope) {
 
 // ───────────────────────── pages ─────────────────────────
 
-const PAGES = { mine: pageMine, add: pageAdd, market: pageMarket, themes: pageThemes, settings: pageSettings };
+// the automation's page is in auto.js, loaded after this file
+const PAGES = { mine: pageMine, add: pageAdd, market: pageMarket, themes: pageThemes, auto: () => pageAuto(), settings: pageSettings };
 
 function names() {
   // "時鐘", or "時鐘 #2" when there are several of the same widget
@@ -281,7 +282,7 @@ function pageMine() {
     return `<button class="item${i.id === ui.sel ? " on" : ""}${i.off ? " off" : ""}" data-action="select" data-id="${i.id}" data-key="${i.id}">
       ${tile(i)}
       <span style="min-width:0"><div class="name">${esc(nm[i.id])}${flags ? `<span class="flags">${flags}</span>` : ""}</div>
-      <div class="meta">${i.missing ? t("組件已不存在") : i.off ? t("已關閉 · 設定都保留") : `${layerName(i.layer)} · ${esc(instThemeName(i))}`}</div></span>
+      <div class="meta">${i.missing ? t("組件已不存在") : i.off ? t("已關閉 · 設定都保留") : i.ruleHidden ? t("自動切換暫時收起來了") : `${layerName(i.layer)} · ${esc(instThemeName(i))}`}</div></span>
       ${i.missing ? `<span class="size">${round(i.width)}×${round(i.height)}</span>`
         : `<span class="power" role="switch" aria-checked="${!i.off}" aria-label="${esc(t(i.off ? "開啟" : "關閉"))}" title="${esc(t(i.off ? "開啟" : "關閉"))}" data-action="power" data-id="${i.id}"></span>`}
     </button>`;
@@ -1067,6 +1068,13 @@ function pageThemes() {
           <div class="panel-tools">${n ? `<button class="btn small" data-action="themeSaveAs">${t("存成新主題…")}</button><button class="btn small" data-action="resetTheme">${t("全部重設（{n}）", { n })}</button>` : ""}</div></div>
         <div class="form">${lookForm(S.globalLook, S.themeOverrides, "glook")}</div>
       </section>
+      <section class="panel" style="--i:2" data-key="theme-keys">
+        <div class="panel-head"><div><h2>${t("快捷鍵")}</h2><p>${t("在任何地方按下就換主題。")}</p></div></div>
+        <div class="form prefs">
+          ${row("切換到下一個主題", "照上面的順序，最後一個之後回到第一個。", hotkeyCtl("nextTheme"), { key: "hk-nexttheme", stack: true })}
+          ${S.themes.map((th) => row(t("換成主題「{name}」", { name: th.name }), "", hotkeyCtl("theme:" + th.id), { key: "hk-t-" + th.id, stack: true })).join("")}
+        </div>
+      </section>
     </div>`;
 }
 
@@ -1247,63 +1255,118 @@ document.addEventListener("pointerdown", (e) => {
 document.addEventListener("scroll", () => placeModelPick(), true);
 window.addEventListener("resize", () => placeModelPick());
 
+/** Settings: a card for each part, and beside them an index of the parts that follows the scrolling. */
 function pageSettings() {
   const langs = [["auto", "跟隨系統"], ["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"]];
   const restart = S.lowResource !== S.lowResourceActive
     ? `<div class="notice"><span>${t("重新啟動後生效")}</span><button class="btn small" data-action="restart">${t("立即重新啟動")}</button></div>` : "";
-  return `<div class="page-head" data-key="h-settings"><h1>${t("設定")}</h1></div>
-    <div class="settings scroll stagger" data-key="settings-body">
-      <section class="panel" style="--i:0"><div class="form">
-        <div class="group-title">${t("一般")}</div>
+  const sections = [
+    ["general", "一般", `
         ${row("語言", "介面、組件裏的文字和日期格式。", control({ key: "language", type: "select", options: langs }, S.language, "app"), { key: "lang" })}
         ${S.autostartBlocked
           ? row("開機自動啟動", "已在 Windows 的「啟動」設定裏關掉，要到那裏打開。", `<button class="btn small" data-action="startupSettings">${t("打開設定")}</button>`, { key: "auto" })
           : row("開機自動啟動", "登入 Windows 後自動打開 FullWidget。", control({ key: "autostart", type: "toggle", label: "開機自動啟動" }, S.autostart, "app"), { key: "auto" })}
-        ${S.store ? "" : row("雙擊 .fwz 安裝", "讓 Windows 用 FullWidget 打開下載的組件檔案。", control({ key: "fileAssociation", type: "toggle", label: "雙擊 .fwz 安裝" }, S.fileAssociation, "app"), { key: "assoc" })}
-        <div class="group-title">${t("桌面")}</div>
+        ${S.store ? "" : row("雙擊 .fwz 安裝", "讓 Windows 用 FullWidget 打開下載的組件檔案。", control({ key: "fileAssociation", type: "toggle", label: "雙擊 .fwz 安裝" }, S.fileAssociation, "app"), { key: "assoc" })}`],
+    ["desktop", "桌面", `
         ${row("隱藏全部組件", "暫時收起所有組件；它們會停止更新，不佔用處理器。", control({ key: "hideAll", type: "toggle", label: "隱藏全部組件" }, S.hideAll, "app"), { key: "hide" })}
-        ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn quiet" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
+        ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn small" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn small" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
         ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。人工工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
           control({ key: "snapGap", type: "range", min: 0, max: 40, step: 2, unit: "px" }, S.snapGap ?? 12, "app"),
-          { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}
-        <div class="group-title">${t("快捷鍵")}</div>
+          { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}`],
+    ["perf", "效能", `
+        ${row("全螢幕時暫停", "玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", control({ key: "pauseFullscreen", type: "toggle", label: "全螢幕時暫停" }, S.pauseFullscreen, "app"), { key: "pausefs" })}
+        ${row("低資源模式", "關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", control({ key: "lowResource", type: "toggle", label: "低資源模式" }, S.lowResource, "app") , { key: "low" })}
+        ${restart}`],
+    ["keys", "快捷鍵", `
         ${row("顯示／隱藏全部組件", "在任何地方按下都能切換。", hotkeyCtl("toggleAll"), { key: "hk-all", stack: true })}
+        ${row("一瞥", "所有組件浮到所有視窗上面看一眼，隱藏的也出來；再按一次、按 Esc 或點別處就回去。", hotkeyCtl("glance"), { key: "hk-glance", stack: true })}
         ${row("叫出便籤", "便籤會來到最前面，直接打字；再按一次或點別處就回去。桌面上沒有便籤時會新增一張。", hotkeyCtl("notes"), { key: "hk-notes", stack: true })}
         ${row("叫出待辦清單", "待辦清單會來到最前面，直接輸入新的一項；再按一次或點別處就回去。桌面上沒有待辦清單時會新增一個。", hotkeyCtl("todo"), { key: "hk-todo", stack: true })}
         ${(S.layouts || []).length ? row("切換到下一個佈局方案", "依次換到下一個方案。", hotkeyCtl("nextLayout"), { key: "hk-next", stack: true }) : ""}
         ${(S.layouts || []).map((l) => row(t("切換到「{name}」", { name: l.name }), "", hotkeyCtl("layout:" + l.id), { key: "hk-" + l.id, stack: true })).join("")}
-        ${row("切換到下一個主題", "依次換到「主題」頁的下一個。", hotkeyCtl("nextTheme"), { key: "hk-nexttheme", stack: true })}
-        ${S.themes.map((th) => row(t("換成主題「{name}」", { name: th.name }), "", hotkeyCtl("theme:" + th.id), { key: "hk-t-" + th.id, stack: true })).join("")}
-        <div class="group-title">${t("備份與還原")}</div>
+        ${row("換主題", "每個主題的快捷鍵和「切換到下一個主題」在「主題」頁。", `<button class="btn small" data-action="themeKeys">${t("打開")}</button>`, { key: "hk-themes" })}`],
+    ["backup", "備份與還原", `
         ${row("備份", S.store
           ? "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。Microsoft Store 版解除安裝時資料會一起刪掉，換電腦或重裝前先備份。"
           : "把設定、桌面上的組件和它們保存的內容（便籤、待辦……），連同你裝的組件和插件，存成一個檔案。換電腦或重裝時用它還原。",
           `<button class="btn small" data-action="backupCreate">${t("備份到檔案…")}</button>`, { key: "backup" })}
         ${row("還原", "用備份檔案換掉現在的設定和組件，FullWidget 會重新啟動。換掉之前，現在的樣子會先自動備份一份。",
-          `<button class="btn small" data-action="backupRestore">${t("從檔案還原…")}</button><button class="btn small quiet" data-action="backupFolder">${t("自動備份")}</button>`, { key: "restore" })}
-        <div class="group-title">${t("AI 工坊")}</div>
-        ${aiRows()}
-        <div class="group-title">${t("效能")}</div>
-        ${row("全螢幕時暫停", "玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", control({ key: "pauseFullscreen", type: "toggle", label: "全螢幕時暫停" }, S.pauseFullscreen, "app"), { key: "pausefs" })}
-        ${row("低資源模式", "關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", control({ key: "lowResource", type: "toggle", label: "低資源模式" }, S.lowResource, "app") , { key: "low" })}
-        ${restart}
-        <div class="group-title">${t("開發者")}</div>
+          `<button class="btn small quiet" data-action="backupFolder">${t("自動備份")}</button><button class="btn small" data-action="backupRestore">${t("從檔案還原…")}</button>`, { key: "restore" })}`],
+    ["ai", "AI 工坊", aiRows()],
+    ["dev", "開發者", `
         ${row("開發者模式", "存檔後組件自動重新載入；組件出錯時在卡片上顯示；按 F12 打開開發者工具。", control({ key: "developer", type: "toggle", label: "開發者模式" }, S.developer, "app"), { key: "dev" })}
         ${row("開發文檔", "怎樣寫組件，以及 widget.json 和 API 的完整說明。", `<button class="btn small" data-action="guide">${t("打開")}</button>`, { key: "guide" })}
         ${row("組件目錄", "放自己寫的或下載的組件。", `<span class="path" title="${esc(S.widgetsDir)}">${esc(S.widgetsDir)}</span><button class="btn small" data-action="openFolder" data-which="widgets">${t("打開")}</button>`, { key: "wdir" })}
-        ${row("資料位置", S.portable ? "便攜模式：資料存在程式資料夾裏。" : "設定與組件保存的內容。", `<span class="path" title="${esc(S.dataDir)}">${esc(S.dataDir)}</span><button class="btn small" data-action="openFolder" data-which="data">${t("打開")}</button>`, { key: "ddir" })}
-        <div class="group-title">${t("插件")}</div>
-        ${pluginRows()}
-        <div class="group-title">${t("關於")}</div>
+        ${row("資料位置", S.portable ? "便攜模式：資料存在程式資料夾裏。" : "設定與組件保存的內容。", `<span class="path" title="${esc(S.dataDir)}">${esc(S.dataDir)}</span><button class="btn small" data-action="openFolder" data-which="data">${t("打開")}</button>`, { key: "ddir" })}`],
+    ["plugins", "插件", pluginRows()],
+    ["about", "關於", `
         ${row("版本", updateNote(), updateCtl(), { key: "ver" })}
         ${S.store ? "" : row("自動檢查更新", "每天看一兩次有沒有新版本，有的話在托盤提示。只連 GitHub，不會自己安裝。", control({ key: "updateAuto", type: "toggle", label: "自動檢查更新" }, S.update?.auto === true, "app"), { key: "upd-auto" })}
         ${S.store || S.preview ? "" : row("收到預覽版", "檢查更新時也看 GitHub 上的預覽版。預覽版裝在另一個資料夾，設定也是另一份，不影響這份 FullWidget。", control({ key: "updatePreviews", type: "toggle", label: "收到預覽版" }, S.update?.previews === true, "app"), { key: "upd-pre" })}
         ${S.preview ? row("預覽版", S.preview.stable ? "這是預覽版，設定和組件與正式版分開放，互不影響。想用正式版的，可以複製一份過來。" : "這是預覽版，設定和組件與正式版分開放，互不影響。",
           S.preview.stable ? `<button class="btn small" data-action="copyStable">${t("從正式版複製…")}</button>` : "", { key: "preview" }) : ""}
-        ${row("組件更新提醒", "每天看一兩次你裝的組件在市場上有沒有新版本，有的話在托盤提示。只連 FullWidget 市場，不會自己更新。", control({ key: "widgetUpdateAuto", type: "toggle", label: "組件更新提醒" }, S.widgetUpdateAuto === true, "app"), { key: "wupd-auto" })}
-      </div></section>
+        ${row("組件更新提醒", "每天看一兩次你裝的組件在市場上有沒有新版本，有的話在托盤提示。只連 FullWidget 市場，不會自己更新。", control({ key: "widgetUpdateAuto", type: "toggle", label: "組件更新提醒" }, S.widgetUpdateAuto === true, "app"), { key: "wupd-auto" })}`],
+  ];
+  const cur = Math.max(0, sections.findIndex(([id]) => id === setSecId));
+  return `<div class="page-head" data-key="h-settings"><h1>${t("設定")}</h1></div>
+    <div class="settings scroll" data-key="settings-body">
+      <div class="set-cards stagger">${sections.map(([id, title, body], i) => `
+        <section class="panel set-sec" id="set-${id}" data-sec="${id}" data-key="sec-${id}" style="--i:${i}">
+          <h2 class="set-title">${t(title)}</h2>
+          <div class="form prefs">${body}</div>
+        </section>`).join("")}
+      </div>
+      <nav class="set-toc" aria-label="${esc(t("設定"))}">
+        <i class="toc-mark" style="transform: translateY(${cur * TOC_ROW}px)"></i>
+        ${sections.map(([id, title], i) => `<button class="${i === cur ? "on" : ""}" data-action="setSec" data-sec="${id}"${i === cur ? ' aria-current="true"' : ""}>${t(title)}</button>`).join("")}
+      </nav>
     </div>`;
 }
+
+/** The index beside the settings: which part is at the top, and going to one. */
+const TOC_ROW = 32; // each entry's height (style.css, .set-toc button)
+let setSecId = null; // the part marked in the index (not remembered: the page opens at the top)
+let spyHold = 0;    // a click in the index scrolls smoothly: the index waits for it to arrive
+
+function markSec(id) {
+  if (setSecId === id) return;
+  setSecId = id;
+  const toc = document.querySelector(".set-toc");
+  if (!toc) return;
+  const btns = [...toc.querySelectorAll("button")];
+  for (const b of btns) {
+    b.classList.toggle("on", b.dataset.sec === id);
+    if (b.dataset.sec === id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  }
+  toc.querySelector(".toc-mark").style.transform = `translateY(${Math.max(0, btns.findIndex((b) => b.dataset.sec === id)) * TOC_ROW}px)`;
+  keyNavRefresh();
+}
+
+function goSec(id) {
+  markSec(id);
+  const box = document.querySelector(".settings"), sec = document.getElementById("set-" + id);
+  if (!box || !sec) return;
+  spyHold = performance.now() + 900;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollTo({ top: sec.offsetTop - box.firstElementChild.offsetTop, behavior: smooth ? "smooth" : "auto" });
+}
+
+/** The part whose card is at the top of the page; the last one once the page can't go further. */
+function spySec(box) {
+  if (performance.now() < spyHold) return;
+  const secs = [...box.querySelectorAll(".set-sec")];
+  if (!secs.length) return;
+  let cur = secs[0];
+  if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) cur = secs[secs.length - 1];
+  else {
+    const top = box.getBoundingClientRect().top + 48;
+    for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s;
+  }
+  markSec(cur.dataset.sec);
+}
+
+document.addEventListener("scroll", (e) => { if (e.target.classList?.contains("settings")) spySec(e.target); }, true);
+document.addEventListener("scrollend", (e) => { if (e.target.classList?.contains("settings")) spyHold = 0; }, true);
 
 // ───────────────────────── plugins (Core/Plugins.cs) ─────────────────────────
 
@@ -1504,7 +1567,8 @@ function hotkeyName(action) {
     const l = (S.layouts || []).find((x) => "layout:" + x.id === action);
     return t("切換到「{name}」", { name: l ? l.name : "" });
   }
-  return t({ notes: "叫出便籤", todo: "叫出待辦清單", nextLayout: "切換到下一個佈局方案" }[action] || "顯示／隱藏全部組件");
+  if (action.startsWith("theme:")) return t("換成主題「{name}」", { name: themeName(action.slice(6)) });
+  return t({ notes: "叫出便籤", todo: "叫出待辦清單", nextLayout: "切換到下一個佈局方案", nextTheme: "切換到下一個主題", glance: "一瞥" }[action] || "顯示／隱藏全部組件");
 }
 
 function saveHotkey(action, keys) {
@@ -1567,6 +1631,7 @@ function render() {
     if (!box || !box.querySelector('[data-action="aiModelPick"]')) closeModelPick();
     else { modelPick.anchor = box; fillModelPick(); placeModelPick(); }
   }
+  if (typeof drawPop === "function") drawPop(); // the automation's editor follows its chip (auto.js)
   if (document.body.classList.contains("enter")) setTimeout(() => document.body.classList.remove("enter"), 900);
 }
 
@@ -1623,6 +1688,7 @@ const KEY_GROUPS = [
   { sel: ".themes", items: ".theme-slot", dir: "grid", to: (i) => i.querySelector(".theme") },
   { sel: ".dx-start", items: ".dx-choice", dir: "grid" },
   { sel: ".dx-list", items: "input[type=checkbox]", dir: "v" },
+  { sel: ".set-toc", items: "button", dir: "v", roving: true },
   { sel: ".ed-actions, .t-actions, .sheet-foot", items: ".btn, .link", dir: "h" },
 ];
 const KEY_GROUP_SEL = KEY_GROUPS.map((g) => g.sel).join(", ");
@@ -1793,6 +1859,7 @@ function commit(scope, key, value, id = ui.sel) {
       if (key === "theme") return api("instance.theme", { id, theme: value });
       return;
     case "ai": return api("ai.set", { [key]: value });
+    case "auto": return api("automation.on", { on: value });
     case "app":
       if (key === "language") return api("app.language", { lang: value });
       if (key === "snapGap") return api("app.snapGap", { gap: value }); // null: back to 12
@@ -1938,10 +2005,13 @@ function onAction(a) {
   const id = ui.sel;
   const inst = S && S.instances.find((i) => i.id === id);
   if (a.dataset.action.startsWith("sheet")) return onSheetAction(a);
+  if (a.dataset.action.startsWith("au:")) return autoAction(a);
   switch (a.dataset.action) {
     // one sentence, a whole desk: arranged in the AI workshop (App.DeskAi.cs)
     case "deskAiOpen": closeSheet(); call("workshop.desk").catch(() => {}); break;
     case "goto": go(a.dataset.page); break;
+    case "setSec": goSec(a.dataset.sec); break;
+    case "themeKeys": ui.themeEdit = null; go("themes"); document.querySelector('[data-key="theme-keys"]')?.scrollIntoView({ block: "start", behavior: "smooth" }); break;
     case "cat":
       ui.cat = a.dataset.cat || null;
       query = "";
@@ -2536,6 +2606,7 @@ document.addEventListener("drop", (e) => {
 
 function go(page) {
   ui.page = page;
+  setSecId = null;
   remember();
   render();
   const main = document.querySelector(".main .scroll");
