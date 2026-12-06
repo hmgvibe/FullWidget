@@ -132,4 +132,72 @@ public class ThemeTests
         Assert.NotNull(zip.GetEntry("themes/hmgvibe.sakura/theme.json"));
         Assert.NotNull(zip.GetEntry("themes/hmgvibe.sakura/theme.css"));
     }
+
+    // ── shadows: they fade out before the window ends ──
+
+    /// How dark each side of a --w-shadow still is where the window ends, --w-margin (20 DIP) out
+    /// from the card: a sum over its layers of alpha × the Gaussian's tail there (Chromium blurs
+    /// with a standard deviation of half the blur radius). Inset layers stay inside the card.
+    static (double Bottom, double Top, double Side) EdgeAlpha(string shadow, double margin = Appearance.ShadowMarginDip)
+    {
+        shadow = System.Text.RegularExpressions.Regex.Replace(shadow, @"calc\((-?[\d.]+)px / var\(--w-size-scale\)\)", "${1}px");
+        var layers = new List<string>();
+        int depth = 0, from = 0;
+        for (int i = 0; i < shadow.Length; i++)
+        {
+            if (shadow[i] == '(') depth++;
+            else if (shadow[i] == ')') depth--;
+            else if (shadow[i] == ',' && depth == 0) { layers.Add(shadow[from..i]); from = i + 1; }
+        }
+        layers.Add(shadow[from..]);
+        double bottom = 0, top = 0, side = 0;
+        foreach (var l in layers)
+        {
+            if (l.Contains("inset")) continue;
+            var color = System.Text.RegularExpressions.Regex.Match(l, @"rgba?\(([^)]*)\)");
+            Assert.True(color.Success, "a shadow's colour as rgb() or rgba(): " + l);
+            var parts = color.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries);
+            double alpha = parts.Length == 4 ? double.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture) : 1;
+            var n = l.Replace(color.Value, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => double.Parse(x.Replace("px", ""), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            double x = n[0], y = n[1], blur = n.Length > 2 ? n[2] : 0, spread = n.Length > 3 ? n[3] : 0, sigma = blur / 2;
+            double At(double room) => sigma == 0 ? (room < 0 ? alpha : 0) : alpha * 0.5 * Erfc(room / sigma / Math.Sqrt(2));
+            bottom += At(margin - spread - y);
+            top += At(margin - spread + y);
+            side += At(margin - spread - Math.Abs(x));
+        }
+        return (bottom, top, side);
+    }
+
+    /// erfc, to about 1e-7 (Numerical Recipes' erfcc).
+    static double Erfc(double x)
+    {
+        double z = Math.Abs(x), t = 1 / (1 + 0.5 * z);
+        double r = t * Math.Exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806
+            + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+        return x >= 0 ? r : 2 - r;
+    }
+
+    [Fact]
+    public void Shadows_FadeOutBeforeTheWindowEnds()
+    {
+        UseSourceThemes();
+        var shadows = new Dictionary<string, string>();
+        string? Shadow(string css) => System.Text.RegularExpressions.Regex.Match(css, @"--w-shadow:\s*([^;]+);") is { Success: true } m ? m.Groups[1].Value : null;
+        shadows["base.css"] = Shadow(File.ReadAllText(Path.Combine(Paths.SdkDir, "base.css")))!;
+        foreach (var dir in Directory.GetDirectories(Paths.ThemesDir))
+            if (Shadow(File.ReadAllText(Path.Combine(dir, "theme.css"))) is { } s) shadows[Path.GetFileName(dir)] = s;
+        foreach (var size in new[] { "soft", "strong" })
+            shadows["editor " + size] = Shadow(ThemeStudio.EditorCss(new ThemeInfo { Id = "my.x", Editor = new() { ["shadowSize"] = Json.Element(size) } }))!;
+        Assert.Contains("instrument", shadows.Keys);
+        Assert.Contains("paper", shadows.Keys);
+        foreach (var (name, s) in shadows)
+        {
+            var e = EdgeAlpha(s);
+            // under one step of 255 and a half: a line there can't be seen
+            Assert.True(Math.Max(e.Bottom, Math.Max(e.Top, e.Side)) < 1.5 / 255, $"{name}: the window's edge cuts its shadow at {e.Bottom * 255:0.0}/255 (bottom), {e.Side * 255:0.0}/255 (sides): {s}");
+        }
+        // the old ones did leave a line, as measured on the screen (21/255 at the bottom of Instrument's)
+        Assert.InRange(EdgeAlpha("0 10px 26px rgba(0, 0, 0, 0.34)").Bottom * 255, 15, 25);
+    }
 }

@@ -76,7 +76,7 @@ for (const [key, value] of [["muted", "#7a6a6e"], ["fontTitle", "Georgia"], ["bo
 await cc.eval(`document.querySelector('[data-scope="tedit"][data-k="button"] [data-v="\\\\"square\\\\""]').click(), true`);
 const edited = await until("the edits on the widgets", async () => { const x = await look(); return x.muted === "#7a6a6e" && x.bg.replace(/ /g, "").startsWith("rgba(251,239,242") ? x : null; });
 const t2 = await look(todo);
-check(edited.title.includes("Georgia") && edited.border === "transparent" && edited.shadow.includes("0.48"), "fonts, border and shadow reach the widgets at once", edited);
+check(edited.title.includes("Georgia") && edited.border === "transparent" && edited.shadow.includes("0.46"), "fonts, border and shadow reach the widgets at once", edited);
 check(edited.texture.startsWith("url(\"data:image/svg"), "the paper texture too", edited.texture);
 check(t2.check === "3px" && (await until("the button shape", async () => (await look(countdown)).button === "2px")), "and the shapes of check boxes and buttons", { check: t2.check });
 check(await cc.eval(`!!document.querySelector('[data-key="row-te-muted"] .mark') && !document.querySelector('[data-key="row-te-fontNum"] .mark')`), "the editor marks what the theme sets itself");

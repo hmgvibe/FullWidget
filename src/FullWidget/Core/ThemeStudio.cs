@@ -183,7 +183,7 @@ static class ThemeStudio
         switch (S("shadowSize"))
         {
             case "soft": root.Add("--w-shadow: 0 calc(3px / var(--w-size-scale)) calc(10px / var(--w-size-scale)) rgba(0, 0, 0, 0.22);"); break;
-            case "strong": root.Add("--w-shadow: 0 calc(10px / var(--w-size-scale)) calc(28px / var(--w-size-scale)) rgba(0, 0, 0, 0.48);"); break;
+            case "strong": root.Add("--w-shadow: 0 calc(2px / var(--w-size-scale)) calc(4px / var(--w-size-scale)) rgba(0, 0, 0, 0.28), 0 calc(5px / var(--w-size-scale)) calc(12px / var(--w-size-scale)) rgba(0, 0, 0, 0.46);"); break;
         }
         var sb = new StringBuilder();
         // :root:root: as strong as a theme's :root:lang(…) (Paper's fonts per language), and later

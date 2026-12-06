@@ -34,8 +34,10 @@
   --w-radius: 16px;
   --w-padding: 16px;
   --w-margin: 20px;
-  /* lengths divided by the zoom, so a bigger card keeps the same shadow */
-  --w-shadow: 0 calc(6px / var(--w-size-scale)) calc(16px / var(--w-size-scale)) rgba(0, 0, 0, 0.32);
+  /* lengths divided by the zoom, so a bigger card keeps the same shadow. A shadow has to fade out
+     within --w-margin: the window ends there and cuts what's left in a straight line (ThemeTests
+     checks the built-in ones). */
+  --w-shadow: 0 calc(1px / var(--w-size-scale)) calc(2px / var(--w-size-scale)) rgba(0, 0, 0, 0.18), 0 calc(4px / var(--w-size-scale)) calc(12px / var(--w-size-scale)) rgba(0, 0, 0, 0.3);
   --w-font-scale: 1;
   --w-size-scale: 1;                    /* > 1 while the card is bigger than its default size (widget.json "size.grow"): the card is zoomed by it */
   --w-opacity: 1;
