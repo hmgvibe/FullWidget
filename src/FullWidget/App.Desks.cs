@@ -395,7 +395,7 @@ sealed partial class App
             var s = (Catalog.Find(x.Widget) ?? d.Packages.GetValueOrDefault(x.Widget)?.Manifest)?.Size;
             return new DeskLayout.Item(x.Place, x.Width, x.Height, s?.MinWidth ?? 32, s?.MinHeight ?? 32, s?.MaxWidth ?? 4000, s?.MaxHeight ?? 4000);
         }).ToList();
-        return DeskLayout.Arrange(items, d.Desk.Screen.Width, d.Desk.Screen.Height, wa.Width / k, wa.Height / k, out crowded);
+        return DeskLayout.Arrange(items, d.Desk.Screen.Width, d.Desk.Screen.Height, wa.Width / k, wa.Height / k, out crowded, Config.Data.Gap);
     }
 
     /// The import sheet's facts, sent to the control center (again after each change).

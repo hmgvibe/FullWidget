@@ -353,7 +353,7 @@ sealed class WidgetWindow : NativeWindow
         if (Preview != null || (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) { SnapGuides.Hide(); return card; }
         var s = Manifest.Size;
         var (result, guides) = SnapLayout.Snap(card, Screen.FromRectangle(card).WorkingArea, app.CardRects(this).ToList(),
-            gap: Px(12), reach: Px(8), resizing,
+            gap: Px(app.Config.Data.Gap), reach: Px(8), resizing,
             min: new Size(Px(s.MinWidth), Px(s.MinHeight)), max: new Size(Px(s.MaxWidth), Px(s.MaxHeight)));
         SnapGuides.Show(guides, GuideInk(), Math.Max(1, Px(1)), Px(5), Px(4));
         return result;

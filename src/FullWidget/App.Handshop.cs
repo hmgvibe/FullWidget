@@ -98,6 +98,7 @@ sealed partial class App
             screen = scr.DeviceName,
             area = new { w = Math.Round(wa.Width / k, 1), h = Math.Round(wa.Height / k, 1) },
             scale = Math.Round(k * 100),
+            gap = Config.Data.Gap, // between widgets and from the edges, as they're lined up (設定 → 組件間距)
             before = Layout(Config.Data.ActiveLayout ?? "")?.Name ?? Strings.DeskBefore,
             layouts = Config.Data.Layouts.Select(l => new { id = l.Id, name = l.Name, now = l.Id == Config.Data.ActiveLayout }),
         };

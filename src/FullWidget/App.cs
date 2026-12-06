@@ -172,6 +172,14 @@ sealed partial class App : ApplicationContext
         WatchFullscreen();
     }
 
+    /// The gap widgets are lined up with (AppConfig.SnapGap), in DIP; null puts back the default.
+    /// Widgets already placed stay where they are: it's for the next time they're lined up.
+    public void SetSnapGap(double? dip)
+    {
+        Config.Data.SnapGap = Math.Round(Math.Clamp(dip ?? AppConfig.DefaultSnapGap, 0, AppConfig.MaxSnapGap));
+        Config.SaveSoon();
+    }
+
     /// All widget windows, in config order.
     public IEnumerable<WidgetWindow> Windows =>
         Config.Data.Instances.Select(i => windows.GetValueOrDefault(i.Id)).OfType<WidgetWindow>();

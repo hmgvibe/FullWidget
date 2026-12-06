@@ -6,7 +6,6 @@
    and each other; the workshop is told, and sends the desk again ("show") when it changes. */
 (() => {
   const PARENT = "https://workshop.fullwidget.local";
-  const GAP = 12;
   const screen = document.getElementById("screen"), box = document.getElementById("cards"), guides = document.getElementById("guides"), empty = document.getElementById("empty");
   const note = document.createElement("div");
   note.id = "note";
@@ -215,7 +214,7 @@
       edges and middles, and one gap from them. Only the edges being dragged, when resizing.
       Returns the lines it went to, to draw. */
   function snap(r, mode, it) {
-    const reach = 7 / k, W = D.area.w, H = D.area.h;
+    const reach = 7 / k, W = D.area.w, H = D.area.h, GAP = Number.isFinite(D.gap) ? D.gap : 12; // 設定 → 組件間距
     const others = [...cards.values()].map((c) => c.it).filter((o) => o.key !== it.key);
     const axis = (lo, size, full, hx, mid) => {
       // where each side of r may go: [its start, its end, its middle]

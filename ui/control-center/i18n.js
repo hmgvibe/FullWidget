@@ -236,6 +236,8 @@ const PHRASES = [
   ["隱藏全部組件", "隐藏全部组件", "Hide all widgets"],
   ["暫時收起所有組件；它們會停止更新，不佔用處理器。", "暂时收起所有组件；它们会停止更新，不占用处理器。", "Put every widget away for now; they stop updating and use no processor time."],
   ["一次鎖定或解鎖所有組件。", "一次锁定或解锁所有组件。", "Lock or unlock every widget at once."],
+  ["組件間距", "组件间距", "Gap between widgets"],
+  ["拖動組件對齊時，組件之間和離螢幕邊緣留的距離。人工工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。", "拖动组件对齐时，组件之间和离屏幕边缘留的距离。人工工坊排桌面、换屏幕重排时也照这个。已经放好的组件不会移动。", "How far apart widgets snap, and how far from the screen's edges, when you drag them. Arranging by hand and rearranging for another screen use it too. Widgets already placed stay where they are."],
   ["全部鎖定", "全部锁定", "Lock all"],
   ["全部解鎖", "全部解锁", "Unlock all"],
   ["效能", "性能", "Performance"],

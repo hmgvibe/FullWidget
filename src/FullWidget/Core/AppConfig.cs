@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace FullWidget.Core;
 
@@ -19,6 +20,13 @@ sealed class AppConfig
     public bool HideAll { get; set; }
     /// While a full-screen app (game, video, slideshow) covers a monitor, its widgets hide and stop.
     public bool PauseOnFullscreen { get; set; } = true;
+    /// The room left between widgets, and between a widget and the screen's edges, when they're
+    /// lined up: dragged in arrange mode, arranged by hand in the workshop, or rearranged for
+    /// another screen. In DIP; Gap is what's used.
+    public double SnapGap { get; set; } = DefaultSnapGap;
+    public const double DefaultSnapGap = 12, MaxSnapGap = 48;
+    /// SnapGap within 0 … MaxSnapGap (config.json may say anything).
+    [JsonIgnore] public double Gap => double.IsFinite(SnapGap) ? Math.Clamp(SnapGap, 0, MaxSnapGap) : DefaultSnapGap;
     /// The global theme (sdk/themes/&lt;id&gt;).
     public string ThemeId { get; set; } = Themes.DefaultId;
     /// The user's global appearance tweaks on top of the theme; cleared when the theme changes.

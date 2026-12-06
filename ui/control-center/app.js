@@ -1263,6 +1263,9 @@ function pageSettings() {
         <div class="group-title">${t("桌面")}</div>
         ${row("隱藏全部組件", "暫時收起所有組件；它們會停止更新，不佔用處理器。", control({ key: "hideAll", type: "toggle", label: "隱藏全部組件" }, S.hideAll, "app"), { key: "hide" })}
         ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn quiet" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
+        ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。人工工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
+          control({ key: "snapGap", type: "range", min: 0, max: 40, step: 2, unit: "px" }, S.snapGap ?? 12, "app"),
+          { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}
         <div class="group-title">${t("快捷鍵")}</div>
         ${row("顯示／隱藏全部組件", "在任何地方按下都能切換。", hotkeyCtl("toggleAll"), { key: "hk-all", stack: true })}
         ${row("叫出便籤", "便籤會來到最前面，直接打字；再按一次或點別處就回去。桌面上沒有便籤時會新增一張。", hotkeyCtl("notes"), { key: "hk-notes", stack: true })}
@@ -1792,6 +1795,7 @@ function commit(scope, key, value, id = ui.sel) {
     case "ai": return api("ai.set", { [key]: value });
     case "app":
       if (key === "language") return api("app.language", { lang: value });
+      if (key === "snapGap") return api("app.snapGap", { gap: value }); // null: back to 12
       return api(`app.${key}`, { on: value });
   }
 }

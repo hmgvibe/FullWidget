@@ -7,7 +7,8 @@
    then looked at over the real screen and applied as a new layout. The desktop isn't touched until then. */
 
 const STAGE = "https://stage.fullwidget.local";
-const GAP = 12; // between widgets and from the screen's edges, as arrange mode lines them up
+// between widgets and from the screen's edges, as arrange mode lines them up (設定 → 組件間距)
+const gap = () => (A && Number.isFinite(A.gap) ? A.gap : 12);
 
 // ───────────────────────── the start ─────────────────────────
 
@@ -606,7 +607,7 @@ function showOnStage() {
   const f = $("stage-frame");
   if (!f || !stageReady || !A || !LIB) return;
   f.contentWindow.postMessage({ ev: "show", d: {
-    area: A.area, picture: A.picture, locale: LANG, theme: themePage(H.theme), sel: H.sel,
+    area: A.area, gap: gap(), picture: A.picture, locale: LANG, theme: themePage(H.theme), sel: H.sel,
     cards: H.cards.map((c) => {
       const w = libOf(c.widget);
       return { key: c.key, folder: w ? c.widget : null, name: w ? w.name : c.widget, icon: w ? w.icon : null, x: c.x, y: c.y, w: c.w, h: c.h,
@@ -641,7 +642,7 @@ window.addEventListener("message", (e) => {
 /** Where a widget goes when it's clicked in the library: the first free place along the right
     edge, then the left, then anywhere; the middle when the screen is full. */
 function freeSpot(w, h) {
-  const W = A.area.w, Hh = A.area.h;
+  const W = A.area.w, Hh = A.area.h, GAP = gap();
   const free = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W + 0.1 && r.y + r.h <= Hh + 0.1
     && H.cards.every((c) => r.x + r.w + GAP <= c.x + 0.1 || c.x + c.w + GAP <= r.x + 0.1 || r.y + r.h + GAP <= c.y + 0.1 || c.y + c.h + GAP <= r.y + 0.1);
   const ys = [GAP, ...H.cards.map((c) => c.y + c.h + GAP), ...H.cards.map((c) => c.y)].filter((y) => y + h + GAP <= Hh).sort((a, b) => a - b);
@@ -677,7 +678,7 @@ function removeCard(key) {
 function alignCard(how) {
   const c = cardOf(H.sel);
   if (!c || !A) return;
-  const W = A.area.w, Hh = A.area.h;
+  const W = A.area.w, Hh = A.area.h, GAP = gap();
   if (how === "left") c.x = GAP;
   else if (how === "right") c.x = W - GAP - c.w;
   else if (how === "hcenter") c.x = (W - c.w) / 2;

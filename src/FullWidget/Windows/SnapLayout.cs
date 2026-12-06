@@ -5,7 +5,8 @@ namespace FullWidget.Windows;
 /// line per direction, and a guide shows what it lined up with.
 ///
 /// Each card keeps half the gap around it, so cards placed side by side end up one gap apart and
-/// one gap from the screen edge, while edges and centres still line up exactly.
+/// one gap from the screen edge, while edges and centres still line up exactly. An odd gap is
+/// split unevenly (a before, b after), so it comes out exact too.
 static class SnapLayout
 {
     /// A guide line in physical pixels: vertical lines sit at x = At and run from y = From to To.
@@ -19,13 +20,13 @@ static class SnapLayout
     public static (Rectangle Card, List<Guide> Guides) Snap(Rectangle card, Rectangle work, IReadOnlyList<Rectangle> peers,
         int gap, int reach, Edges resizing = Edges.None, Size min = default, Size max = default)
     {
-        int half = gap / 2;
+        int a = Math.Max(0, gap) / 2, b = Math.Max(0, gap) - a;
         bool moving = resizing == Edges.None;
         var guides = new List<Guide>();
 
-        var x = Nearest(Span.X(card), Span.X(work), peers.Select(Span.X).ToList(), half, reach, moving,
+        var x = Nearest(Span.X(card), Span.X(work), peers.Select(Span.X).ToList(), a, b, reach, moving,
             resizing.HasFlag(Edges.Left), resizing.HasFlag(Edges.Right), min.Width, max.Width);
-        var y = Nearest(Span.Y(card), Span.Y(work), peers.Select(Span.Y).ToList(), half, reach, moving,
+        var y = Nearest(Span.Y(card), Span.Y(work), peers.Select(Span.Y).ToList(), a, b, reach, moving,
             resizing.HasFlag(Edges.Top), resizing.HasFlag(Edges.Bottom), min.Height, max.Height);
 
         int left = card.Left, right = card.Right, top = card.Top, bottom = card.Bottom;
@@ -34,8 +35,8 @@ static class SnapLayout
         var result = Rectangle.FromLTRB(left, top, right, bottom);
 
         // Each guide runs across the card and everything it lined up with.
-        if (x is { } gx) { var (from, to) = Extent(gx, Span.Y(result), Span.Y(work), peers, Span.X, Span.Y, half); guides.Add(new Guide(true, gx.Line, from, to)); }
-        if (y is { } gy) { var (from, to) = Extent(gy, Span.X(result), Span.X(work), peers, Span.Y, Span.X, half); guides.Add(new Guide(false, gy.Line, from, to)); }
+        if (x is { } gx) { var (from, to) = Extent(gx, Span.Y(result), Span.Y(work), peers, Span.X, Span.Y, a, b); guides.Add(new Guide(true, gx.Line, from, to)); }
+        if (y is { } gy) { var (from, to) = Extent(gy, Span.X(result), Span.X(work), peers, Span.Y, Span.X, a, b); guides.Add(new Guide(false, gy.Line, from, to)); }
         return (result, guides);
     }
 
@@ -53,18 +54,18 @@ static class SnapLayout
     readonly record struct Hit(Part Part, int Shift, int Line, bool Screen);
 
     static (int From, int To) Extent(Hit hit, Span card, Span work, IReadOnlyList<Rectangle> peers,
-        Func<Rectangle, Span> along, Func<Rectangle, Span> across, int half)
+        Func<Rectangle, Span> along, Func<Rectangle, Span> across, int a, int b)
     {
         if (hit.Screen) return (work.Lo, work.Hi);
-        int from = card.Lo - half, to = card.Hi + half;
+        int from = card.Lo - a, to = card.Hi + b;
         foreach (var p in peers)
         {
-            var a = along(p);
-            bool on = hit.Part == Part.Middle ? a.Mid == hit.Line : a.Lo - half == hit.Line || a.Hi + half == hit.Line;
+            var s = along(p);
+            bool on = hit.Part == Part.Middle ? s.Mid == hit.Line : s.Lo - a == hit.Line || s.Hi + b == hit.Line;
             if (!on) continue;
             var c = across(p);
-            from = Math.Min(from, c.Lo - half);
-            to = Math.Max(to, c.Hi + half);
+            from = Math.Min(from, c.Lo - a);
+            to = Math.Max(to, c.Hi + b);
         }
         return (from, to);
     }
@@ -76,7 +77,7 @@ static class SnapLayout
         else hi += hit.Shift;
     }
 
-    static Hit? Nearest(Span card, Span work, List<Span> peers, int half, int reach, bool moving,
+    static Hit? Nearest(Span card, Span work, List<Span> peers, int a, int b, int reach, bool moving,
         bool startEdge, bool endEdge, int min, int max)
     {
         Hit? best = null;
@@ -94,10 +95,10 @@ static class SnapLayout
             if (best is not { } b || Better(hit, b)) best = hit;
         }
 
-        // the card's edges, half a gap out; its centre as it is
+        // the card's edges, half a gap out (a before, b after); its centre as it is
         var sources = new List<(Part part, int at)>();
-        if (moving || startEdge) sources.Add((Part.Start, card.Lo - half));
-        if (moving || endEdge) sources.Add((Part.End, card.Hi + half));
+        if (moving || startEdge) sources.Add((Part.Start, card.Lo - a));
+        if (moving || endEdge) sources.Add((Part.End, card.Hi + b));
         if (moving) sources.Add((Part.Middle, card.Mid));
 
         foreach (var (part, at) in sources)
@@ -109,9 +110,9 @@ static class SnapLayout
             }
             else
             {
-                Consider(part, at, work.Lo + half, true);
-                Consider(part, at, work.Hi - half, true);
-                foreach (var p in peers) { Consider(part, at, p.Lo - half, false); Consider(part, at, p.Hi + half, false); }
+                Consider(part, at, work.Lo + b, true);
+                Consider(part, at, work.Hi - a, true);
+                foreach (var p in peers) { Consider(part, at, p.Lo - a, false); Consider(part, at, p.Hi + b, false); }
             }
         }
         return best;

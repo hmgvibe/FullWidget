@@ -149,7 +149,7 @@ button { cursor: pointer; }
 .ed-actions .btn.danger { min-width: 7.6em; } /* room for the confirm label, so nothing shifts */
 .btn.danger.confirm, .btn.quiet.danger.confirm:hover { background: var(--danger); border-color: var(--danger); color: #1a0b09; font-weight: 600; }
 .btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
-.link { border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.2); }
+.link { border: 0; background: none; padding: 0; white-space: nowrap; flex: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.2); }
 .link:hover { color: var(--fg); }
 
 /* ── switch: "click" ── */

@@ -260,6 +260,30 @@ H = await ws.eval("H");
 const ctrlX = H.cards.find((c) => c.key === todo.key).x;
 check(Math.abs(ctrlX - 24) < 1.5, "按住 Ctrl 拖：放在哪就是哪，不對齊", ctrlX);
 
+// 設定 → 組件間距: lined up that far apart instead (the settings page, saved, and the stage)
+await cc.eval(`ui.page = "settings", render(), true`);
+await until("the gap slider", () => cc.eval(`!!document.querySelector('input[data-k=snapGap]')`));
+check(await cc.eval(`(() => { const r = document.querySelector('input[data-k=snapGap]'); return r.value === '12' && r.min === '0' && r.max === '40' && !document.querySelector('[data-act=reset][data-k=snapGap]') && r.closest('.row').innerText.includes('組件間距'); })()`),
+  "設定頁有「組件間距」，預設 12，沒改過就沒有重設");
+await cc.call("app.snapGap", { gap: 24 });
+await until("saved", async () => p.config().snapGap === 24, 5000);
+check((await cc.state()).snapGap === 24, "改成 24：存進設定");
+await ws.eval(`loadScreen().then(() => { showOnStage(); return true; })`);
+check(await ws.eval("A.gap") === 24, "人工工坊拿到新的間距");
+H = await ws.eval("H");
+todo = H.cards.find((c) => c.key === todo.key);
+a = onPage(todo.x + todo.w / 2, todo.y + todo.h / 2);
+b = onPage(34 + todo.w / 2, todo.y + todo.h / 2);
+await drag(ws, a, b);
+H = await ws.eval("H");
+check(H.cards.find((c) => c.key === todo.key).x === 24, "拖到左邊附近：對齊到離邊 24", H.cards.find((c) => c.key === todo.key).x);
+await until("the settings page again", () => cc.eval(`render(), !!document.querySelector('[data-act=reset][data-k=snapGap]')`));
+check(await cc.eval(`document.querySelector('input[data-k=snapGap]').value === '24'`), "設定頁顯示 24，旁邊有重設");
+await mouse(cc, "[data-act=reset][data-k=snapGap]");
+await until("back to 12", async () => (await cc.state()).snapGap === 12, 5000);
+check(true, "按重設：回到 12");
+await ws.eval(`loadScreen().then(() => { showOnStage(); return true; })`);
+
 // a corner pulled: bigger, as far as its widget lets it
 let clock = H.cards[0];
 await press(ws, ...Object.values(onPage(clock.x + clock.w / 2, clock.y + clock.h / 2)));

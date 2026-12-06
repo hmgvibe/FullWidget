@@ -151,6 +151,24 @@ public class DeskLayoutTests(ITestOutputHelper output)
         Assert.All(to.Zip(from), x => Assert.True(x.First.W <= x.Second.W + 0.01));
     }
 
+    /// The gap the user set (設定 → 組件間距) is the one cards are kept apart by and from the edges.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(24)]
+    public void The_gap_the_user_set_keeps_the_cards_apart(double gap)
+    {
+        var a = Work(2560, 1600, 1.5);
+        var b = Work(1920, 1080, 1);
+        var from = Sample(a.W, a.H);
+        var items = from.Select(r => new DeskLayout.Item(DeskLayout.PlaceOf(r, a.W, a.H), r.W, r.H, MinW: 120, MinH: 60)).ToList();
+        var to = DeskLayout.Arrange(items, a.W, a.H, b.W, b.H, out int crowded, gap);
+        Assert.Equal(0, crowded);
+        Assert.All(to, r => Assert.True(r.X >= gap - 0.5 && r.Y >= gap - 0.5 && r.Right <= b.W - gap + 0.5 && r.Bottom <= b.H - gap + 0.5, $"{r} closer than {gap} to an edge"));
+        for (int i = 0; i < to.Count; i++)
+            for (int j = i + 1; j < to.Count; j++)
+                Assert.False(to[i].Near(to[j], gap - 1.01), $"{to[i]} and {to[j]} closer than {gap}");
+    }
+
     [Fact]
     public void A_screen_far_too_small_says_how_many_are_crowded()
     {
