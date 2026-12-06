@@ -407,7 +407,10 @@ public class DeskAiTests(ITestOutputHelper output)
 
         var seeing = DeskPrompts.Ask(Facts(wall, picture: true), "x");
         Assert.Equal(wall.Picture, seeing[1].Png);
-        Assert.Contains("\"avoid\"", seeing[0].Text);
+        // a model that sees looks at the picture itself: nothing FullWidget made of it
+        Assert.DoesNotContain("WALLPAPER", seeing[1].Text);
+        Assert.DoesNotContain("suggestedAccent", seeing[1].Text);
+        Assert.DoesNotContain("\"avoid\"", seeing[0].Text);
 
         Assert.Contains("WALLPAPER: none", DeskPrompts.Ask(Facts(), "x")[1].Text);
     }
@@ -561,6 +564,7 @@ public class DeskAiTests(ITestOutputHelper output)
         var seen = DeskPlans.ToJson(plan, boxes: true);
         Assert.Contains("70", seen.Split("fullwidget.clock")[1].Split('}')[0]);
         Assert.Equal(new[] { 70.0, 2, 23, 16 }, Parse(seen).Widgets[0].Box);
+        Assert.DoesNotContain("\"region\"", seen); // the boxes, not the ninths
         Assert.DoesNotContain("\"box\"", DeskPlans.ToJson(plan));
     }
 
@@ -568,34 +572,33 @@ public class DeskAiTests(ITestOutputHelper output)
         new(w, h, 120, 60, WallLooks.NinthOf(x + w / 2, y + h / 2, W, H), new R(x, y, w, h));
 
     [Fact]
-    public void Boxes_StayWhereTheAiPutThem()
+    public void Boxes_StayExactlyWhereTheAiPutThem()
     {
         double w = 1920, h = 1032;
         var face = new R(1400, 300, 110, 140);
         var cards = new List<PlanLayout.Card>
         {
-            Boxed(1500, 40, 320, 160),   // free: stays
-            Boxed(1560, 120, 300, 170),  // on the one above: moved, as little as it takes
-            Boxed(-30, 600, 280, 300),   // off the screen's edge: pulled in, not "moved"
-            Boxed(1380, 330, 220, 220),  // on the face: moved off it
-            new(300, 150, 120, 60, 6),   // no box: bottom-left, by its ninth, clear of the others
-            Boxed(760, 40, 400, 120),    // a box in the top middle: not centred again
+            Boxed(1500, 40, 320, 160),   // 0
+            Boxed(1560, 120, 300, 170),  // 1: on the one above, as the AI drew it
+            Boxed(-30, 600, 280, 300),   // 2: off the screen's edge: kept on the screen
+            Boxed(1380, 330, 220, 220),  // 3: on the face, as the AI drew it
+            new(300, 150, 120, 60, 6),   // 4: no box: bottom-left, by its ninth, clear of the others
+            Boxed(760, 40, 400, 120),    // 5: in the top middle: not centred again
+            Boxed(1700, 950, 300, 120),  // 6: past the bottom-right corner
         };
-        var rects = PlanLayout.Arrange(cards, w, h, new List<R> { face }, null, null, out int crowded, out var moved);
-        foreach (var (r, i) in rects.Select((r, i) => (r, i))) output.WriteLine($"{i} {r}{(moved.Contains(i) ? " moved" : "")}");
+        var rects = PlanLayout.Arrange(cards, w, h, new List<R> { face }, null, null, out int crowded);
+        foreach (var (r, i) in rects.Select((r, i) => (r, i))) output.WriteLine($"{i} {r}");
         Assert.Equal(0, crowded);
         Assert.Equal(new R(1500, 40, 320, 160), rects[0]);
-        Assert.Equal(new[] { 1, 3 }, moved);
-        Assert.True(Math.Abs(rects[1].Y - (40 + 160 + 16)) < 0.1 || Math.Abs(rects[1].X - (1500 - 16 - 300)) < 0.1, $"{rects[1]} isn't right beside the first");
-        Assert.Equal(new R(16, 600, 280, 300), rects[2]);
+        Assert.Equal(new R(1560, 120, 300, 170), rects[1]);
+        Assert.Equal(new R(0, 600, 280, 300), rects[2]);
+        Assert.Equal(new R(1380, 330, 220, 220), rects[3]);
         Assert.Equal(new R(760, 40, 400, 120), rects[5]);
-        for (int i = 0; i < rects.Count; i++)
-        {
-            Assert.True(rects[i].X >= 16 - 0.06 && rects[i].Y >= 16 - 0.06 && rects[i].Right <= w - 16 + 0.06 && rects[i].Bottom <= h - 16 + 0.06, $"{i} {rects[i]} off the screen");
-            Assert.False(rects[i].Near(face, 0), $"{i} {rects[i]} on the face");
-            for (int j = i + 1; j < rects.Count; j++) Assert.False(rects[i].Near(rects[j], 15.9), $"{i} {rects[i]} and {j} {rects[j]} too close");
-        }
+        Assert.Equal(new R(1620, 912, 300, 120), rects[6]);
+        // FullWidget's own card goes around them all, and off the face
         Assert.Equal(6, WallLooks.NinthOf(rects[4].Cx, rects[4].Cy, w, h));
+        Assert.False(rects[4].Near(face, 0));
+        for (int j = 0; j < rects.Count; j++) if (j != 4) Assert.False(rects[4].Near(rects[j], 15.9), $"4 {rects[4]} and {j} {rects[j]} too close");
     }
 
     [Fact]
@@ -607,7 +610,8 @@ public class DeskAiTests(ITestOutputHelper output)
         Assert.Equal((360.0, 400.0), PlanLayout.SizeOfBox(spec, 900, 900, 1920, 1032));  // nor bigger
         Assert.Equal((300.0, 150.0), PlanLayout.SizeOfBox(new SizeSpec { Width = 300, Height = 150, Resizable = false }, 500, 90, 1920, 1032));
         var wide = new SizeSpec { Width = 900, Height = 300, MinWidth = 100, MinHeight = 50, MaxWidth = 2000, MaxHeight = 2000 };
-        Assert.Equal((683.0, 300.0), PlanLayout.SizeOfBox(wide, 1200, 300, 1366, 720)); // half the screen across at most
+        Assert.Equal((1200.0, 300.0), PlanLayout.SizeOfBox(wide, 1200, 300, 1366, 720)); // as big as the AI wants it
+        Assert.Equal((1366.0, 720.0), PlanLayout.SizeOfBox(wide, 1600, 900, 1366, 720)); // but on the screen
     }
 
     /// A plain picture of a work area, as WallLook keeps it (640 across).
@@ -627,9 +631,19 @@ public class DeskAiTests(ITestOutputHelper output)
         var msgs = DeskPrompts.Ask(Facts(wall, picture: true), "寫論文用的桌面");
         output.WriteLine(msgs[0].Text);
         Assert.Contains("\"box\": [", msgs[0].Text);
-        Assert.Contains("grid every 10%", msgs[0].Text);
-        Assert.Contains("\"avoid\"", msgs[0].Text);
+        Assert.Contains("grid on it (every 10%", msgs[0].Text);
+        Assert.Contains("changes nothing", msgs[0].Text);             // it's the AI's layout
+        Assert.Contains("What makes a desktop look good", msgs[0].Text); // and how to make it good
+        Assert.Contains("Line them up", msgs[0].Text);
+        Assert.Contains("One leads", msgs[0].Text);
+        Assert.DoesNotContain("\"avoid\"", msgs[0].Text);
+        Assert.DoesNotContain("\"region\"", msgs[0].Text);
+        Assert.DoesNotContain("WALLPAPER", msgs[0].Text);
+        Assert.DoesNotMatch(@"\{[A-Z_]+\}", msgs[0].Text);           // every placeholder filled
+        Assert.DoesNotContain("\n\n- ", msgs[0].Text.Replace("\r\n", "\n").Split("Rules:")[1].Split("What makes")[0]); // no gap in the list
         Assert.DoesNotContain("FullWidget works out the exact positions", msgs[0].Text);
+        Assert.DoesNotContain("WALLPAPER", msgs[1].Text);             // nor what FullWidget made of the picture
+        Assert.DoesNotContain("suggestedAccent", msgs[1].Text);
         Assert.Contains("\"pct\":[15.6,14.5]", msgs[1].Text); // the clock, 300 × 150 of 1920 × 1032
         // the picture with a grid on it, the same size
         using (var sent = new Bitmap(new MemoryStream(msgs[1].Png!)))
@@ -644,6 +658,9 @@ public class DeskAiTests(ITestOutputHelper output)
         // not seeing: the ninths, as before, and no picture
         var blind = DeskPrompts.Ask(Facts(wall), "x");
         Assert.Contains("FullWidget works out the exact positions", blind[0].Text);
+        Assert.Contains("WALLPAPER tells", blind[0].Text);
+        Assert.DoesNotContain("What makes a desktop look good", blind[0].Text);
+        Assert.Contains("WALLPAPER:", blind[1].Text);
         Assert.DoesNotContain("\"box\"", blind[0].Text);
         Assert.DoesNotContain("\"pct\"", blind[1].Text);
         Assert.Null(blind[1].Png);

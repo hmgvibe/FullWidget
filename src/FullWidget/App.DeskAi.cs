@@ -10,9 +10,9 @@ namespace FullWidget;
 /// One sentence, a whole desk (stage 5): the AI hears what the user wants and picks the widgets,
 /// a theme and which ninth of the screen each goes in (Workshop/DeskPrompts.cs); FullWidget checks
 /// the answer and lays it out on the chosen screen around the wallpaper's faces and busy parts
-/// (Core/DeskPlan.cs, Core/WallLook.cs). A model that sees the screen (a picture of it is sent)
-/// draws a box for each widget itself; FullWidget keeps them, moving only one on another or on a
-/// face. What comes of it is a desk like an imported .fwdesk (a
+/// (Core/DeskPlan.cs, Core/WallLook.cs). A model that sees the screen (a picture of it is sent,
+/// not what FullWidget made of it) lays it out itself, told what makes a desk look good: each
+/// widget goes exactly in the box it drew. What comes of it is a desk like an imported .fwdesk (a
 /// PendingDesk), so looking at it over the screen, installing the market's widgets and applying it
 /// as a new layout go the same way (App.Desks.cs). Another sentence changes the plan, not the
 /// layout; widgets the AI wanted but that don't exist can be made in the AI workshop and take
@@ -45,9 +45,8 @@ sealed partial class App
         public List<int> Asked { get; set; } = new();
         /// The plan's boxes count: it came from a model that saw the screen.
         public bool Boxes { get; set; }
-        /// The cards the AI put somewhere itself (a box), and the ones of those FullWidget moved.
+        /// The cards the AI put somewhere itself (a box): FullWidget leaves them as they are.
         public List<bool> Own { get; set; } = new();
-        public HashSet<int> Moved { get; set; } = new();
         public int Crowded { get; set; }
         public DateTime Told { get; set; }
     }
@@ -218,7 +217,7 @@ sealed partial class App
                     TakePlan(s, plan, sees);
                     Log.Info($"Desk AI: {(change ? "changed" : "planned")} '{plan.Name}' with {provider.Id} / {model} in {(DateTime.UtcNow - started).TotalSeconds:0.0} s: " +
                              $"{plan.Widgets.Count} widget(s), {plan.Missing.Count} missing, {plan.Dropped.Count} dropped, {s.Crowded} crowded" +
-                             (sees ? $"; it saw the screen: {s.Own.Count(o => o)} placed by it, {s.Moved.Count} moved" : ""));
+                             (sees ? $"; it saw the screen and placed {s.Own.Count(o => o)} itself" : ""));
                     break;
                 }
                 Log.Warn($"Desk AI: answer {attempt + 1} has no plan ({problem})");
@@ -324,7 +323,6 @@ sealed partial class App
         s.Rects = new();
         s.Asked = new();
         s.Own = new();
-        s.Moved = new();
         s.Crowded = 0;
         if (plan != null)
         {
@@ -354,7 +352,7 @@ sealed partial class App
                 shown.Add((w, e));
             }
             var avoid = plan.Avoid.Select(r => Array.IndexOf(DeskPlans.Regions, r)).Where(i => i >= 0).ToList();
-            var rects = PlanLayout.Arrange(cards, W, H, look?.Faces ?? new(), look?.Detail, avoid, out int crowded, out var moved);
+            var rects = PlanLayout.Arrange(cards, W, H, look?.Faces ?? new(), look?.Detail, avoid, out int crowded);
             for (int n = 0; n < shown.Count; n++)
             {
                 var (w, e) = shown[n];
@@ -372,7 +370,6 @@ sealed partial class App
             s.Rects = rects;
             s.Asked = cards.Select(c => c.Ninth).ToList();
             s.Own = cards.Select(c => c.Want != null).ToList();
-            s.Moved = moved.ToHashSet();
             s.Crowded = crowded;
             if (plan.Theme != null || plan.Look.Count > 0)
             {
@@ -444,8 +441,8 @@ sealed partial class App
                     widget = x.Widget, name = m?.DisplayName ?? FullWidget.Core.Text.Pick(x.Name, x.Widget), icon, installed = m != null, can,
                     x = Math.Round(r.X, 1), y = Math.Round(r.Y, 1), w = Math.Round(r.W, 1), h = Math.Round(r.H, 1),
                     region = DeskPlans.Regions[at], asked = DeskPlans.Regions[s.Asked[n]],
-                    // the AI put it there itself (it saw the screen), and FullWidget moved it off another or a face
-                    own = s.Own[n], moved = s.Moved.Contains(n),
+                    // the AI put it there itself (it saw the screen)
+                    own = s.Own[n],
                     size = plan.Widgets.FirstOrDefault(w => w.Id == x.Widget)?.Size ?? "m",
                     settings = x.Settings?.Count ?? 0,
                     permissions = perms.Where(Permissions.IsKnown).Distinct(StringComparer.OrdinalIgnoreCase),

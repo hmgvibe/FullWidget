@@ -8,8 +8,9 @@
 // widget inside the screen, none on another or on the face; then switch back from the workshop's
 // toast. Then what goes wrong: answers with nothing usable, a stopped answer, a bad key, the
 // English page, and a new desk instead. Then a model that sees: it gets the screen with a grid on
-// it and draws a box for each widget; they stay where it put them, except the one on another
-// widget and the one on the face, and another sentence sends the desk as it is now, numbered.
+// it (and not what FullWidget made of the wallpaper) and what makes a desk look good, and draws a
+// box for each widget; every widget goes exactly in its box, even one on another or on the face,
+// and another sentence sends the desk as it is now, numbered.
 // The key is never in plain text anywhere.
 // FULLWIDGET_TEST_CLIPBOARD=0 leaves out copying the prompt (the only step that uses the clipboard).
 //
@@ -357,12 +358,12 @@ const A = d.area;
 const pc = (v, of) => Math.round(v / of * 1000) / 10;
 const fx = face ? pc(face.x + face.w / 2, A.w) : 80, fy = face ? pc(face.y + face.h / 2, A.h) : 30;
 const SEEN = {
-  name: "看得見的桌面", theme: "instrument", avoid: ["right"], note: "照著桌布的空處排。",
+  name: "看得見的桌面", theme: "instrument", note: "照著桌布的空處排。",
   widgets: [
-    { id: "fullwidget.flipclock", box: [3, 4, 20, 15], region: "top-left" },
-    { id: "fullwidget.todo", box: [5, 12, 18, 30], region: "left" }, // on the clock
-    { id: "fullwidget.notes", box: [3, 70, 16, 22], region: "bottom-left" },
-    { id: "fullwidget.calendar", box: [Math.min(84, Math.max(0, fx - 8)), Math.min(76, Math.max(0, fy - 12)), 16, 24], region: "right" }, // on the face
+    { id: "fullwidget.flipclock", box: [3, 4, 20, 15] },
+    { id: "fullwidget.todo", box: [5, 12, 18, 30] }, // on the clock
+    { id: "fullwidget.notes", box: [3, 70, 16, 22] },
+    { id: "fullwidget.calendar", box: [Math.min(84, Math.max(0, fx - 8)), Math.min(76, Math.max(0, fy - 12)), 16, 24] }, // on the face
   ],
 };
 await cc.call("ai.set", { model: SEER, screenshots: true });
@@ -378,21 +379,22 @@ const partsOf = (m) => Array.isArray(m.content) ? m.content : [{ type: "text", t
 const textOf = (m) => partsOf(m).filter((c) => c.type === "text").map((c) => c.text).join("\n");
 const picOf = (m) => partsOf(m).some((c) => c.type === "image_url" && c.image_url.url.startsWith("data:image/png;base64,"));
 check(picOf(seen.messages[1]), "附上了螢幕的樣子（桌布加上格線）");
-check(seen.messages[0].content.includes('"box": [') && seen.messages[0].content.includes("grid every 10%") && textOf(seen.messages[1]).includes('"pct":['),
+check(seen.messages[0].content.includes('"box": [') && seen.messages[0].content.includes("grid on it (every 10%") && textOf(seen.messages[1]).includes('"pct":['),
   "請 AI 用螢幕的百分比畫出每個組件的框，也說了每個組件平常佔螢幕多少");
+check(seen.messages[0].content.includes("What makes a desktop look good") && seen.messages[0].content.includes("changes nothing"), "告訴 AI 怎樣排才好看，也說了 FullWidget 照著放、不改動");
+check(!textOf(seen.messages[1]).includes("WALLPAPER") && !seen.messages[0].content.includes('"avoid"'), "沒有告訴 AI FullWidget 對桌布的分析：它自己看圖");
 check(d.ai.picture && d.plan.own && d.plan.widgets.every((w) => w.own), "這次的位置是 AI 自己排的", { ai: d.ai, own: d.plan.own });
 const mid = (w) => [(w.x + w.w / 2) / A.w * 100, (w.y + w.h / 2) / A.h * 100];
 const inBox = (w, b) => { const [cx, cy] = mid(w); return Math.abs(cx - (b[0] + b[2] / 2)) < 0.3 && Math.abs(cy - (b[1] + b[3] / 2)) < 0.3; };
 const clear = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-const apart = (a, b) => a.x + a.w + 15.9 <= b.x || b.x + b.w + 15.9 <= a.x || a.y + a.h + 15.9 <= b.y || b.y + b.h + 15.9 <= a.y;
 let pw = d.plan.widgets;
-check(!pw[0].moved && inBox(pw[0], SEEN.widgets[0].box) && !pw[2].moved && inBox(pw[2], SEEN.widgets[2].box), "空的地方：組件就在 AI 畫的框裏", pw.map((w) => [w.x, w.y, w.w, w.h, w.moved]));
-check(pw[1].moved && apart(pw[0], pw[1]) && Math.abs(pw[1].x - pw[0].x) < 60, "畫在時鐘上的待辦清單：FullWidget 挪到最近的空位（時鐘下面）", [pw[0], pw[1]]);
-if (face) check(pw[3].moved && clear(pw[3], face), "畫在人臉上的日曆：挪開了", { calendar: pw[3], face });
-check(pw.every((a, i) => pw.every((b, j) => i >= j || apart(a, b))), "挪完後彼此相隔 16，沒有疊在一起");
+check(pw.every((w, i) => inBox(w, SEEN.widgets[i].box)), "每個組件都在 AI 畫的框裏", pw.map((w) => [w.x, w.y, w.w, w.h]));
+check(!clear(pw[0], pw[1]), "畫在時鐘上的待辦清單也照著放，FullWidget 不挪", [pw[0], pw[1]]);
+if (face) check(!clear(pw[3], face), "畫在人臉上的日曆也照著放", { calendar: pw[3], face });
 text = await shown();
-check(text.includes("位置是 AI 看著螢幕排的") && text.includes("挪開了") && text.includes("會蓋到別的組件或人臉"), "旁邊說位置是 AI 排的，哪幾個被挪開了", text.slice(0, 400));
-check(new RegExp(`it saw the screen: 4 placed by it, ${face ? 2 : 1} moved`).test(p.log().slice(mark)), "記錄裏寫了 AI 排了幾個、挪了幾個");
+check(text.includes("位置是 AI 看著螢幕自己排的，FullWidget 照著放，不改動") && !text.includes("挪開了"), "旁邊說位置是 AI 自己排的，FullWidget 不改動", text.slice(0, 400));
+check(text.includes("會送給 AI：你說的話、可用的組件和主題、螢幕大小。") && text.includes("會附上一張縮小的桌布"), "旁邊說送了什麼：沒有桌布分析，有一張縮小的桌布");
+check(/it saw the screen and placed 4 itself/.test(p.log().slice(mark)), "記錄裏寫了 AI 自己排了幾個");
 // another sentence: the desk as it is now goes along, each widget's box numbered
 const MOVED = JSON.parse(JSON.stringify(SEEN));
 MOVED.widgets[0].box = [40, 4, 20, 15];
@@ -406,7 +408,7 @@ const again = asked[n0].body.messages;
 check(again.length === 4 && again[2].content.includes('"box"') && picOf(again[3]) && textOf(again[3]).includes("numbered: 1 fullwidget.flipclock, 2 fullwidget.todo"),
   "再說一句：連同現在的樣子（每個組件的框，編了號）一起送", textOf(again[3]).slice(0, 200));
 pw = d.plan.widgets;
-check(inBox(pw[0], MOVED.widgets[0].box) && inBox(pw[1], MOVED.widgets[1].box) && !pw[0].moved && !pw[1].moved, "時鐘到了上面中間，待辦清單到了左上", pw.map((w) => [w.x, w.y]));
+check(inBox(pw[0], MOVED.widgets[0].box) && inBox(pw[1], MOVED.widgets[1].box), "時鐘到了上面中間，待辦清單到了左上", pw.map((w) => [w.x, w.y]));
 // screenshots off: the model could place them itself, and the page says how
 await cc.call("ai.set", { screenshots: false });
 check(await until("the hint", async () => (await shown()).includes("打開「附上截圖」"), 5000), "關掉附上截圖：旁邊說打開它，AI 就能看著桌布自己排");

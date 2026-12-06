@@ -336,14 +336,14 @@ static class DeskPlans
     };
 
     /// The plan as the AI wrote it (for the next question: "make the clock bigger"); with boxes,
-    /// where each widget is now, for a model that sees the screen.
+    /// where each widget is now (not the ninths), for a model that sees the screen.
     public static string ToJson(DeskPlan p, bool boxes = false) => JsonSerializer.Serialize(new
     {
         name = p.Name,
         theme = p.Theme,
         look = p.Look.Count > 0 ? p.Look : null,
-        widgets = p.Widgets.Select(w => new { id = w.Id, box = boxes ? w.Placed ?? w.Box : null, region = w.Region ?? "center", size = w.Size, settings = w.Settings }),
-        missing = p.Missing.Where(m => m.Made == null).Select(m => new { what = m.What, box = boxes ? m.Box : null, region = m.Region, size = m.Size }),
+        widgets = p.Widgets.Select(w => new { id = w.Id, box = boxes ? w.Placed ?? w.Box : null, region = boxes ? null : w.Region ?? "center", size = boxes ? null : w.Size, settings = w.Settings }),
+        missing = p.Missing.Where(m => m.Made == null).Select(m => new { what = m.What, box = boxes ? m.Box : null, region = boxes ? null : m.Region, size = boxes ? null : m.Size }),
         avoid = p.Avoid.Count > 0 ? p.Avoid : null,
         note = p.Note,
     }, Json.File);
@@ -365,8 +365,8 @@ static class DeskPlans
 /// edges, lined up with each other. A card that doesn't fit in its ninth goes to the nearest one
 /// that is free (one the plan doesn't use, calm on the wallpaper), never on a face or another card;
 /// only when there's no room at all is it made smaller, and as a last resort left overlapping
-/// (crowded). A card a model that saw the screen put somewhere itself (Want) stays there, unless
-/// it would be on another card or a face: then it goes to the nearest free place (moved).
+/// (crowded). A card a model that saw the screen put somewhere itself (Want) goes exactly there,
+/// only kept on the screen: that layout is the model's, and the other cards go around it.
 /// Rectangles are in DIP from the work area's top-left corner.
 static class PlanLayout
 {
@@ -391,61 +391,36 @@ static class PlanLayout
         return (Math.Round(w), Math.Round(h));
     }
 
-    /// The size of a box a model drew for a widget: within what the widget allows and, like
-    /// SizeOf, never more than half the screen across or 60% of it down; its own size when it
-    /// can't be resized.
+    /// The size of a box a model drew for a widget: within what the widget allows and the screen;
+    /// its own size when it can't be resized.
     public static (double W, double H) SizeOfBox(SizeSpec s, double w, double h, double screenW, double screenH)
     {
         if (!s.Resizable) return SizeOf(s, "m", screenW, screenH);
         w = Math.Clamp(w, s.MinWidth, Math.Max(s.MinWidth, s.MaxWidth));
         h = Math.Clamp(h, s.MinHeight, Math.Max(s.MinHeight, s.MaxHeight));
-        double maxW = Math.Max(s.MinWidth, Math.Min(screenW - 2 * Gap, screenW * 0.5)), maxH = Math.Max(s.MinHeight, Math.Min(screenH - 2 * Gap, screenH * 0.6));
-        return (Math.Round(Math.Min(w, maxW)), Math.Round(Math.Min(h, maxH)));
+        return (Math.Round(Math.Min(w, screenW)), Math.Round(Math.Min(h, screenH)));
     }
 
     /// Where each card goes. faces: no card on them (with some room around); detail: how busy each
     /// ninth of the wallpaper is (a card that has to move goes to calm ones first); avoid: ninths
-    /// with the picture's subject. crowded: how many had to be left overlapping.
+    /// with the picture's subject. crowded: how many had to be left overlapping. These are for the
+    /// cards FullWidget places; a card with a place of its own (Want) goes there as it is.
     public static List<DeskLayout.RectD> Arrange(IReadOnlyList<Card> cards, double W, double H, IReadOnlyList<DeskLayout.RectD> faces,
-        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded) => Arrange(cards, W, H, faces, detail, avoid, out crowded, out _);
-
-    /// The same; moved: the cards with a place of their own (Want) that had to go elsewhere, as
-    /// they were on another card or a face.
-    public static List<DeskLayout.RectD> Arrange(IReadOnlyList<Card> cards, double W, double H, IReadOnlyList<DeskLayout.RectD> faces,
-        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded, out List<int> moved)
+        double[]? detail, IReadOnlyCollection<int>? avoid, out int crowded)
     {
         crowded = 0;
-        moved = new List<int>();
         var blocked = faces.Select(f => Grow(f, 0.2 * Math.Max(f.W, f.H))).ToList();
         var result = new DeskLayout.RectD?[cards.Count];
         var used = new bool[9];
         foreach (var c in cards) used[c.Ninth] = true;
         var placed = new List<DeskLayout.RectD>();
-        // the places a model chose first, as it chose them (inside the screen's margin), in the
-        // plan's order; one on another card or a face goes as little away as it can
+        // the places a model chose, exactly (only kept on the screen)
         for (int i = 0; i < cards.Count; i++)
         {
             if (cards[i].Want is not { } want) continue;
-            var c = cards[i];
-            var asked = Inside(new DeskLayout.RectD(Math.Round(want.X, 1), Math.Round(want.Y, 1), want.W, want.H), W, H);
-            DeskLayout.RectD? spot = Fits(asked, placed, blocked, W, H) ? asked : null;
-            double w = asked.W, h = asked.H;
-            for (int shrink = 0; spot == null && shrink < 5; shrink++)
-            {
-                spot = Nearest(asked with { W = w, H = h }, placed, blocked, W, H);
-                if (spot != null) break;
-                double nw = Math.Max(c.MinW, w * 0.88), nh = Math.Max(c.MinH, h * 0.88);
-                if (nw >= w && nh >= h) break;
-                (w, h) = (nw, nh);
-            }
-            if (spot == null)
-            {
-                crowded++;
-                spot = asked;
-            }
-            else if (spot.Value != asked) moved.Add(i);
-            result[i] = spot;
-            placed.Add(spot.Value);
+            var r = new DeskLayout.RectD(Math.Round(Math.Clamp(want.X, 0, Math.Max(0, W - want.W)), 1), Math.Round(Math.Clamp(want.Y, 0, Math.Max(0, H - want.H)), 1), want.W, want.H);
+            result[i] = r;
+            placed.Add(r);
         }
         // the corners first (the most fixed places), then the edges, then the middle; in each, the
         // order the plan gave
@@ -537,32 +512,6 @@ static class PlanLayout
                     int dc = Math.Abs(n % 3 - c.Ninth % 3), dr = Math.Abs(n / 3 - c.Ninth / 3);
                     score += 4000 + (used[n] ? 1500 : 0) + (dc + dr) * 300 + (detail != null ? detail[n] * 600 : 0) + (avoid?.Contains(n) == true ? 900 : 0);
                 }
-                if (score >= bestScore || !Fits(r, placed, blocked, W, H)) continue;
-                best = r;
-                bestScore = score;
-            }
-        return best;
-    }
-
-    /// The free place nearest to where a card was put (the same size): beside the cards and faces
-    /// in the way, or against the screen's edges.
-    static DeskLayout.RectD? Nearest(DeskLayout.RectD want, List<DeskLayout.RectD> placed, List<DeskLayout.RectD> blocked, double W, double H)
-    {
-        double w = want.W, h = want.H;
-        var xs = new HashSet<double> { want.X, Gap, W - Gap - w };
-        var ys = new HashSet<double> { want.Y, Gap, H - Gap - h };
-        foreach (var o in placed.Concat(blocked))
-        {
-            xs.UnionWith(new[] { o.Right + Gap, o.X - Gap - w });
-            ys.UnionWith(new[] { o.Bottom + Gap, o.Y - Gap - h });
-        }
-        DeskLayout.RectD? best = null;
-        double bestScore = double.MaxValue;
-        foreach (var x in xs)
-            foreach (var y in ys)
-            {
-                var r = new DeskLayout.RectD(Math.Round(x, 1), Math.Round(y, 1), w, h);
-                double score = Math.Sqrt((r.X - want.X) * (r.X - want.X) + (r.Y - want.Y) * (r.Y - want.Y));
                 if (score >= bestScore || !Fits(r, placed, blocked, W, H)) continue;
                 best = r;
                 bestScore = score;
