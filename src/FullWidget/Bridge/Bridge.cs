@@ -228,19 +228,24 @@ sealed class WidgetBridge(App app)
         $"permission \"{permission}\" is declared but the user has not allowed it yet " +
         $"(control center → {Strings.MyWidgets} → this widget → {Strings.Allow})";
 
-    static Uri CheckUrl(WidgetWindow w, string url)
+    static Uri CheckUrl(WidgetManifest m, List<string> allowed, string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
             throw new BridgeException($"invalid url '{url}' (http/https only)");
-        if (Permissions.AllowsHost(w.Allowed, u.Host)) return u;
-        if (Permissions.AllowsHost(w.Manifest.Permissions.Where(Permissions.IsKnown), u.Host))
+        if (Permissions.AllowsHost(allowed, u.Host)) return u;
+        if (Permissions.AllowsHost(m.Permissions.Where(Permissions.IsKnown), u.Host))
             throw new BridgeException(NotAllowedYet($"network:{u.Host}"));
         throw new BridgeException($"permission denied: add \"network:{u.Host}\" to permissions in widget.json");
     }
 
-    static async Task<object> FetchAsync(WidgetWindow w, JsonElement p)
+    static Task<object> FetchAsync(WidgetWindow w, JsonElement p) => FetchAsync(w.Manifest, w.Allowed, p);
+
+    /// widget.fetch for a widget: only to the hosts it declared and the user allowed. Also for a
+    /// widget that runs without a window of its own, on the screen a desk is arranged on
+    /// (Windows/WorkshopWindow.cs), with the permissions the installed widget has.
+    public static async Task<object> FetchAsync(WidgetManifest m, List<string> allowed, JsonElement p)
     {
-        Uri uri = CheckUrl(w, Req(p, "url"));
+        Uri uri = CheckUrl(m, allowed, Req(p, "url"));
         string method = (Str(p, "method") ?? "GET").ToUpperInvariant();
         string? body = Str(p, "body");
         bool base64 = Str(p, "as") == "base64";
@@ -267,7 +272,7 @@ sealed class WidgetBridge(App app)
             int status = (int)resp.StatusCode;
             if (status is >= 300 and < 400 && resp.Headers.Location is { } loc)
             {
-                uri = CheckUrl(w, new Uri(uri, loc).ToString());
+                uri = CheckUrl(m, allowed, new Uri(uri, loc).ToString());
                 if (status == 303 || (status is 301 or 302 && method == "POST")) { method = "GET"; body = null; }
                 continue;
             }

@@ -8,14 +8,20 @@ const DAYS = ["初一", "初二", "初三", "初四", "初五", "初六", "初�
 
 const zh = widget.locale.toLowerCase().startsWith("zh");
 const hans = /^zh-(cn|sg|hans)/i.test(widget.locale);
-const lunarFmt = zh ? new Intl.DateTimeFormat(hans ? "zh-CN-u-ca-chinese" : "zh-TW-u-ca-chinese", { month: "long", day: "numeric" }) : null;
+// the lunar dates from /__fw/lunar.js (the Hong Kong Observatory's table): Intl's own Chinese
+// calendar is a day off in some years, all of the first month of 2027 and 2030
+const MONTHS = hans
+  ? ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "腊月"]
+  : ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "臘月"];
 
-/** { month: "九月", day: "廿三", text } — the 1st of a lunar month shows the month's name. */
-function lunar(d) {
-  if (!lunarFmt) return null;
-  const p = Object.fromEntries(lunarFmt.formatToParts(d).map((x) => [x.type, x.value]));
-  const day = DAYS[+p.day - 1] || p.day;
-  return { month: p.month, day, cell: +p.day === 1 ? p.month : day };
+/** { month: "九月", day: "廿三", cell } — the 1st of a lunar month shows the month's name. */
+function lunarDate(d) {
+  if (!zh) return null;
+  const l = lunar.of(d);
+  if (!l) return null;
+  const month = (l.leap ? (hans ? "闰" : "閏") : "") + MONTHS[l.month - 1];
+  const day = DAYS[l.day - 1] || String(l.day);
+  return { month, day, cell: l.day === 1 ? month : day };
 }
 
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -33,7 +39,7 @@ function render() {
   $("dnum").textContent = today.getDate();
   $("wk").textContent = new Intl.DateTimeFormat(loc, widget.theme === "type"
     ? { weekday: "long", month: "long" } : { weekday: "short", month: "long", day: "numeric" }).format(today);
-  const lu = showLunar ? lunar(today) : null;
+  const lu = showLunar ? lunarDate(today) : null;
   $("lunar").textContent = lu ? `${widget.t({ "zh-TW": "農曆", "zh-CN": "农历" })}${lu.month}${lu.day}` : "";
   $("month").textContent = widget.theme === "paper"
     ? new Intl.DateTimeFormat(loc, { year: "numeric", month: "long" }).format(first)
@@ -62,7 +68,7 @@ function render() {
       d.getMonth() !== first.getMonth() ? "out" : "",
       sameDay(d, today) ? "today" : d < today ? "past" : "",
       d.getDay() === 0 ? "sun" : ""].join(" ");
-    const l = showLunar ? lunar(d) : null;
+    const l = showLunar ? lunarDate(d) : null;
     cells.push(`<div class="${cls}"><b>${d.getDate()}</b>${l ? `<small>${l.cell}</small>` : ""}</div>`);
   }
   $("grid").innerHTML = names.join("") + cells.join("");

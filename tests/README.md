@@ -28,10 +28,14 @@ node tests/e2e/desk-ai.mjs           # 一句話排桌面：假的 AI 服務、�
 node tests/e2e/keyboard.mjs          # 控制中心用鍵盤：方向鍵在側欄、卡片、模型清單、對話框、分段按鈕裏移動焦點，輸入框的方向鍵不被搶走，三種語言
 node tests/e2e/window-place.mjs      # 控制中心和人工工坊記得自己的大小和位置：關掉再開、最大化、開着就結束程式
 node tests/e2e/automation.mjs        # 自動切換：按情境切方案、換主題、顯示和隱藏組件，切回原來的；規則頁；一瞥
-node tests/e2e/widget-place.mjs      # 組件被別的程式（或換螢幕時的 Windows）移走會自己回原位，鎖定的也是；自己拖的才算新位置
+node tests/e2e/widget-place.mjs      # 組件被別的程式（或換螢幕時的 Windows）移走會自己回原位，鎖定的也是；自己拖的才算新位置；改大了超出螢幕會移回來，「定位」也會；新組件不放在控制中心底下
+node tests/e2e/startup.mjs           # 自動切換開著、讀真的網路照樣啟動；啟動失敗時按「確定」後程式真的結束
+node tests/e2e/lunar.mjs             # 農曆（sdk/lunar.js）：和香港天文台的日期比對、1901–2100 每一天；倒數日和月曆的 2027 春節；日期欄的年份
+node tests/e2e/calculator.mjs        # 計算機：輸入法打的全形符號、不認得的字元、焦點不在輸入框時打字
 ```
 
 - e2e 要 Node 22 以上。跑的時候組件會出現在桌面上，跑完自己關掉。
+- `startup.mjs` 不用假的情境（`FULLWIDGET_TEST_FACTS`），讀這台電腦真的網路，只印網路的數量，不印名字。它還讓一個測試副本找不到 WebView2（`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 指到不存在的資料夾），桌面上會跳出一個錯誤框，測試自己按「確定」。
 - `upgrade-16.mjs` 要 1.6.0 的程式：在 `v1.6.0` 上跑 `build/publish.ps1` 會放到 `dist/FullWidget-1.6.0-win-x64`，或者用 `FW16` 指到它的 `FullWidget.exe`。
 - `preview.mjs` 會把這份原始碼編成 `2.0.0-preview.0` 放在 `.tools/qa/e2e-build`，用本機的小伺服器假裝 GitHub 的版本清單。
 - `themes.mjs` 要一份有 `themes/` 的FullWidget 市場：預設是 `market-test/`（私人的測試倉庫 hmgvibe/fullwidget-market-test），也可以把資料夾當參數傳進去。它會建置那份市場（用這份原始碼畫主題的預覽圖），在本機架起來給程式讀。移除主題的那一步會把主題資料夾丟進資源回收筒，和用戶按「移除」一樣。

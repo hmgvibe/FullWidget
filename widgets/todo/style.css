@@ -26,8 +26,9 @@ header { display: flex; justify-content: space-between; align-items: baseline; g
 .remind { padding: 0.1rem 0 0.5rem 1.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .remind .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .remind .chip { font-size: 0.78rem; padding: 3px 8px; border: 1px solid var(--w-border); }
-.remind .custom { display: flex; gap: 0.3rem; align-items: center; }
-.remind .custom input { padding: 4px 6px; font-size: 0.8rem; min-width: 0; }
+/* the date and time whole: the button goes under it when the widget is narrow */
+.remind .custom { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.remind .custom input { padding: 4px 6px; font-size: 0.8rem; flex: 1 1 auto; min-width: min(100%, 11.5rem); }
 .remind .custom input::-webkit-calendar-picker-indicator { filter: invert(var(--w-invert, 1)); opacity: 0.6; }
 .remind .custom .w-btn { font-size: 0.78rem; white-space: nowrap; }
 

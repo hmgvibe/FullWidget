@@ -91,7 +91,10 @@
     const id = "w" + ++seq;
     const base = abs(`widgets/${options.folder}/`);
     const manifest = await (await fetch(base + "widget.json")).json();
-    const html = await (await fetch(base + (manifest.entry || "index.html"))).text();
+    // the app serves the SDK's other files (places.js, lunar.js) to widgets under /__fw/: here
+    // they come from sdk/
+    const html = (await (await fetch(base + (manifest.entry || "index.html"))).text())
+      .replace(/(\bsrc\s*=\s*["'])\/__fw\//gi, (_, a) => a + abs("sdk/"));
 
     const settings = {};
     // a default may be given per language ({ "zh-TW": …, "en": … }), as the app resolves it

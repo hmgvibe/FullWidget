@@ -45,10 +45,28 @@
     "notify.cancel": () => null,
   };
 
+  // what a widget reads from the internet or the PC goes through the workshop to FullWidget, which
+  // answers as for the installed widget on the desktop (what it declared and the user allowed): the
+  // weather shows the weather here, the PC its own figures, not an empty card
+  const FROM_APP = ["net.fetch", "system.info", "system.adapters", "shell.info", "recycle.query"];
+  const asked = new Map();
+  let askN = 0;
+  const askApp = (widget, method) => (p) => new Promise((resolve, reject) => {
+    const id = ++askN;
+    asked.set(id, { resolve, reject });
+    post({ m: "call", id, widget, method, p });
+    setTimeout(() => { if (asked.delete(id)) reject(new Error("timed out")); }, 30000);
+  });
+
   window.addEventListener("message", (e) => {
     if (e.origin !== PARENT || e.source !== parent) return;
     const m = e.data || {};
     if (m.ev === "show" && m.d) show(m.d);
+    else if (m.ev === "fetched" && asked.has(m.id)) {
+      const a = asked.get(m.id);
+      asked.delete(m.id);
+      if (m.e) a.reject(new Error(m.e)); else a.resolve(m.r);
+    }
   });
 
   /** The work area as big as the frame lets it be, in the middle; handles and labels stay their size. */
@@ -132,7 +150,7 @@
     try {
       const handle = await window.FWHost.mount(frame, {
         folder: it.folder, root: location.origin + "/", locale: D.locale, theme, settings: it.settings || {},
-        size: { width: it.w, height: it.h }, storage: {}, look: it.look || {}, css: it.css || "", calls: SAMPLE,
+        size: { width: it.w, height: it.h }, storage: {}, look: it.look || {}, css: it.css || "", calls: { ...SAMPLE, ...Object.fromEntries(FROM_APP.map((x) => [x, askApp(it.folder, x)])) },
       });
       if (n !== c.n) return;
       c.handle = handle;

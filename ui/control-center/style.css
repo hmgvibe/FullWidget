@@ -290,6 +290,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .hotkey.rec .wait { color: var(--accent); font-size: 13px; animation: hk-blink 1.1s ease-in-out infinite; }
 @keyframes hk-blink { 50% { opacity: 0.45; } }
 .hotkey.bad .keys { border-color: rgba(255, 181, 71, 0.5); }
+.color .field.bad { border-color: rgba(255, 181, 71, 0.6); color: var(--warn); }
 .hk-note { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .hk-note.warn { color: var(--warn); }
 .empty .row-btns { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }

@@ -26,7 +26,7 @@
     </div>
     <span></span>
     <div class="when">
-      <input class="w-input" id="f-date" type="date">
+      <input class="w-input" id="f-date" type="date" min="1000-01-01" max="9999-12-31">
       <div class="lunar" id="f-lunar" hidden>
         <select class="w-input" id="f-ly"></select>
         <select class="w-input" id="f-lm"></select>
@@ -38,6 +38,7 @@
       <button class="w-btn is-primary" type="submit" id="save"></button>
     </div>
   </form>
+  <script src="/__fw/lunar.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

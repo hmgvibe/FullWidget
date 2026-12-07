@@ -10,8 +10,9 @@ const ROOT = location.origin + "/";
 const FITS = { fill: "cover", fit: "contain", stretch: "100% 100%", center: "auto", tile: "auto", span: "cover" };
 let shown = 0;
 
-// what widgets ask the app for, answered with calm made-up figures: a preview isn't this PC, and
-// nothing here reaches it (the network, notifications and the like stay unanswered)
+// what widgets ask the app for, answered with calm made-up figures; what they read from the internet
+// or the PC (FROM_APP) is asked of FullWidget, which answers as for the installed widget on the
+// desktop, so the weather isn't an empty card. Not for a picture: there it stays unanswered.
 const GB = 1024 ** 3;
 const SYSTEM = {
   cpu: { usage: 18.4, cores: 12 },
@@ -35,6 +36,18 @@ const SAMPLE = {
   "notify.show": () => null,
   "notify.cancel": () => null,
 };
+
+const FROM_APP = ["net.fetch", "system.info", "system.adapters", "shell.info", "recycle.query"];
+const asked = new Map();
+let askN = 0;
+const askApp = (widget, method) => (p) => new Promise((resolve, reject) => {
+  if (!host) return reject(new Error("not available"));
+  const n = ++askN;
+  asked.set(n, { resolve, reject });
+  host.postMessage({ m: "call", n, widget, method, p });
+  setTimeout(() => { if (asked.delete(n)) reject(new Error("timed out")); }, 30000);
+});
+const callsFor = (widget) => ({ ...SAMPLE, ...Object.fromEntries(FROM_APP.map((x) => [x, askApp(widget, x)])) });
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -121,7 +134,7 @@ async function show(d) {
     try {
       await window.FWHost.mount(frame, {
         folder: it.folder, root: ROOT, locale: d.locale, theme: it.theme, settings: it.settings || {},
-        size: { width: it.w, height: it.h }, storage: {}, look: it.look || {}, css: it.css || "", calls: SAMPLE,
+        size: { width: it.w, height: it.h }, storage: {}, look: it.look || {}, css: it.css || "", calls: callsFor(it.folder),
       });
     } catch (e) {
       console.warn("desk: " + it.folder + ": " + e.message);
@@ -154,6 +167,11 @@ if (host) {
     const m = e.data || {};
     if (m.ev === "show") show(m.d);
     else if (m.ev === "busy" || m.ev === "problem") said(m.ev, m.d);
+    else if (m.ev === "called" && asked.has(m.n)) {
+      const a = asked.get(m.n);
+      asked.delete(m.n);
+      if (m.e) a.reject(new Error(m.e)); else a.resolve(m.r);
+    }
   });
   host.postMessage({ m: "ready" });
   document.addEventListener("keydown", (e) => {

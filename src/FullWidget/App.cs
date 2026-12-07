@@ -45,6 +45,8 @@ sealed partial class App : ApplicationContext
     /// The --data-dir this copy was started with, if any.
     public string? DataDirArg => dataDirArg;
     bool exiting;
+    /// FullWidget is closing: its windows go one after another.
+    public bool Exiting => exiting;
 
     public App(string pipeName, string? dataDirArg, string? startupCommand)
     {
@@ -211,19 +213,19 @@ sealed partial class App : ApplicationContext
             else if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
             else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
             Themes.Load();
-            WatchThemes();
-            Packages.CleanStaging();
-            AutoStart.Repair();
+            Part(Strings.PartThemes, WatchThemes);
+            Part(null, Packages.CleanStaging);
+            Part(Strings.PartAutoStart, AutoStart.Repair);
             Catalog.Scan();
             // Test profiles (--data-dir) never claim the file type for themselves, and a preview
             // only when the user turns it on there (Shell/FileAssociation.cs).
-            if (Config.Data.FileAssociation && dataDirArg == null && !Channel.IsPreview) FileAssociation.Register(null, takeOver: false);
+            if (Config.Data.FileAssociation && dataDirArg == null && !Channel.IsPreview) Part(Strings.PartFileType, () => FileAssociation.Register(null, takeOver: false));
 
             try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
             catch (WebView2RuntimeNotFoundException)
             {
-                MessageBox.Show(Strings.NoWebView2, Strings.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                ExitThread();
+                Log.Error("Startup failed: no WebView2 runtime");
+                GiveUp(Strings.NoWebView2);
                 return;
             }
 
@@ -252,27 +254,53 @@ sealed partial class App : ApplicationContext
             }
             // a preview's first start next to a stable FullWidget: ask whether to copy its settings
             if (OfferCopyFromStable) Post(() => OpenControlCenter(page: "settings"));
-            foreach (var inst in Config.Data.Instances.ToList()) Open(inst);
+            foreach (var inst in Config.Data.Instances.ToList()) Part(null, () => Open(inst), $"widget {inst.Id} ({inst.Widget})");
             Log.Info($"Started with {windows.Count} widget(s)");
-            Keys = new Hotkeys(RunShortcut);
-            ApplyKeys();
-            StartAutomation();
+            Part(Strings.PartShortcuts, () => { Keys = new Hotkeys(RunShortcut); ApplyKeys(); });
+            if (!Part(Strings.PartAutomation, StartAutomation)) autoTimer.Stop();
 
-            if (Config.Data.DeveloperMode) StartHotReload();
+            if (Config.Data.DeveloperMode) Part(Strings.PartHotReload, StartHotReload);
 
             Trim.Soon();
 
-            Updater.Start();
-            Market.Start();
-            if (!string.IsNullOrEmpty(startupCommand)) Execute(startupCommand);
+            Part(Strings.PartUpdates, Updater.Start);
+            Part(Strings.PartMarket, Market.Start);
+            if (!string.IsNullOrEmpty(startupCommand)) Part(null, () => Execute(startupCommand), "the start-up command");
+            if (partsFailed.Count > 0) tray.Balloon(Strings.PartsFailed(string.Join(Strings.ListSep, partsFailed)));
         }
         catch (Exception ex)
         {
             Log.Error("Startup failed", ex);
-            MessageBox.Show(string.Format(Strings.StartFailed, ex.Message), Strings.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            ExitThread();
+            GiveUp(string.Format(Strings.StartFailed, ex.Message));
         }
     }
+
+    readonly List<string> partsFailed = new();
+
+    /// Starts a part FullWidget can do without: when it fails, that's written to the log, the
+    /// user is told which part (named: null for housekeeping they wouldn't know of) and the rest
+    /// starts anyway. False when it failed.
+    bool Part(string? name, Action start, string? what = null)
+    {
+        try { start(); return true; }
+        catch (Exception ex)
+        {
+            Log.Error($"Startup: {what ?? name ?? start.Method.Name} failed", ex);
+            if (name != null && !partsFailed.Contains(name)) partsFailed.Add(name);
+            return false;
+        }
+    }
+
+    /// FullWidget can't start: says why and ends. From a message of its own, after the message
+    /// loop is running: start-up runs partly before the loop starts (where ending the thread is
+    /// lost) and partly inside WebView2's callback, whose own loop can swallow the quit message,
+    /// which left a process with no windows that never ended. The quit is backed by
+    /// ExitThreadCore's watchdog in any case.
+    void GiveUp(string message) => Post(() =>
+    {
+        MessageBox.Show(message, Strings.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ExitThread();
+    });
 
     void CreateDefaultLayout()
     {
@@ -1174,7 +1202,9 @@ sealed partial class App : ApplicationContext
     /// `from`: what to show as its source instead of the file name (e.g. "from the FullWidget market").
     public void OpenPackage(string file, string? from = null)
     {
-        OpenControlCenter(page: "add");
+        // from the market: the control center stays on its page, where the user goes on (or back,
+        // after a cancel)
+        OpenControlCenter(page: from == null ? "add" : null);
         try
         {
             var p = Packages.Open(file);
@@ -1326,13 +1356,38 @@ sealed partial class App : ApplicationContext
             return Rectangle.Inflate(new Rectangle(i.X, i.Y, (int)(i.Width * s), (int)(i.Height * s)), gap, gap);
         }).ToList();
 
-        for (int x = wa.Right - gap - w; x >= wa.Left + gap; x -= step)
-            for (int y = wa.Top + gap; y + h <= wa.Bottom - gap; y += step)
+        // FullWidget's own windows open now (the control center the widget was added from, a
+        // workshop): a widget put under one wouldn't be seen, nor its own setup if it shows one
+        // (when they leave no such spot, the one they cover least)
+        var ours = new Form?[] { controlCenter, workshop, handshop }
+            .Where(f => f is { IsDisposed: false, Visible: true, WindowState: not FormWindowState.Minimized })
+            .Select(f => f!.Bounds).ToList();
+        Point? best = null;
+        long least = long.MaxValue;
+        for (int x = wa.Right - gap - w; x >= wa.Left + gap && least > 0; x -= step)
+            for (int y = wa.Top + gap; y + h <= wa.Bottom - gap && least > 0; y += step)
             {
                 var r = new Rectangle(x, y, w, h);
-                if (!taken.Any(t => t.IntersectsWith(r))) return r.Location;
+                if (taken.Any(t => t.IntersectsWith(r))) continue;
+                long covered = ours.Sum(o => { var i = Rectangle.Intersect(o, r); return (long)i.Width * i.Height; });
+                if (covered < least) { least = covered; best = r.Location; }
             }
-        return new Point(wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2);
+        return best ?? new Point(wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2);
+    }
+
+    /// Moves a widget that sticks out of its monitor's work area back inside it, as little as
+    /// that takes (after it was made bigger in the control center, or asked to show where it is).
+    /// One whose monitor is missing stays where it is.
+    public void KeepOnScreen(WidgetWindow w)
+    {
+        if (w.Away != null) return;
+        var card = w.CardRect();
+        var wa = Screen.FromRectangle(card).WorkingArea;
+        int x = Math.Max(wa.Left, Math.Min(card.X, wa.Right - card.Width));
+        int y = Math.Max(wa.Top, Math.Min(card.Y, wa.Bottom - card.Height));
+        if (x == card.X && y == card.Y) return;
+        Log.Info($"Instance {w.Cfg.Id}: moved into the screen, ({card.X},{card.Y}) → ({x},{y})");
+        w.MoveCardTo(x, y);
     }
 
     /// Whether a card at (x, y) of this size would be usefully visible on some monitor now.
@@ -1431,6 +1486,8 @@ sealed partial class App : ApplicationContext
         windows.GetValueOrDefault(idOrWidget) ?? Windows.FirstOrDefault(w => w.Manifest.Id == idOrWidget);
 
     /// Commands from `FullWidget.exe --cmd "..."`; several may be joined with ';'.
+    static int[] Rect(Rectangle r) => new[] { r.X, r.Y, r.Width, r.Height };
+
     void Execute(string line)
     {
         // A file path may contain spaces and ';', so "install" takes the whole rest of the line.
@@ -1475,7 +1532,11 @@ sealed partial class App : ApplicationContext
             switch (a[0])
             {
                 case "activate": tray.Balloon(Strings.AlreadyRunning); break;
-                case "exit": ExitThread(); break;
+                case "exit":
+                    // asked again while already exiting: something is holding it up, end now
+                    if (exiting) { Log.Warn("Exit asked again while exiting: ending the process"); Environment.Exit(0); }
+                    ExitThread();
+                    break;
                 case "add": AddWidget(Catalog.Find(Arg(1)) ?? throw new ArgumentException($"widget '{Arg(1)}' not installed")); break;
                 case "remove": Remove(Target().Cfg); break;
                 case "control": OpenControlCenter(a.Length > 1 ? Target().Cfg.Id : null); break;
@@ -1543,7 +1604,15 @@ sealed partial class App : ApplicationContext
                         shown = Native.Win32.IsWindowVisible(w.Handle),
                         topmost = (Native.Win32.GetWindowLongPtr(w.Handle, Native.Win32.GWL_EXSTYLE).ToInt64() & Native.Win32.WS_EX_TOPMOST) != 0,
                         ruleHidden = w.RuleHidden,
+                        cardRect = Rect(w.CardRect()),
+                        workArea = Rect(Screen.FromRectangle(w.CardRect()).WorkingArea),
                     }), Json.Web));
+                    break;
+                case "dump-control": // for testing: where the control center is, if it's open
+                    File.WriteAllText(Arg(1), System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        bounds = controlCenter is { IsDisposed: false, Visible: true } cc ? Rect(cc.Bounds) : null,
+                    }, Json.Web));
                     break;
                 case "rescan": RescanWidgets(); break;
                 case "reload": Target().Reload(); break;
@@ -1593,6 +1662,16 @@ sealed partial class App : ApplicationContext
         if (exiting) return;
         exiting = true;
         Log.Info("Exiting");
+        // A watchdog: the process ends once the message loop does, a moment from now. If the quit
+        // gets lost (a loop of someone else's swallowing it), nothing would end it and the next
+        // start would only hand its "activate" to a copy with no windows. A background thread
+        // doesn't keep the process alive, so on a normal exit it simply goes with it.
+        new Thread(() =>
+        {
+            Thread.Sleep(10_000);
+            Log.Warn("Still running 10 s after exiting: ending the process");
+            Environment.Exit(0);
+        }) { IsBackground = true, Name = "exit watchdog" }.Start();
         marginWatch.Stop();
         fullscreenWatch.Stop();
         autoTimer.Stop();

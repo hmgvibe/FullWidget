@@ -33,7 +33,9 @@ static class Backdrop
 
     public static void Delete(string instanceId)
     {
-        try { File.Delete(FileOf(instanceId)); } catch (Exception ex) { Log.Warn($"Snapshot card: could not delete the picture of {instanceId}: {ex.Message}"); }
+        var f = FileOf(instanceId);
+        if (!File.Exists(f)) return; // never had one (File.Delete throws when the folder isn't there either)
+        try { File.Delete(f); } catch (Exception ex) { Log.Warn($"Snapshot card: could not delete the picture of {instanceId}: {ex.Message}"); }
     }
 
     /// Takes the pictures behind these window rectangles (physical pixels). Called on the UI thread.

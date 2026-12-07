@@ -125,11 +125,14 @@ function renderEditor() {
   if (E.draft !== d.id || !$("code-ta")) {
     clearTimeout(E.writeTimer); clearTimeout(E.commitTimer);
     Object.assign(E, { draft: d.id, files: {}, open: null, current: d.current, dirty: new Map(), busy: null, loading: null, saved: false });
+    UNDO.clear();
     box.innerHTML = `<div class="ftabs" id="ftabs" role="tablist"></div>
       <div class="editor"><pre class="gutter" id="gutter" aria-hidden="true"></pre>
         <div class="ed"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code-ta" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="${esc(t("程式碼"))}"></textarea></div></div>
       <div class="ed-status" id="ed-status"></div>`;
     const ta = $("code-ta");
+    ta.addEventListener("beforeinput", onBeforeInput);
+    ta.addEventListener("compositionstart", () => beforeChange(ta, "ime"));
     ta.addEventListener("input", onType);
     ta.addEventListener("scroll", syncScroll);
     ta.addEventListener("keydown", onEditorKey);
@@ -151,7 +154,8 @@ function loadFiles(first) {
     if (E.draft !== id) return;
     E.current = r.current;
     const entry = S.draft.widget ? S.draft.widget.entry : "index.html";
-    for (const [p, text] of Object.entries(r.files)) if (!E.dirty.has(p)) E.files[p] = text;
+    // changed in the folder meanwhile: that file's undo steps no longer fit it
+    for (const [p, text] of Object.entries(r.files)) if (!E.dirty.has(p)) { if (E.files[p] !== text) UNDO.delete(p); E.files[p] = text; }
     for (const p of Object.keys(E.files)) if (!(p in r.files) && !E.dirty.has(p)) delete E.files[p];
     if (!E.open || !(E.open in E.files)) E.open = fileOrder(Object.keys(E.files), entry)[0] || null;
     const ta = $("code-ta");
@@ -212,6 +216,7 @@ function onType() {
   if (!E.open) return;
   E.files[E.open] = ta.value;
   E.dirty.set(E.open, ta.value);
+  afterChange(ta);
   E.saved = false;
   paint();
   renderFileTabs();
@@ -282,18 +287,24 @@ function renderEdStatus() {
 function onEditorKey(e) {
   const ta = e.target;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); commitNow(true); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+    e.preventDefault();
+    undoStep(ta, e.key.toLowerCase() === "y" || e.shiftKey);
+    return;
+  }
   const v = ta.value, s = ta.selectionStart, en = ta.selectionEnd;
   if (e.key === "Tab") {
     e.preventDefault();
     const ls = v.lastIndexOf("\n", s - 1) + 1;
-    if (s === en && !e.shiftKey) { document.execCommand("insertText", false, "  "); return; }
+    if (s === en && !e.shiftKey) { insert("  "); return; }
     // the lines the selection touches, one step in or out
     const le = v.indexOf("\n", en - (en > s && v[en - 1] === "\n" ? 1 : 0));
     const end = le < 0 ? v.length : le;
     const block = v.slice(ls, end);
     const next = block.split("\n").map((l) => e.shiftKey ? l.replace(/^ {1,2}|^\t/, "") : "  " + l).join("\n");
+    beforeChange(ta, "cmd");
     ta.setSelectionRange(ls, end);
-    document.execCommand("insertText", false, next);
+    insert(next, false);
     ta.setSelectionRange(ls, ls + next.length);
     return;
   }
@@ -305,11 +316,83 @@ function onEditorKey(e) {
     const closes = /^\s*([}\])]|<\/)/.test(v.slice(en));
     e.preventDefault();
     if (opens && closes) {
-      document.execCommand("insertText", false, "\n" + indent + "  " + "\n" + indent);
+      insert("\n" + indent + "  " + "\n" + indent);
       const at = s + 1 + indent.length + 2;
       ta.setSelectionRange(at, at);
-    } else document.execCommand("insertText", false, "\n" + indent + (opens ? "  " : ""));
+      afterChange(ta);
+    } else insert("\n" + indent + (opens ? "  " : ""));
   }
+}
+
+/** Typed for the user (an indent, a new line): a step of its own (step: false when the caller
+ *  took it already). */
+function insert(text, step = true) {
+  const ta = $("code-ta");
+  if (step) beforeChange(ta, "cmd");
+  E.inserting = true;
+  try { document.execCommand("insertText", false, text); } finally { E.inserting = false; }
+}
+
+// ── undo ──
+// The colours behind the text are drawn again at every key, and Chromium ends its typing step at
+// any change to the page: its own Ctrl+Z took back one character at a time. So the editor keeps
+// its own steps, per file: a run of typing is one, a run of deleting another, the spaces and new
+// lines between words one more; a pause, a click elsewhere in the text or an indent starts anew.
+
+const UNDO = new Map(); // path → { back: [], fwd: [], kind, at, end }
+
+function undoOf(path) {
+  let u = UNDO.get(path);
+  if (!u) UNDO.set(path, (u = { back: [], fwd: [], kind: "", at: 0, end: -1 }));
+  return u;
+}
+
+/** Before a change: what's there now is a step back, unless the change carries on the one before. */
+function beforeChange(ta, kind) {
+  if (!E.open || !ta) return;
+  const u = undoOf(E.open), now = Date.now();
+  const goesOn = kind !== "cmd" && kind === u.kind && now - u.at < 2000
+    && ta.selectionStart === ta.selectionEnd && ta.selectionEnd === u.end;
+  if (!goesOn) {
+    u.back.push({ value: ta.value, s: ta.selectionStart, e: ta.selectionEnd });
+    if (u.back.length > 300) u.back.shift();
+  }
+  u.fwd = [];
+  u.kind = kind;
+  u.at = now;
+}
+
+/** After a change: where the typing goes on from. */
+function afterChange(ta) {
+  const u = E.open && UNDO.get(E.open);
+  if (u) { u.end = ta.selectionEnd; u.at = Date.now(); }
+}
+
+function onBeforeInput(e) {
+  const ta = e.target;
+  if (e.inputType === "historyUndo" || e.inputType === "historyRedo") { e.preventDefault(); undoStep(ta, e.inputType === "historyRedo"); return; }
+  // a step already (insert), or the input method's, taken when it started
+  if (E.inserting || e.inputType === "insertCompositionText") return;
+  const kind = e.inputType.startsWith("delete") ? "delete"
+    : /^\s+$/.test(e.data || "") || e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" ? "space"
+    : e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop" ? "cmd" : "type";
+  beforeChange(ta, kind);
+}
+
+/** One step back, or forward again. */
+function undoStep(ta, forward) {
+  if (!E.open) return;
+  const u = undoOf(E.open);
+  const from = forward ? u.fwd : u.back, to = forward ? u.back : u.fwd;
+  const s = from.pop();
+  if (!s) return;
+  to.push({ value: ta.value, s: ta.selectionStart, e: ta.selectionEnd });
+  ta.value = s.value;
+  ta.setSelectionRange(s.s, s.e);
+  u.kind = "";
+  u.end = -1;
+  onType();
+  renderEdStatus();
 }
 
 // ── highlighting: a few colours, enough to read by ──
@@ -636,6 +719,11 @@ window.addEventListener("message", (e) => {
       break;
     }
     case "remove": removeCard(m.key); break;
+    case "call": // a widget on the stage reading something (as the installed widget may)
+      call("ws.stageCall", { widget: String(m.widget || ""), m: String(m.method || ""), req: m.p || {} })
+        .then((r) => f.contentWindow.postMessage({ ev: "fetched", id: m.id, r }, STAGE),
+          (err) => f.contentWindow.postMessage({ ev: "fetched", id: m.id, e: err.message || String(err) }, STAGE));
+      break;
   }
 });
 

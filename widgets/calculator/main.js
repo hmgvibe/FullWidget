@@ -8,8 +8,13 @@ let justDone = false; // the last key was "=": typing a digit starts afresh
 // ── a small parser: + − × ÷, parentheses, unary minus, postfix %; no eval() ──
 class CalcError extends Error {}
 
+/** What a Chinese or Japanese input method types in full width (（２＋３）＊４, 。) as the plain
+ *  characters; one for one, so a caret stays where it was. */
+const halfWidth = (s) => s.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+  .replace(/[。｡]/g, ".").replace(/　/g, " ");
+
 function tokenize(src) {
-  const s = src.replace(/×/g, "*").replace(/[÷/]/g, "/").replace(/[−–—]/g, "-").replace(/，|,/g, "").replace(/\s+/g, "");
+  const s = halfWidth(src.normalize("NFKC")).replace(/×/g, "*").replace(/[÷/]/g, "/").replace(/[−–—]/g, "-").replace(/，|,/g, "").replace(/\s+/g, "");
   const out = [];
   for (let i = 0; i < s.length;) {
     const c = s[i];
@@ -121,7 +126,9 @@ function equals() {
     renderHistory();
     $("expr").animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
   } catch (e) {
+    const odd = /^char (.+)$/.exec(e.message)?.[1];
     $("result").textContent = e.message === "÷0" ? t({ "zh-TW": "不能除以 0", "zh-CN": "不能除以 0", en: "Can't divide by 0" })
+      : odd ? t({ "zh-TW": `不認得「${odd}」`, "zh-CN": `不认得“${odd}”`, en: `Can't use "${odd}"` })
       : t({ "zh-TW": "算式不完整", "zh-CN": "算式不完整", en: "Incomplete sum" });
     $("expr").classList.add("bad");
   }
@@ -148,9 +155,10 @@ $("keys").addEventListener("click", (e) => {
   press(k === "−" ? "−" : k);
 });
 // what the keyboard types (* / -) is shown as the keypad's signs; same length, so the caret stays put
-$("expr").addEventListener("input", () => {
+$("expr").addEventListener("input", (e) => {
   const box = $("expr");
-  const shown = box.value.replace(/\*/g, "×").replace(/\//g, "÷").replace(/(?<=[\d)%.])-|^-(?=$)/g, "−");
+  if (e.isComposing) { preview(); return; } // an input method is still at work: leave its text alone
+  const shown = halfWidth(box.value).replace(/\*/g, "×").replace(/\//g, "÷").replace(/(?<=[\d)%.])-|^-(?=$)/g, "−");
   if (shown !== box.value) {
     const at = box.selectionStart;
     box.value = shown;
@@ -164,6 +172,22 @@ $("expr").addEventListener("keydown", (e) => {
   else if (e.key === "Escape") { e.preventDefault(); press("C"); }
   else if (justDone && /^[0-9.(]$/.test(e.key)) { $("expr").value = ""; justDone = false; }
   else justDone = false;
+});
+// the input method's last "input" comes before it's done: tidy up once it is
+$("expr").addEventListener("compositionend", () => $("expr").dispatchEvent(new Event("input")));
+// Typing works wherever the focus is in the widget (after a click on the history or a key, say):
+// the keys go to the box. Moving the focus during keydown lets the character land there.
+document.addEventListener("keydown", (e) => {
+  const box = $("expr");
+  if (e.target === box || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "=") { e.preventDefault(); equals(); }
+  else if (e.key === "Escape") { e.preventDefault(); press("C"); }
+  else if (e.key === "Backspace") { e.preventDefault(); press("⌫"); }
+  else if (e.key.length === 1 && e.key !== " " || e.key === "Process") {
+    if (justDone && /^[0-9.(]$/.test(e.key)) { box.value = ""; justDone = false; }
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
 });
 $("history").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-v]");

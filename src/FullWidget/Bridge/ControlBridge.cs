@@ -232,9 +232,9 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "instance.layer": app.SetLayer(Win(), Req(p, "layer")); break;
             case "instance.locked": app.SetLocked(Win(), On()); break;
             case "instance.clickThrough": app.SetClickThrough(Win(), On()); break;
-            case "instance.size": Win().SetSizeDip(Num(p, "width") ?? Inst().Width, Num(p, "height") ?? Inst().Height); break;
+            case "instance.size": Win().SetSizeDip(Num(p, "width") ?? Inst().Width, Num(p, "height") ?? Inst().Height); app.KeepOnScreen(Win()); break;
             case "instance.reload": Win().Reload(); break;
-            case "instance.identify": Win().Identify(); break;
+            case "instance.identify": app.KeepOnScreen(Win()); Win().Identify(); break;
             case "instance.backdrop": app.RefreshBackdrops(new[] { Win() }); break;
             case "instance.devtools": Win().OpenDevTools(); break;
             case "instance.remove": app.Remove(Inst()); break;

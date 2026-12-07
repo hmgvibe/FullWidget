@@ -747,4 +747,29 @@ sealed partial class App
         try { File.Delete(Path.Combine(Paths.WallpapersDir, wp.File)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Wallpaper {wp.File} left behind ({ex.Message})"); }
     }
+    /// A widget running in a preview of a desk (over the screen, or on the screen a desk is
+    /// arranged on in the workshop), asking for what it shows: answered as for the installed
+    /// widget on the desktop, with what it declared and the user allowed, so the weather shows the
+    /// weather there too and not an empty card. Only what reads; nothing that does something.
+    public async Task<object?> PreviewCallAsync(string widgetId, string method, JsonElement req)
+    {
+        var m = Catalog.Find(widgetId) ?? throw new BridgeException("not installed");
+        var allowed = Permissions.Allowed(Config.Data, m);
+        void Need(string perm) { if (!Permissions.Has(allowed, perm)) throw new BridgeException($"permission \"{perm}\" not allowed"); }
+        string Arg(string k) => req.ValueKind == JsonValueKind.Object && req.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : throw new BridgeException($"missing {k}");
+        switch (method)
+        {
+            case "net.fetch": return await WidgetBridge.FetchAsync(m, allowed, req);
+            case "system.info": Need("system"); return Providers.SystemInfo.Info();
+            case "system.adapters": Need("system"); return Providers.SystemInfo.Adapters();
+            case "shell.info":
+                Need("shell.launch");
+                int size = req.ValueKind == JsonValueKind.Object && req.TryGetProperty("size", out var sz) && sz.TryGetInt32(out var n) && n > 0 ? n : 64;
+                return Launcher.Info(Arg("path"), size);
+            case "recycle.query":
+                if (!m.Builtin) throw new BridgeException("only built-in widgets");
+                return await PowerActions.RecycleBinAsync();
+            default: throw new BridgeException("not available in a preview");
+        }
+    }
 }

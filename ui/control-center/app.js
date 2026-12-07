@@ -193,7 +193,7 @@ function control(f, value, scope) {
     case "number":
       return `<input class="field short" type="number" value="${esc(value ?? "")}" ${f.min != null ? `min="${f.min}"` : ""} ${f.max != null ? `max="${f.max}"` : ""} ${f.step != null ? `step="${f.step}"` : ""} ${a}>`;
     case "date":
-      return `<input class="field" type="date" value="${esc(value || "")}" ${a}>`;
+      return `<input class="field" type="date" min="1000-01-01" max="9999-12-31" value="${esc(value || "")}" ${a}>`; // both: a four-digit year, and typing 20240229 goes on to the month
     case "folder":
       return `<div class="folder"><span class="folder-path${value ? "" : " none"}" title="${esc(value || "")}">${esc(value ? shortPath(value) : t("還沒選擇資料夾"))}</span>
         <button class="btn small" data-action="pickFolder" data-k="${esc(f.key)}">${t("選擇…")}</button></div>`;
@@ -564,7 +564,7 @@ function editor(i, name) {
       <div class="ed-title"><h2>${esc(name)}</h2>
         <div class="meta">${layerName(i.layer)} · ${esc(instThemeName(i))}</div></div>
       <div class="ed-actions">
-        <button class="btn" data-action="identify" title="${esc(t("讓它在桌面上閃兩下"))}">${t("定位")}</button>
+        <button class="btn" data-action="identify" title="${esc(t("讓它在桌面上閃兩下；在螢幕外的會移回來"))}">${t("定位")}</button>
         <button class="btn quiet" data-action="reload">${t("重新載入")}</button>
         <button class="btn quiet" data-action="duplicate">${t("複製一份")}</button>
         <button class="btn quiet" data-action="aiEdit" title="${esc(t(i.builtin ? "在 AI 工坊裏複製一份來改" : "在 AI 工坊裏改它"))}">${t("用 AI 改")}</button>
@@ -607,10 +607,10 @@ function tabBehavior(i) {
     ${row("層級", layer[2], seg(LAYERS.map((x) => [x[0], x[1]]), i.layer, at("inst", "layer")), { key: "layer" })}
     ${row("鎖定位置", "鎖定後不能拖動或縮放。排列模式下會暫時解鎖。", control({ key: "locked", type: "toggle", label: "鎖定位置" }, i.locked, "inst"), { key: "locked" })}
     ${row("滑鼠穿透", "點擊會穿過組件落到後面。要關閉，回到這裏或用托盤選單。", control({ key: "clickThrough", type: "toggle", label: "滑鼠穿透" }, i.clickThrough, "inst"), { key: "ct" })}
-    ${row("尺寸", t("寬 {w1}–{w2}，高 {h1}–{h2}。也可以在桌面上拖右下角。", { w1: round(s.minWidth), w2: round(s.maxWidth), h1: round(s.minHeight), h2: round(s.maxHeight) }),
+    ${row("尺寸", t("按 100% 縮放計，寬 {w1}–{w2}，高 {h1}–{h2}；放不下時會移回螢幕內。也可以在桌面上拖右下角。", { w1: round(s.minWidth), w2: round(s.maxWidth), h1: round(s.minHeight), h2: round(s.maxHeight) }),
       `${control({ key: "width", type: "number", min: s.minWidth, max: s.maxWidth, step: 1 }, round(i.width), "size")}<span class="num" style="color:var(--faint)">×</span>
        ${control({ key: "height", type: "number", min: s.minHeight, max: s.maxHeight, step: 1 }, round(i.height), "size")}`, { key: "size" })}
-    ${row("位置", "直接在桌面上拖動組件來移動。", `<span class="num" style="color:var(--muted)">X ${i.x} · Y ${i.y}</span>`, { key: "pos" })}
+    ${row("位置", "螢幕上的像素位置。直接在桌面上拖動組件來移動。", `<span class="num" style="color:var(--muted)">X ${i.x} · Y ${i.y}</span>`, { key: "pos" })}
     ${row("識別碼", "命令行和組件保存的資料用這個名字。", `<span class="num" style="color:var(--muted);user-select:text">${i.id}</span>`, { key: "id" })}
     ${S.developer ? `<div class="group-title">${t("開發者")}</div>
       ${row("開發者工具", "查看這個組件的頁面、日誌和錯誤。也可以在組件上按 F12。", `<button class="btn small" data-action="devtools">${t("打開")}</button>`, { key: "devtools" })}
@@ -1266,7 +1266,7 @@ function pageSettings() {
         ${S.autostartBlocked
           ? row("開機自動啟動", "已在 Windows 的「啟動」設定裏關掉，要到那裏打開。", `<button class="btn small" data-action="startupSettings">${t("打開設定")}</button>`, { key: "auto" })
           : row("開機自動啟動", "登入 Windows 後自動打開 FullWidget。", control({ key: "autostart", type: "toggle", label: "開機自動啟動" }, S.autostart, "app"), { key: "auto" })}
-        ${S.store ? "" : row("雙擊 .fwz 安裝", "讓 Windows 用 FullWidget 打開下載的組件檔案。", control({ key: "fileAssociation", type: "toggle", label: "雙擊 .fwz 安裝" }, S.fileAssociation, "app"), { key: "assoc" })}`],
+        ${S.store ? "" : row("雙擊 .fwz 安裝", S.preview && !S.fileAssociation ? "讓 Windows 用 FullWidget 打開下載的組件檔案。預覽版不會自己接手，正式版在用的話照舊由它打開；打開這個開關就改由預覽版打開。" : "讓 Windows 用 FullWidget 打開下載的組件檔案。", control({ key: "fileAssociation", type: "toggle", label: "雙擊 .fwz 安裝" }, S.fileAssociation, "app"), { key: "assoc" })}`],
     ["desktop", "桌面", `
         ${row("隱藏全部組件", "暫時收起所有組件；它們會停止更新，不佔用處理器。", control({ key: "hideAll", type: "toggle", label: "隱藏全部組件" }, S.hideAll, "app"), { key: "hide" })}
         ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn small" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn small" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
@@ -1915,8 +1915,14 @@ document.addEventListener("input", (e) => {
     return laterCommit(el, 80, el.dataset.scope, el.dataset.k, el.value);
   }
   if (el.dataset.act === "hex") {
-    const v = el.value.startsWith("#") ? el.value : "#" + el.value;
-    if (/^#[0-9a-f]{6}$/i.test(v)) {
+    let v = el.value.trim();
+    if (!v.startsWith("#")) v = "#" + v;
+    if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + [...v.slice(1)].map((c) => c + c).join(""); // #f00 → #ff0000
+    const ok = /^#[0-9a-f]{6}$/i.test(v);
+    // one it can't read is marked, not just left unused
+    el.classList.toggle("bad", !ok && el.value.trim() !== "");
+    el.title = ok ? "" : t("顏色寫成 #RRGGBB 或 #RGB，例如 #ff8800");
+    if (ok) {
       el.closest(".color").querySelector("i").style.background = v;
       laterCommit(el, 300, el.dataset.scope, el.dataset.k, v.toLowerCase());
     }

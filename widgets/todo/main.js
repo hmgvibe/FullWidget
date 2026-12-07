@@ -65,7 +65,7 @@ function remindPanel(x) {
   return `<div class="remind" data-for="${x.id}">
     <div class="chips">${chips}</div>
     <div class="custom">
-      <input class="w-input" type="datetime-local" data-act="custom" value="${x.remind ? localValue(x.remind) : ""}" data-no-drag>
+      <input class="w-input" type="datetime-local" min="1000-01-01T00:00" max="9999-12-31T23:59" data-act="custom" value="${x.remind ? localValue(x.remind) : ""}" data-no-drag>
       ${x.remind ? `<button class="w-btn" data-act="unset" data-no-drag>${t({ "zh-TW": "不提醒", "zh-CN": "不提醒", en: "None" })}</button>` : ""}
     </div>
   </div>`;

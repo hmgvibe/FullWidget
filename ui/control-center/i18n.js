@@ -99,7 +99,7 @@ const PHRASES = [
   ["位置與行為", "位置与行为", "Behavior"],
   ["它要求新的權限：{list}。允許之前，這部分功能用不了。", "它要求新的权限：{list}。允许之前，这部分功能用不了。", "It asks for new permissions: {list}. Those features won't work until you allow them."],
   ["查看並允許", "查看并允许", "Review"],
-  ["讓它在桌面上閃兩下", "让它在桌面上闪两下", "Make it blink on the desktop"],
+  ["讓它在桌面上閃兩下；在螢幕外的會移回來", "让它在桌面上闪两下；在屏幕外的会移回来", "Make it blink on the desktop; one off the screen is brought back"],
   ["定位", "定位", "Locate"],
   ["重新載入", "重新加载", "Reload"],
   ["複製一份", "复制一份", "Duplicate"],
@@ -116,9 +116,9 @@ const PHRASES = [
   ["滑鼠穿透", "鼠标穿透", "Click-through"],
   ["點擊會穿過組件落到後面。要關閉，回到這裏或用托盤選單。", "点击会穿过组件落到后面。要关闭，回到这里或用托盘菜单。", "Clicks go through to what's behind. Turn it off here or from the tray menu."],
   ["尺寸", "尺寸", "Size"],
-  ["寬 {w1}–{w2}，高 {h1}–{h2}。也可以在桌面上拖右下角。", "宽 {w1}–{w2}，高 {h1}–{h2}。也可以在桌面上拖右下角。", "Width {w1}–{w2}, height {h1}–{h2}. You can also drag its bottom-right corner."],
+  ["按 100% 縮放計，寬 {w1}–{w2}，高 {h1}–{h2}；放不下時會移回螢幕內。也可以在桌面上拖右下角。", "按 100% 缩放计，宽 {w1}–{w2}，高 {h1}–{h2}；放不下时会移回屏幕内。也可以在桌面上拖右下角。", "At 100% scaling: width {w1}–{w2}, height {h1}–{h2}. One that no longer fits is moved back onto the screen. You can also drag its bottom-right corner."],
   ["位置", "位置", "Position"],
-  ["直接在桌面上拖動組件來移動。", "直接在桌面上拖动组件来移动。", "Drag the widget on the desktop to move it."],
+  ["螢幕上的像素位置。直接在桌面上拖動組件來移動。", "屏幕上的像素位置。直接在桌面上拖动组件来移动。", "In screen pixels. Drag the widget on the desktop to move it."],
   ["識別碼", "标识符", "ID"],
   ["命令行和組件保存的資料用這個名字。", "命令行和组件保存的数据用这个名字。", "Used by the command line and for its saved data."],
   ["開發者", "开发者", "Developer"],
@@ -836,6 +836,8 @@ const PHRASES = [
   ["規則符合時收起來，結束後回來。", "规则符合时收起来，结束后回来。", "Hidden while the rule holds, back after."],
   ["時間寫成 22:00 這樣", "时间写成 22:00 这样", "Write times like 22:00"],
   ["自動切換暫時收起來了", "自动切换暂时收起来了", "Hidden by automation for now"],
+  ["讓 Windows 用 FullWidget 打開下載的組件檔案。預覽版不會自己接手，正式版在用的話照舊由它打開；打開這個開關就改由預覽版打開。", "让 Windows 用 FullWidget 打开下载的组件文件。预览版不会自己接手，正式版在用的话照旧由它打开；打开这个开关就改由预览版打开。", "Have Windows open downloaded widget files with FullWidget. A preview doesn't take this over by itself, so the stable copy, if you have it, still opens them; turn this on to have the preview open them."],
+  ["顏色寫成 #RRGGBB 或 #RGB，例如 #ff8800", "颜色写成 #RRGGBB 或 #RGB，例如 #ff8800", "Write a color as #RRGGBB or #RGB, e.g. #ff8800"],
 ];
 
 const DICT = { "zh-CN": new Map(), en: new Map() };

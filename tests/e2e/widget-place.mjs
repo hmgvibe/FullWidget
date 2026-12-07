@@ -79,5 +79,55 @@ check(f1.card[0] === f0.card[0] + 200 && f1.card[1] === f0.card[1] + 60, "and th
 const saved = (await p.savedConfig()).instances.find((i) => i.id === free);
 check(saved.x === f1.card[0] && saved.y === f1.card[1], "written to config.json");
 
+// (from the same report) a widget made bigger in the control center went past the screen's edge,
+// and 定位 didn't bring it back; a widget added from the control center could land under it
+const inside = (r, wa) => r[0] >= wa[0] && r[1] >= wa[1] && r[0] + r[2] <= wa[0] + wa[2] && r[1] + r[3] <= wa[1] + wa[3];
+const dragCardTo = async (id, x, y) => {
+  const w = await one(id);
+  moveWindow(w.hwnd, w.rect[0] + x - w.cardRect[0], w.rect[1] + y - w.cardRect[1], { drag: true });
+  await sleep(800);
+  return one(id);
+};
+const cc = await p.control("mine");
+
+console.log("== made bigger than the screen");
+let w = await one(free);
+w = await dragCardTo(free, w.workArea[0] + w.workArea[2] - w.cardRect[2] - 8, w.workArea[1] + w.workArea[3] - w.cardRect[3] - 8);
+check(inside(w.cardRect, w.workArea), "in the bottom-right corner", w.cardRect);
+const small = w.cardRect;
+await cc.call("instance.size", { id: free, width: 2000, height: 2000 }); // as big as it may be
+await sleep(600);
+w = await one(free);
+check(w.cardRect[2] > small[2] && w.cardRect[3] > small[3], "bigger", w.cardRect);
+const fits = w.cardRect[2] <= w.workArea[2] && w.cardRect[3] <= w.workArea[3];
+check(fits ? inside(w.cardRect, w.workArea) : w.cardRect[0] >= w.workArea[0] && w.cardRect[1] >= w.workArea[1],
+  "and moved back onto the screen", { card: w.cardRect, wa: w.workArea });
+await cc.call("instance.size", { id: free, width: 1, height: 1 }); // the smallest it can be
+await sleep(400);
+
+console.log("== 定位");
+w = await one(free);
+w = await dragCardTo(free, w.workArea[0] + w.workArea[2] - Math.round(w.cardRect[2] / 2), w.cardRect[1]);
+check(!inside(w.cardRect, w.workArea), "dragged half off the screen", w.cardRect);
+await cc.call("instance.identify", { id: free });
+await sleep(600);
+w = await one(free);
+check(inside(w.cardRect, w.workArea), "定位 brings it back", w.cardRect);
+
+console.log("== added while the control center is open");
+const ccFile = path.join(p.dir, "control.json");
+fs.rmSync(ccFile, { force: true });
+p.cmd(`dump-control ${ccFile}`);
+const ccBounds = (await until("the control center", async () => fs.existsSync(ccFile) && JSON.parse(fs.readFileSync(ccFile, "utf8")))).bounds;
+const before = (await windows()).map((x) => x.id);
+p.cmd("add fullwidget.clock");
+const added = await until("the new widget", async () => (await windows()).find((x) => !before.includes(x.id) && x.shown));
+console.log(`   control center ${JSON.stringify(ccBounds)}, new widget ${JSON.stringify(added.cardRect)}`);
+// where the control center leaves no room, it may cover the widget a little, never much
+const covered = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+const share = ccBounds ? covered(added.cardRect, ccBounds) / (added.cardRect[2] * added.cardRect[3]) : 1;
+check(ccBounds && share < 0.15, `it isn't under the control center (${Math.round(share * 100)}% covered)`);
+cc.close();
+
 await p.stop();
 finish();

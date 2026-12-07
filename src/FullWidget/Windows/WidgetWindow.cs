@@ -969,7 +969,8 @@ sealed class WidgetWindow : NativeWindow
                 if (!closing)
                 {
                     closing = true;
-                    Log.Warn($"Widget window {Cfg.Id} was destroyed externally");
+                    // a preview goes with the workshop it's in, and everything goes when FullWidget exits
+                    if (Preview == null && !app.Exiting) Log.Warn($"Widget window {Cfg.Id} was destroyed externally");
                     app.Post(() => Lost?.Invoke(this));
                 }
                 return;

@@ -133,7 +133,9 @@ sealed class Situation
     interface IEnumNetworks
     {
         [return: MarshalAs(UnmanagedType.IUnknown)] object NewEnum();
-        [PreserveSig] int Next(int count, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.Interface, SizeParamIndex = 0)] INetwork[] items, out int fetched);
+        // [Out]: without it an array of interfaces is only passed in, and what Next puts in it never
+        // comes back (items[0] stays null)
+        [PreserveSig] int Next(int count, [Out, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.Interface, SizeParamIndex = 0)] INetwork[] items, out int fetched);
     }
 
     [ComImport, Guid("DCB00002-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
@@ -144,7 +146,11 @@ sealed class Situation
 
     const int NLM_ENUM_NETWORK_CONNECTED = 1;
 
-    /// The names of the networks connected now.
+    static bool networksWarned;
+
+    /// The names of the networks connected now; none when they can't be read. Never throws: the
+    /// automation reads them every few seconds, and a failure here mustn't stop it (it's said in
+    /// the log once).
     public static List<string> Networks()
     {
         var list = new List<string>();
@@ -153,18 +159,28 @@ sealed class Situation
         {
             nlm = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"))!);
             var all = ((INetworkListManager)nlm!).GetNetworks(NLM_ENUM_NETWORK_CONNECTED);
-            var one = new INetwork[1];
-            while (all.Next(1, one, out int got) == 0 && got == 1)
+            try
             {
-                var name = one[0].GetName();
-                if (!string.IsNullOrWhiteSpace(name) && !list.Contains(name)) list.Add(name);
-                Marshal.ReleaseComObject(one[0]);
+                var one = new INetwork[1];
+                for (int n = 0; n < 64 && all.Next(1, one, out int got) == 0 && got == 1; n++)
+                {
+                    var item = one[0];
+                    one[0] = null!;
+                    if (item == null) continue;
+                    try
+                    {
+                        var name = item.GetName();
+                        if (!string.IsNullOrWhiteSpace(name) && !list.Contains(name)) list.Add(name);
+                    }
+                    finally { Marshal.ReleaseComObject(item); }
+                }
             }
-            Marshal.ReleaseComObject(all);
+            finally { Marshal.ReleaseComObject(all); }
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        catch (Exception ex)
         {
-            Log.Warn($"Automation: couldn't read the networks ({ex.Message})");
+            if (!networksWarned) Log.Warn($"Automation: couldn't read the networks ({ex.GetType().Name}: {ex.Message})");
+            networksWarned = true;
         }
         finally { if (nlm != null) Marshal.ReleaseComObject(nlm); }
         return list;

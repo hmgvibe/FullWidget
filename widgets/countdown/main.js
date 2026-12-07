@@ -25,9 +25,9 @@ const daysBetween = (a, b) => Math.round((midnight(b) - midnight(a)) / DAY);
 const parse = (s) => { const [y, m, d] = String(s || "").split("-").map(Number); return y ? new Date(y, m - 1, d) : null; };
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// ── the lunar calendar (Intl's Chinese calendar) ──
+// ── the lunar calendar (/__fw/lunar.js: the Hong Kong Observatory's table, not Intl's formula,
+// which puts the new year of 2027 and 2030 a day off) ──
 
-const LUNAR = new Intl.DateTimeFormat("en-u-ca-chinese", { year: "numeric", month: "numeric", day: "numeric" });
 const MONTHS = hans
   ? ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "腊月"]
   : ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "臘月"];
@@ -36,10 +36,7 @@ const DAYS = ["初一", "初二", "初三", "初四", "初五", "初六", "初�
   "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"];
 
 /** A day's lunar date: { year, month (1–12), leap, day }. */
-function lunarOf(d) {
-  const p = Object.fromEntries(LUNAR.formatToParts(d).map((x) => [x.type, x.value]));
-  return { year: +p.relatedYear, month: parseInt(p.month, 10), leap: p.month.endsWith("bis"), day: +p.day };
-}
+const lunarOf = (d) => lunar.of(d);
 const monthName = (m, leap) => zh ? `${leap ? (hans ? "闰" : "閏") : ""}${MONTHS[m - 1]}` : `${leap ? "leap " : ""}month ${m}`;
 const dayName = (d) => (zh ? DAYS[d - 1] : String(d));
 const lunarText = (l, withMonth = true) => zh
@@ -49,27 +46,9 @@ const lunarText = (l, withMonth = true) => zh
 /** The day a lunar date falls on. A 30th its month doesn't have is the month's last day; a leap
  *  month the year doesn't have is the ordinary one. */
 function fromLunar(year, month, day, leap = false) {
-  // the lunar new year is between 21 Jan and 20 Feb: this starts a few days before the date
-  const from = new Date(year, 0, 15 + Math.floor((month - 1) * 29.53) + day);
-  let last = null;
-  for (let i = 0; i < 80; i++) {
-    const d = addDays(from, i);
-    const l = lunarOf(d);
-    if (l.year === year && l.month === month && l.leap === leap) {
-      if (l.day === day) return d;
-      last = d;
-    } else if (last) return last;
-  }
-  return leap ? fromLunar(year, month, day, false) : last;
-}
-
-/** The leap month of a lunar year, or 0. */
-function leapMonthOf(year) {
-  for (let i = 0; i < 420; i += 20) {
-    const l = lunarOf(new Date(year, 0, 21 + i));
-    if (l.year === year && l.leap) return l.month;
-  }
-  return 0;
+  if (leap && lunar.leapMonth(year) !== month) leap = false;
+  const n = lunar.monthDays(year, month, leap);
+  return n ? lunar.toDate(year, month, Math.min(day, n), leap) : null;
 }
 
 /** The nearest day on or after (dir 1) or before (dir -1) `from` that is lunar day `want`;
@@ -180,7 +159,7 @@ function fillLunar(l) {
     ly.innerHTML = html;
   }
   ly.value = l.year;
-  const leap = leapMonthOf(l.year);
+  const leap = lunar.leapMonth(l.year);
   let months = "";
   for (let m = 1; m <= 12; m++) {
     months += option(`${m}`, monthName(m, false));

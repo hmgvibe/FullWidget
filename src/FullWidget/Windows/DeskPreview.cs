@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using FullWidget.Bridge;
 using FullWidget.Core;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -206,6 +207,27 @@ sealed class DeskPreview : Form
         else if (m == "action" && !capture && id is "apply" or "back") ActionTaken?.Invoke(id);
         else if (m == "say" && !capture && typing && text is { Length: > 0 and <= 2000 } said && said.Trim().Length > 0) Said?.Invoke(said.Trim());
         else if (m == "focus" && !capture && typing) { SetForegroundWindow(Handle); web.Focus(); }
+        // not for a picture (one to share, or for the AI to look at): nothing of this PC goes in it
+        else if (m == "call" && !capture) Answer(e.WebMessageAsJson);
+    }
+
+    /// A widget on the desk asking for what it shows (App.PreviewCallAsync): the answer goes back
+    /// to the page as "called".
+    async void Answer(string json)
+    {
+        object reply;
+        int n = 0;
+        try
+        {
+            var root = JsonDocument.Parse(json).RootElement;
+            n = root.TryGetProperty("n", out var nn) && nn.TryGetInt32(out var x) ? x : 0;
+            var req = root.TryGetProperty("p", out var p) && p.ValueKind == JsonValueKind.Object ? p.Clone() : default;
+            var r = await app.PreviewCallAsync(root.GetProperty("widget").GetString() ?? "", root.GetProperty("method").GetString() ?? "", req);
+            reply = new { ev = "called", n, r };
+        }
+        catch (Exception ex) { reply = new { ev = "called", n, e = ex is BridgeException ? ex.Message : ex.GetType().Name + ": " + ex.Message }; }
+        try { if (!IsDisposed) web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(reply, Json.Web)); }
+        catch (Exception ex) { Log.Warn($"Desk preview: couldn't answer a widget ({ex.Message})"); }
     }
 
     void OnResource(object? sender, CoreWebView2WebResourceRequestedEventArgs e)

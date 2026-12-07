@@ -260,6 +260,9 @@ sealed class WorkshopWindow : Form
                 Push();
                 return null;
             }
+            case "ws.stageCall":
+                // a widget on the screen a desk is arranged on, asking for what it shows
+                return await app.PreviewCallAsync(Req(p, "widget"), Req(p, "m"), p.TryGetProperty("req", out var r) && r.ValueKind == JsonValueKind.Object ? r : default);
             case "ws.stage":
                 stage = Rect(p, "main"); stageA = Rect(p, "a"); stageB = Rect(p, "b");
                 Place();

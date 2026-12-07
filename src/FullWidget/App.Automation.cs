@@ -62,7 +62,22 @@ sealed partial class App
         }
     }
 
+    long autoFailedAt = -60_000;
+
+    /// Looks again. A failure (a bug of ours, something Windows wouldn't tell) is written to the
+    /// log at most once a minute and the automation goes on; it never reaches the user as an
+    /// error box, nor stops FullWidget starting.
     void AutoTick(bool now = false)
+    {
+        try { AutoTickCore(now); }
+        catch (Exception ex)
+        {
+            long t = Environment.TickCount64;
+            if (t - autoFailedAt >= 60_000) { autoFailedAt = t; Log.Error("Automation: a look at the situation failed", ex); }
+        }
+    }
+
+    void AutoTickCore(bool now)
     {
         if (situation == null) return;
         var rules = Config.Data.Rules;

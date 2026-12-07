@@ -1,7 +1,7 @@
 {
   "id": "fullwidget.notes",
   "name": { "zh-TW": "便利貼", "zh-CN": "便利贴", "en": "Sticky note" },
-  "description": { "zh-TW": "隨手記下，自動保存", "zh-CN": "随手记下，自动保存", "en": "Jot things down; saved as you type" },
+  "description": { "zh-TW": "隨手記下的便籤，自動保存", "zh-CN": "随手记下的便签，自动保存", "en": "A note to jot things down on; saved as you type" },
   "version": "1.1.0",
   "author": "FullWidget",
   "entry": "index.html",

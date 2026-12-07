@@ -159,6 +159,31 @@ await enter(ws);
 await ws.insertText("return 1;");
 check((await ws.eval(`document.getElementById('code-ta').value`)) === "function go() {\n  return 1;\n}", "在 { 和 } 中間按 Enter：縮排好，} 到下一行", await ws.eval(`document.getElementById('code-ta').value`));
 check(await ws.eval(`[...document.querySelectorAll('#hl .t-k')].some((e) => e.textContent === 'function') && [...document.querySelectorAll('#hl .t-k')].some((e) => e.textContent === 'return')`), "JavaScript 的關鍵字上了顏色");
+
+// Ctrl+Z takes back a run of typing, not one character (the colours are drawn at every key, and
+// Chromium's own undo then went a character at a time: a report on preview.6)
+const taValue = () => ws.eval(`document.getElementById('code-ta').value`);
+const typeKeys = async (text) => {
+  for (const ch of text) {
+    await ws.send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, text: ch, windowsVirtualKeyCode: ch === " " ? 32 : ch.toUpperCase().charCodeAt(0) });
+    await ws.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch, windowsVirtualKeyCode: ch === " " ? 32 : ch.toUpperCase().charCodeAt(0) });
+    await sleep(50);
+  }
+};
+await ws.eval(`(() => { const ta = document.getElementById('code-ta'); ta.setSelectionRange(ta.value.length, ta.value.length); })()`);
+const typedFrom = await taValue();
+await typeKeys("abc def");
+check((await taValue()) === typedFrom + "abc def", "打了 abc def", await taValue());
+await key(ws, "z", "KeyZ", 90, 2);
+check((await taValue()) === typedFrom + "abc ", "Ctrl+Z 一次拿掉 def 整個字", JSON.stringify((await taValue()).slice(typedFrom.length)));
+await key(ws, "z", "KeyZ", 90, 2);
+await key(ws, "z", "KeyZ", 90, 2);
+check((await taValue()) === typedFrom, "再兩次回到打字之前", JSON.stringify((await taValue()).slice(typedFrom.length)));
+await key(ws, "y", "KeyY", 89, 2);
+check((await taValue()) === typedFrom + "abc", "Ctrl+Y 做回來", JSON.stringify((await taValue()).slice(typedFrom.length)));
+await key(ws, "z", "KeyZ", 90, 2);
+check((await taValue()) === typedFrom, "（再拿掉）");
+await until("written", async () => fs.readFileSync(path.join(dir, "extra.js"), "utf8") === typedFrom, 5000);
 let n0 = await ws.eval("S.draft.versions.length");
 await key(ws, "s", "KeyS", 83, 2);
 await until("saved", () => ws.eval(`S.draft.versions.length === ${n0 + 1} && /已存成版本/.test(document.getElementById('toast').textContent)`), 5000);
@@ -237,6 +262,18 @@ check(H.sel === H.cards[2].key && (await ws.eval(`!document.getElementById('b-su
 await until("running on the stage", () => stage(`document.querySelectorAll('#cards .card').length === 3 && [...document.querySelectorAll('#cards .card iframe')].length === 3 && document.getElementById('empty').hidden`));
 await sleep(1500);
 check(await stage(`[...document.querySelectorAll('#cards .card iframe')].every((f) => f.getBoundingClientRect().width > 20)`), "它們在小螢幕上跑起來了");
+// what they read comes from FullWidget, as for the installed widget: the weather wasn't empty
+// (a report: widgets that get information were blank here). It reads open-meteo.com: needs the internet.
+const weatherText = () => stage(`(() => { const c = [...document.querySelectorAll('#cards .card')].find((e) => e.querySelector('.tag b').textContent.match(/天氣|天气|Weather/));
+  const d = c && c.querySelector('iframe').contentDocument; return d && d.body ? d.body.innerText : ""; })()`);
+check(await until("the weather", async () => /\d+\s*°/.test(await weatherText()), 20000).catch(() => false), "天氣在小螢幕上也有天氣", await weatherText());
+const pc = await ws.eval(`call("ws.stageCall", { widget: "fullwidget.pcinfo", m: "system.info" }).then((r) => !!r && typeof r === "object", (e) => e.message)`);
+check(pc === true, "電腦資訊讀得到這台電腦的", pc);
+const refused = await ws.eval(`Promise.all([
+  call("ws.stageCall", { widget: "fullwidget.clock", m: "system.info" }).then(() => "ok", (e) => e.message),
+  call("ws.stageCall", { widget: "fullwidget.clock", m: "net.fetch", req: { url: "https://example.com/" } }).then(() => "ok", (e) => e.message),
+  call("ws.stageCall", { widget: "fullwidget.launcher", m: "shell.run", req: {} }).then(() => "ok", (e) => e.message)])`);
+check(refused.every((x) => x !== "ok"), "組件沒有的權限、只能在桌面上做的事，小螢幕上也不行", refused);
 
 // where a point of the screen is on the page
 const fr = await ws.eval(`document.getElementById('stage-frame').getBoundingClientRect().toJSON()`);
@@ -379,6 +416,10 @@ const shown = await over.eval(`[...document.querySelectorAll('.card')].map((c) =
 const want = H.cards.map((c) => [c.x, c.y, c.w, c.h]);
 const same = (a1, b1) => a1.length === b1.length && a1.every((r) => b1.some((q) => r.every((v, i) => Math.abs(v - q[i]) <= 1.5)));
 check(same(shown, want), "螢幕上的位置和大小，就是排的那樣", { shown, want });
+if (H.cards.some((c) => c.widget === "fullwidget.weather")) {
+  const texts = () => over.eval(`[...document.querySelectorAll('.card iframe')].map((f) => f.contentDocument && f.contentDocument.body ? f.contentDocument.body.innerText : "")`);
+  check(await until("the weather", async () => (await texts()).some((x) => /\d+\s*°/.test(x)), 20000).catch(() => false), "蓋在螢幕上看時，天氣也有天氣", await texts());
+}
 await over.eval(`document.querySelector('#bar [data-id=back]').click(), true`);
 await p.waitLog(/Workshop: back/, mark, 10000);
 check(await ws.eval(`built === 'hdesk' && H.cards.length === ${H.cards.length}`), "回到人工工坊，接著排");

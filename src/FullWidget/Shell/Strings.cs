@@ -79,6 +79,17 @@ static class Strings
         "找不到 Microsoft Edge WebView2 Runtime。\n请先安装：https://go.microsoft.com/fwlink/p/?LinkId=2124703",
         "Microsoft Edge WebView2 Runtime was not found.\nInstall it first: https://go.microsoft.com/fwlink/p/?LinkId=2124703");
     public static string StartFailed => T("FullWidget 啟動失敗：{0}", "FullWidget 启动失败：{0}", "FullWidget could not start: {0}");
+    /// Parts of FullWidget that failed to start while the rest did (App.StartAsync).
+    public static string PartsFailed(string parts) => string.Format(T("這次沒有啟動：{0}。其他功能照常，詳情記在日誌裏。", "这次没有启动：{0}。其他功能照常，详情记在日志里。", "Not started this time: {0}. Everything else works; the log has the details."), parts);
+    public static string PartThemes => T("自訂主題", "自定义主题", "your own themes");
+    public static string PartAutoStart => T("開機啟動", "开机启动", "start with Windows");
+    public static string PartFileType => T("檔案關聯", "文件关联", "file types");
+    public static string PartShortcuts => T("快捷鍵", "快捷键", "shortcuts");
+    public static string PartAutomation => T("自動切換", "自动切换", "automation");
+    public static string PartHotReload => T("即時重載", "实时重载", "live reload");
+    public static string PartUpdates => T("更新檢查", "更新检查", "update checks");
+    public static string PartMarket => T("市場", "市场", "the market");
+    public static string ListSep => T("、", "、", ", ");
     public static string WidgetMissing => T("組件「{0}」已不存在，對應的實例暫時不會顯示。", "组件“{0}”已不存在，对应的实例暂时不会显示。", "Widget \"{0}\" is missing; its copies won't show for now.");
 
     // ── windows & dialogs ──
