@@ -1,11 +1,10 @@
 # Publishes the website (site/) to GitHub Pages: on changes to the site, and whenever a release is
 # published, so the version and download links on the page follow the latest release.
-# While 2.0 is being tested the site is published from 2.0-dev (the Pages environment allows it);
-# when 2.0 goes into main, put main back here and in the relay.
+# Published from main (2.0 is there since 2.0.0; while it was being tested, from 2.0-dev).
 name: Website
 on:
   push:
-    branches: [2.0-dev]
+    branches: [main]
     paths: ['site/**', 'sdk/**', 'widgets/**', 'src/FullWidget/FullWidget.csproj', '.github/workflows/site.yml']
   release:
     types: [published]
@@ -19,12 +18,12 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  # A release run starts from its tag, which Pages refuses to deploy; hand over to a run on 2.0-dev.
+  # A release run starts from its tag, which Pages refuses to deploy; hand over to a run on main.
   relay:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
-      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref 2.0-dev
+      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
         env:
           GH_TOKEN: ${{ github.token }}
   build:

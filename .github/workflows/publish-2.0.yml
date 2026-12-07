@@ -1,0 +1,62 @@
+# Publishes FullWidget 2.0.0 at 18:00 Taipei time on 8 December 2026 (10:00 UTC): the draft release
+# v2.0.0 (built by release.yml from its tag) becomes the latest release, main and 2.0-dev move to
+# that commit, and the website is published from main.
+#
+# GitHub starts scheduled runs late at busy times, never early: this one is asked for at 09:50 UTC
+# and waits for 10:00. Run by hand (Actions → Publish 2.0 → Run workflow), it publishes at once.
+# Once the release is out it does nothing, so another run (next year's 8 December, say) changes
+# nothing. It's in main (where scheduled workflows run from) and in 2.0-dev, the same file in both.
+name: Publish 2.0
+on:
+  schedule:
+    - cron: '50 9 8 12 *'
+  workflow_dispatch:
+permissions:
+  contents: write # the release, main and 2.0-dev
+  actions: write  # starting the website's workflow
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Still a draft?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft=$(gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo missing)
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          echo "v2.0.0 draft: $draft"
+
+      - name: Wait for 18:00 in Taipei
+        if: steps.check.outputs.draft == 'true' && github.event_name == 'schedule'
+        run: |
+          target=$(date -u -d '2026-12-08 10:00:00' +%s)
+          now=$(date -u +%s)
+          if [ "$now" -lt "$target" ]; then echo "waiting $((target - now)) s"; sleep $((target - now)); fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.draft == 'true'
+        with:
+          fetch-depth: 0
+
+      - name: Publish
+        if: steps.check.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin --tags --force
+          # main gets the 2.0 commit (both have this file, so the merge is clean)
+          git checkout main
+          git merge --no-edit v2.0.0
+          git push origin main
+          # 2.0-dev too, if nothing was added to it since the tag
+          git push origin "v2.0.0^{commit}:refs/heads/2.0-dev" || echo "2.0-dev has moved on since the tag: left as it is"
+          # the release: public, and the latest (what the website and the updater offer)
+          gh release edit v2.0.0 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+          # the website from main, now that the download links lead to files that are out (a release
+          # published with this run's token starts no workflow by itself)
+          gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "FullWidget 2.0.0 is out"
