@@ -628,6 +628,8 @@ For a custom theme made from a built-in one, `data-theme` still names that built
 
 Users can also add CSS to a single widget under Look → Custom CSS in the Control Center; it comes after yours.
 
+To make a whole theme, see the [theme guide](theme-guide.en.md).
+
 ### Saving power: don't animate what updates every second
 
 Widgets stay open all day, and every frame drawn costs something. A figure or bar that updates every second with a 0.5-second `transition` is animating nearly all the time: one widget can use 20% of a CPU core that way, against 1% without.

@@ -222,3 +222,170 @@ Community widgets and plugins are a core, described feature. They are only insta
 
 The Store version does not update itself: its built-in updater is turned off, and updates come through the Store. Starting with Windows uses the package's startup task and is off until the user turns it on.
 ```
+
+## 2.0：送審前要多做的
+
+查於 2026-12-07，依據 [Microsoft Store Policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)（2026-09-15 版）。
+
+### 政策
+
+| 政策 | 要求 | FullWidget 2.0 |
+|---|---|---|
+| **11.16 Live Generative AI Content** | 在商店頁面（metadata）寫明用了生成式 AI；送審時在 Partner Center 勾選用了生成式 AI；AI 生成的內容要符合所有商店政策；**給用戶一個回報不當內容的管道**，並處理回報 | 描述裏寫明（見下面的新文字）。送審時勾選。回報管道：AI 工坊的選單「回報 AI 做出的不當內容…」和「設定 → AI 工坊 → 回報不當內容」，都打開 GitHub 的回報頁（標籤 `ai-content`），由用戶自己填，什麼都不會自動送出。**收到回報要處理**：看 GitHub 上 `ai-content` 的 issue |
+| 10.2.2 動態載入的程式碼 | 不能下載程式碼來改變或擴充已描述的功能 | AI 做的組件和市場上的組件一樣，是描述裏寫明的功能，在 WebView2 的沙盒裏跑，要用的網站和功能先列給用戶同意。Notes for certification 裏說明 |
+| 10.2.4 依賴其他軟體 | 主要功能依賴別的服務時，要在描述開頭寫明 | 主要功能（組件）不依賴 AI。AI 功能用的是用戶自己的 AI 服務和 key，或免費模式（複製給任何 AI 聊天）：描述裏寫明，不用放開頭 |
+| 10.5.1 隱私政策 | 收集或傳送個人資料就要有隱私政策 | 照舊用 README 的隱私一節，已經寫了 AI 工坊和一句話排桌面送什麼、送去哪 |
+| 10.5.2 把個人資料交給第三方 | 先取得用戶同意 | API 模式要用戶自己選服務、填自己的 key 才會送；截圖要另外打開「附上截圖」。設定頁寫明送什麼。免費模式什麼都不送 |
+| 年齡分級問卷 | | 照舊；問到生成式 AI 時照實填「會，由用戶自己的 AI 服務產生組件的程式碼和外觀」 |
+
+### 商店頁面文字（2.0 起換上）
+
+#### 繁體中文（zh-TW）
+
+**描述**
+
+FullWidget 是一個不一樣的 Windows 桌面小組件：免費、開源，沒有帳號、廣告和統計。
+
+裝好就有 38 個組件：時鐘、日曆、天氣、系統監控、網速、待辦清單、便籤、倒數日、番茄鐘、媒體控制、相框、新聞訂閱、匯率……點一下就放上桌面，拖動時會自動對齊。
+
+說一句話，做出你要的組件：AI 工坊照你的話寫好組件，在旁邊跑起來；點一下想改的地方，再說一句就只改那裏。也能說一句話排好整套桌面：AI 挑組件、填設定、選主題，照著你的桌布排好，看過滿意再套用。AI 工坊用的是生成式 AI：你自己選的 AI 服務、你自己的 key；不想填 key，也可以把需求複製給任何 AI 聊天，再把回覆貼回來。AI 做出的東西有問題，可以在工坊裏回報。
+
+不用 AI 也行：人工工坊左邊寫程式、中間馬上跑起來，顏色和間距點了就能調；排桌面用拖的。
+
+整套桌面可以打包成一個檔案分享給別人，別人先在自己的螢幕上看，滿意一鍵套用。主題也能自己做：從現在的樣子另存，用編輯器調顏色、字型、圓角和紋理，匯出分享。還有自動切換：打開遊戲就換成遊戲的方案、晚上換暗色主題、放音樂時才出現「正在播放」，規則由你定，全在這台電腦上判斷。
+
+從 FullWidget 市場安裝別人做的組件、主題和桌面方案；組件安裝前會列出它要用的權限，你同意才裝。全螢幕玩遊戲或看影片時，組件自動暫停，不搶效能。
+
+**簡短描述**
+
+免費、開源的 Windows 桌面小組件。38 個組件裝好就有；說一句話，AI 做出你要的組件、排好整套桌面。
+
+**功能（Features）**
+
+- 38 個內建組件：時鐘、天氣、系統監控、待辦、便籤、媒體控制等
+- AI 工坊：說一句話做出組件，指哪改哪（用你自己的 AI 服務，或免費複製給任何 AI）
+- 一句話排好整套桌面，照著你的桌布排
+- 人工工坊：自己寫組件、用拖的排桌面
+- 桌面方案：整套桌面打包分享，一鍵套用
+- 自己做主題：主題編輯器、匯出匯入
+- 自動切換：按程式、時間、螢幕、網路換方案和主題
+- FullWidget 市場：組件、主題、桌面方案、插件
+- 全螢幕時自動暫停；沒有帳號、廣告和統計
+
+**搜尋詞**：小組件、桌面美化、AI、時鐘、天氣、widget、桌面
+
+#### 簡體中文（zh-CN）
+
+**描述**
+
+FullWidget 是一个不一样的 Windows 桌面小组件：免费、开源，没有账号、广告和统计。
+
+装好就有 38 个组件：时钟、日历、天气、系统监控、网速、待办清单、便签、倒数日、番茄钟、媒体控制、相框、新闻订阅、汇率……点一下就放上桌面，拖动时会自动对齐。
+
+说一句话，做出你要的组件：AI 工坊照你的话写好组件，在旁边跑起来；点一下想改的地方，再说一句就只改那里。也能说一句话排好整套桌面：AI 挑组件、填设置、选主题，照着你的壁纸排好，看过满意再应用。AI 工坊用的是生成式 AI：你自己选的 AI 服务、你自己的 key；不想填 key，也可以把需求复制给任何 AI 聊天，再把回复粘贴回来。AI 做出的东西有问题，可以在工坊里举报。
+
+不用 AI 也行：人工工坊左边写代码、中间马上跑起来，颜色和间距点了就能调；排桌面用拖的。
+
+整套桌面可以打包成一个文件分享给别人，别人先在自己的屏幕上看，满意一键应用。主题也能自己做：从现在的样子另存，用编辑器调颜色、字体、圆角和纹理，导出分享。还有自动切换：打开游戏就换成游戏的方案、晚上换暗色主题、放音乐时才出现“正在播放”，规则由你定，全在这台电脑上判断。
+
+从 FullWidget 市场安装别人做的组件、主题和桌面方案；组件安装前会列出它要用的权限，你同意才装。全屏玩游戏或看视频时，组件自动暂停，不抢性能。
+
+**简短描述**
+
+免费、开源的 Windows 桌面小组件。38 个组件装好就有；说一句话，AI 做出你要的组件、排好整套桌面。
+
+**功能（Features）**
+
+- 38 个内置组件：时钟、天气、系统监控、待办、便签、媒体控制等
+- AI 工坊：说一句话做出组件，指哪改哪（用你自己的 AI 服务，或免费复制给任何 AI）
+- 一句话排好整套桌面，照着你的壁纸排
+- 人工工坊：自己写组件、用拖的排桌面
+- 桌面方案：整套桌面打包分享，一键应用
+- 自己做主题：主题编辑器、导出导入
+- 自动切换：按程序、时间、屏幕、网络换方案和主题
+- FullWidget 市场：组件、主题、桌面方案、插件
+- 全屏时自动暂停；没有账号、广告和统计
+
+**搜索词**：小组件、桌面美化、AI、时钟、天气、widget、桌面
+
+#### English (en-US)
+
+**Description**
+
+FullWidget is a different kind of desktop widget for Windows: free, open source, with no account, no ads and no tracking.
+
+38 widgets are ready the moment it's installed: clocks, calendar, weather, system monitor, network speed, to-do list, notes, countdowns, Pomodoro timer, media controls, photo frame, news feeds, exchange rates and more. One click puts one on your desktop, and widgets snap into line as you drag them.
+
+Say what widget you want, and the AI Workshop writes it and runs it beside you; click the part you'd change and say one more thing to change just that. Or describe a whole desk in one sentence: the AI picks widgets, fills in their settings and chooses a theme, laid out around your wallpaper, and you apply it once you've seen it. The AI Workshop uses generative AI: the AI service you choose, with your own key; without a key, copy the request to any AI chat and paste the answer back. If something the AI made isn't right, you can report it from the workshop.
+
+No AI needed either: in the Workbench, write a widget on the left and it runs in the middle as you type, with colours and spacing you can just click and change; arrange a desk by dragging.
+
+Pack a whole desktop into one file to share; others see it on their own screen first, then apply it in one go. Make your own themes: save the current look, adjust colours, fonts, corners and textures in the theme editor, and export them. And let the desktop follow what you do: a gaming layout when a game is in front, a dark theme at night, the music widget only while music plays; you set the rules, and it's all worked out on your PC.
+
+Install widgets, themes and desks other people made from the FullWidget Market; before a widget is installed, it lists what it needs, and nothing is installed without your OK. Widgets pause while a game or video is full screen.
+
+**Short description**
+
+Free, open-source desktop widgets for Windows. 38 widgets ready to go; say what you want, and AI makes the widget or arranges the whole desk.
+
+**Features**
+
+- 38 built-in widgets: clocks, weather, system monitor, to-do, notes, media controls and more
+- AI Workshop: a widget from a sentence; point at a part to change it (your own AI service, or copy to any AI for free)
+- A whole desk from one sentence, laid out around your wallpaper
+- Workbench: write widgets yourself, arrange desks by dragging
+- Desks: share a whole desktop as one file, apply one in one go
+- Themes of your own: a theme editor, export and import
+- Automation: switch layouts and themes by program, time, screens and network
+- FullWidget Market: widgets, themes, desks and plugins
+- Pauses during full-screen games and videos; no account, no ads, no tracking
+
+**Search terms**: widgets, desktop widgets, AI, clock, weather, customization, desktop
+
+### 截圖（2.0）
+
+已經做好一組（2026-12-07）：`dist\store-shots-2.0\<語言>\` 每種語言 6 張，1920 × 1080：
+
+1. `1-night`：夜海桌布，「量被畫出來」的時鐘、天氣、月曆、系統監控、網速、待辦。
+2. `2-paper`：綠色山丘，「書桌上的紙」的指針時鐘、月曆（農曆）、倒數日、天氣、便利貼、待辦。
+3. `3-dusk`：黃昏山景，「玻璃上的字」的大時鐘、一週天氣、番茄鐘、網速。
+4. `4-workshop`：AI 工坊剛做好一個喝水提醒，組件在旁邊跑。
+5. `5-themes`：主題編輯器在編自己的主題「黃昏」，左邊的組件用著它。
+6. `6-auto`：自動切換頁，三條規則正在符合，旁邊是「現在」。
+
+都不是自己桌面的截圖：組件是真的組件，在無頭 Edge 裏跑在示範桌布（`build/preview-photos`）上，內容是 `build/previews.json` 的範例，天氣是範例城市（台北、上海、倫敦）的真實天氣；視窗是測試設定檔（`.tools/qa/e2e-store-app`）裏的真頁面，AI 是本機的假服務。重做：
+
+```
+dotnet build src/FullWidget -p:Version=2.0.0      # 側欄顯示 v2.0.0
+node build/store-app-shots.mjs --out <暫存資料夾>  # 三種語言的視窗頁面（會在螢幕上開視窗，別動滑鼠）
+node build/store-shots.mjs --out dist/store-shots-2.0 --app <暫存資料夾>
+dotnet build src/FullWidget                         # 編回原來的版本
+```
+
+還可以加的：一句話排桌面蓋在螢幕上、桌面方案的匯入畫面、市場的主題和桌面方案分頁。
+
+### Notes for certification（2.0）
+
+```
+FullWidget is a desktop widget host: a full-trust WinForms app that shows widgets (small HTML pages in WebView2) on the desktop.
+
+Why runFullTrust: widgets are placed on the desktop layer next to the wallpaper, and show system information (CPU, memory, disks, network, battery, media sessions), which needs Win32 APIs.
+
+No account or sign-in is needed. There are no ads, no analytics and no tracking. The privacy policy lists every network connection: https://github.com/hmgvibe/FullWidget#privacy
+
+How to test: start FullWidget; a clock, weather and system monitor widget appear on the desktop. Click the FullWidget icon in the notification area to open the Control Center, where widgets are added, themed and configured.
+
+Live generative AI (policy 11.16), new in 2.0: the AI Workshop (Control Center sidebar) writes widgets, and arranges whole desks, from what the user asks. It uses the AI service and API key the user enters (Settings > AI Workshop); FullWidget has no AI service or server of its own. Without a key, "Free mode" only copies a prompt to the clipboard for the user to paste into any AI chat, and reads the answer the user pastes back. The use of generative AI is stated in the description. Users report inappropriate AI output from the workshop's menu ("Report something the AI made...") or Settings > AI Workshop > Report harmful content; this opens a GitHub issue form, and reports are handled there.
+
+A widget the AI writes is the same as any widget, a described core feature: it runs isolated in WebView2, and before it is put on the desktop the app lists the websites and system features it asks for and puts it up only after the user agrees.
+
+Community widgets, themes, desks and plugins are a core, described feature. They are only installed when the user chooses to, from the in-app FullWidget Market or from a file (.fwz, .fwtheme, .fwdesk). Before installing, the app lists the websites and system features a widget asks for, and installs it only after the user agrees. Themes are CSS and cannot reach the network. Plugins (local helper programs) can only be used by widgets the user wrote themselves, not by downloaded widgets.
+
+The Store version does not update itself: its built-in updater is turned off, and updates come through the Store. Starting with Windows uses the package's startup task and is off until the user turns it on.
+```
+
+### 打包（2.0）
+
+- 版本號 `2.0.0`，套件寫成 `2.0.0.0`。`make-msix.ps1` 不收預覽版的版本號，所以要等 csproj 改成 `2.0.0` 才能打包。
+- 清單裏的 `.fwtheme` 和 `.fwdesk` 檔案類型這次第一次打包，裝上後雙擊各試一次。
+- Store 版的用戶第一次打開 2.0 會先備份舊設定再轉換（和 GitHub 版一樣）。已經在一份真實的 Store 版 1.x 設定副本上試過（2026-12-07）：14 個組件的位置、大小、設定和外觀都沒變。

@@ -235,6 +235,11 @@ static class Strings
     public static string ExportFailed => T("匯出失敗：{0}", "导出失败：{0}", "Export failed: {0}");
     public static string CreateFailed => T("建立失敗：{0}", "创建失败：{0}", "Could not create it: {0}");
     public static string InstallFailed => T("安裝失敗：{0}", "安装失败：{0}", "Install failed: {0}");
+    public static string ReportAiTitle => T("AI 做出的內容有問題", "AI 做出的内容有问题", "Something an AI made isn't right");
+    public static string ReportAiBody => T(
+        "用的是哪個 AI 服務和模型：\n你請它做什麼：\nAI 做出了什麼、哪裏不妥：\n\n（請不要貼上 key 或其他私人資料。）",
+        "用的是哪个 AI 服务和模型：\n你请它做什么：\nAI 做出了什么、哪里不妥：\n\n（请不要贴上 key 或其他私人资料。）",
+        "Which AI service and model:\nWhat you asked for:\nWhat the AI made, and what's wrong with it:\n\n(Please don't paste your key or anything private.)");
     public static string FromMarket => T("來自 FullWidget 市場", "来自 FullWidget 市场", "From the FullWidget Market");
     public static string MarketUnreachable => T("連不上 FullWidget 市場，請檢查網路後再試", "连不上 FullWidget 市场，请检查网络后再试", "Can't reach the FullWidget Market. Check the network and try again");
     public static string MarketNoSuchWidget => T("FullWidget 市場裏沒有這個了，請重新整理", "FullWidget 市场里没有这个了，请刷新", "That's no longer on the FullWidget Market. Refresh the list");

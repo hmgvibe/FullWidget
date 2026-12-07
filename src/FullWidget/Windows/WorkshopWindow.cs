@@ -318,6 +318,7 @@ sealed class WorkshopWindow : Form
             case "ws.install": CommitHand(); return Install(On(p, "confirmed"));
             case "ws.marketCheck": return MarketCheck(Str(p, "github"));
             case "ws.export": return Export(Str(p, "github"));
+            case "ws.report": App.ReportAiContent(); return null;
             case "ws.contributing":
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(app.Market.ContributingUri.ToString()) { UseShellExecute = true });
                 return null;

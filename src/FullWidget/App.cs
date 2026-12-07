@@ -1295,10 +1295,10 @@ sealed partial class App : ApplicationContext
 
     DocsWindow? docs;
 
-    /// A developer guide ("widget" or "plugin"), in its own window.
+    /// A guide ("widget", "plugin" or "theme"), in its own window.
     public void OpenDeveloperGuide(string which = "widget")
     {
-        if (which != "plugin") which = "widget"; // a guide's file by name comes only from links in the guide window
+        if (which is not ("plugin" or "theme")) which = "widget"; // a guide's file by name comes only from links in the guide window
         if (!File.Exists(Paths.Guide(which))) throw new BridgeException(Strings.GuideMissing);
         if (docs == null || docs.IsDisposed)
         {

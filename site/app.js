@@ -39,8 +39,11 @@
       permH: "<span>装之前，</span><span>先告诉你它要做什么</span>", permP: "每个组件都写明它要用的权限，你同意了才会装上。市场上的东西都开源，谁都能看代码。",
       permName: "护眼提醒", permMeta: "hmgvibe · v1.0.0 · 来自 FullWidget 市场", permDesc: "每 20 分钟提醒你看远处 20 秒（20-20-20 法则）", permWants: "它要：", permNotify: "显示通知", permCancel: "取消", permInstall: "安装并放到桌面",
       builtA: "装好就有", builtB: "个组件", builtP: "时钟、天气、日历、待办、番茄钟、系统监控……三套主题随你换。", catLabel: "分类",
-      devH: "<span>一个组件，</span><span>就是<em>一个小网页</em></span>", devP: "HTML、CSS、JavaScript，加一个 widget.json。插件可以用任何语言写，把电脑上的数据接进来。开发文档可以整份交给 AI。",
-      devWidget: "组件开发指南 ↗", devPlugin: "插件开发指南 ↗", codeLabel: "时钟组件的文件",
+      devH: "<span>一个组件，</span><span>就是<em>一个小网页</em></span>", devP: "HTML、CSS、JavaScript，加一个 widget.json。控制中心的人工工坊左边写、中间马上跑起来；插件可以用任何语言写，把电脑上的数据接进来。开发文档和主题制作指南，都可以整份交给 AI。",
+      devWidget: "组件开发指南 ↗", devPlugin: "插件开发指南 ↗", devTheme: "主题制作指南 ↗", codeLabel: "时钟组件的文件",
+      autoH: "<span>桌面，</span><span>跟着<em>你在做的事</em>变</span>", autoP: "打开游戏就换成游戏的方案，晚上换暗色主题，放音乐时才出现“正在播放”。规则你自己定，全在这台电脑上判断，不联网。",
+      glanceP: "一瞥：所有组件浮到最上面，看一眼，再按一次就回去。", ruleWhen: "当", ruleThen: "就", ruleOn: "正在符合",
+      r1a: "Steam 在前台", r1b: "切到“游戏”方案", r2a: "晚上 10 点到早上 7 点", r2b: "换成暗色主题", r3a: "有音乐在播放", r3b: "显示“正在播放”", r4a: "接上第二个屏幕", r4b: "切到“工作”方案",
       v1: "免费。", v2: "开源。", v3: "不收集任何数据。", valuesP: "没有账号、没有广告、没有统计。GPL-3.0，所有代码都在 GitHub 上。", valuesLink: "隐私说明 ↗",
       dlH: "下载 FullWidget", betaTag: "2.0 测试中", betaP: "FullWidget 2.0 还在测试中。Microsoft Store 上是目前的稳定版；想先试 2.0，可以从 GitHub 下载预览版。",
       dlMeta: "稳定版 · Windows 11 · 64 位", dlOr: "先试 2.0 预览版", dlPreview: "预览版用自己的文件夹，和稳定版装在一起也不会互相影响；第一次打开时会问要不要复制稳定版的设置和组件。可能还有问题。", dlFull: "免安装版 zip", dlFullNote: "解压就能用，可以放U盘",
@@ -72,8 +75,11 @@
       permH: "<span>Before it installs,</span> <span>it tells you what it will do</span>", permP: "Every widget lists the permissions it uses and installs only when you agree. Everything on the market is open source, so anyone can read the code.",
       permName: "Eye break", permMeta: "hmgvibe · v1.0.0 · from the FullWidget Market", permDesc: "Every 20 minutes, a reminder to look into the distance for 20 seconds (the 20-20-20 rule)", permWants: "It wants to:", permNotify: "Show notifications", permCancel: "Cancel", permInstall: "Install and put on desktop",
       builtA: "", builtB: "widgets, ready when you install", builtP: "Clocks, weather, calendar, to-dos, a focus timer, system monitors… in three themes.", catLabel: "Category",
-      devH: "A widget is <em>a small web page</em>", devP: "HTML, CSS and JavaScript, plus a widget.json. Plugins can be written in any language and bring in data from your PC. You can hand the whole guide to an AI.",
-      devWidget: "Widget guide ↗", devPlugin: "Plugin guide ↗", codeLabel: "The clock widget's files",
+      devH: "A widget is <em>a small web page</em>", devP: "HTML, CSS and JavaScript, plus a widget.json. The Control Center's Workbench runs it beside your code as you type; plugins can be written in any language and bring in data from your PC. Hand the whole widget or theme guide to an AI, and it can write one for you.",
+      devWidget: "Widget guide ↗", devPlugin: "Plugin guide ↗", devTheme: "Theme guide ↗", codeLabel: "The clock widget's files",
+      autoH: "A desktop that <em>follows what you do</em>", autoP: "A game in front brings up your gaming layout, night brings a dark theme, the music widget shows only while music plays. You set the rules, and it's all worked out on your PC, offline.",
+      glanceP: "Glance: every widget comes to the top for a look; press again and they go back.", ruleWhen: "When", ruleThen: "then", ruleOn: "Holds now",
+      r1a: "Steam is in front", r1b: "switch to the Gaming layout", r2a: "it's 22:00 to 07:00", r2b: "use a dark theme", r3a: "music is playing", r3b: "show Now playing", r4a: "a second screen is plugged in", r4b: "switch to the Work layout",
       v1: "Free.", v2: "Open source.", v3: "Collects nothing.", valuesP: "No account, no ads, no analytics. GPL-3.0, with all the code on GitHub.", valuesLink: "Privacy ↗",
       dlH: "Get FullWidget", betaTag: "2.0 in testing", betaP: "FullWidget 2.0 is still being tested. Microsoft Store has the current stable version; to try 2.0 now, download the preview from GitHub.",
       dlMeta: "Stable · Windows 11 · 64-bit", dlOr: "Try the 2.0 preview", dlPreview: "The preview keeps its own folder, so it sits alongside the stable version without touching it; the first time it opens, it asks whether to copy the stable version's settings and widgets. It may still have problems.", dlFull: "Portable zip", dlFullNote: "Unzip and run, even from a USB stick",
@@ -134,7 +140,8 @@
   for (const el of $$("[data-t-title]")) orig[el.dataset.tTitle] = el.getAttribute("title");
   const tr = (key) => (lang === "zh-TW" ? orig[key] : T[lang][key] ?? orig[key]) ?? "";
   const j = (key) => J[lang][key];
-  const GUIDES = { widget: { "zh-TW": "組件開發指南.md", "zh-CN": "组件开发指南.md", en: "widget-guide.en.md" }, plugin: { "zh-TW": "插件開發指南.md", "zh-CN": "插件开发指南.md", en: "plugin-guide.en.md" } };
+  const GUIDES = { widget: { "zh-TW": "組件開發指南.md", "zh-CN": "组件开发指南.md", en: "widget-guide.en.md" }, plugin: { "zh-TW": "插件開發指南.md", "zh-CN": "插件开发指南.md", en: "plugin-guide.en.md" },
+    theme: { "zh-TW": "主題製作指南.md", "zh-CN": "主题制作指南.md", en: "theme-guide.en.md" } };
   const langHooks = [];
 
   function applyLang() {
@@ -600,6 +607,16 @@ setInterval(render, 1000);`, [[/\b(let|function|new|undefined)\b/g, "k"], [/"[^"
   fetch("market.json").then((r) => r.json()).then((d) => { market = d; drawMarket(false); }).catch(() => { mk.hidden = true; });
   langHooks.push(() => { closeSheet(); drawMarket(false); });
 
+  // ───────────────────────── automation: one rule after another holds, as a day goes by ─────────────────────────
+  const rules = $$("#rules .rule");
+  if (rules.length && !reduce) {
+    let at = 0, timer = 0;
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (e.isIntersecting) timer = setInterval(() => { at = (at + 1) % rules.length; rules.forEach((r, k) => r.classList.toggle("on", k === at)); }, 2600);
+    }, { threshold: 0.3 }).observe($("#rules"));
+  }
+
   // ───────────────────────── entrances (once each), and the story's scroll ─────────────────────────
   function entrances() {
     if (reduce) { tagsBox.hidden = true; $$(".grid").forEach((g) => { g.hidden = true; }); } // the desk as it ends up
@@ -636,6 +653,9 @@ setInterval(render, 1000);`, [[/\b(let|function|new|undefined)\b/g, "k"], [/"[^"
     const tilesW = $$(".tile-w", wall);
     tilesW.forEach((t) => { t.style.opacity = 0; });
     once(wall, () => tilesW.forEach((t, i) => enter(t, { y: [60, 0], rotate: [3, 0] }, i * 0.07, spring(300, 22))), 0.1);
+    // the rules come in one under another
+    rules.forEach((r) => { r.style.opacity = 0; });
+    once($("#rules"), () => rules.forEach((r, i) => enter(r, { x: [-26, 0] }, i * 0.08, spring(380, 26))), 0.3);
     // the market window opens with its shelves filled one after another
     once(mk, () => { mk.style.opacity = 1; drawMarket(true); }, 0.25);
     mk.style.opacity = 0;

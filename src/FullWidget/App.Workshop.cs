@@ -125,6 +125,15 @@ sealed partial class App
     }
 
     /// A one-word question to the service, to see that the address, key and model work.
+    /// Where to report what an AI made that shouldn't be (Microsoft Store policy 11.16): a new
+    /// issue on GitHub, in the browser, for the user to fill in. Nothing goes with it by itself.
+    public static void ReportAiContent()
+    {
+        string title = Uri.EscapeDataString(Strings.ReportAiTitle);
+        string body = Uri.EscapeDataString(Strings.ReportAiBody);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"https://github.com/hmgvibe/FullWidget/issues/new?labels=ai-content&title={title}&body={body}") { UseShellExecute = true });
+    }
+
     public async Task<object> TestAiAsync()
     {
         var (p, url, model) = AiService() ?? throw new BridgeException("no provider");

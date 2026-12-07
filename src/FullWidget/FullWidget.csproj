@@ -51,6 +51,9 @@
     <None Include="..\..\docs\插件開發指南.md" Link="docs\插件開發指南.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\插件开发指南.md" Link="docs\插件开发指南.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\plugin-guide.en.md" Link="docs\plugin-guide.en.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\主題製作指南.md" Link="docs\主題製作指南.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\主题制作指南.md" Link="docs\主题制作指南.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\theme-guide.en.md" Link="docs\theme-guide.en.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

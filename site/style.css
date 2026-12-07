@@ -220,6 +220,26 @@ h1 { font: 600 clamp(44px, 6vw, 88px)/1.06 var(--display); letter-spacing: -0.03
 .head.row { max-width: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .split .head { margin-bottom: 0; }
+.split.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.split.flip > .head { order: 2; }
+
+/* automation: rules that read like sentences, the one that holds now lit (as in the Control Center) */
+.rules { display: grid; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line), 0 50px 100px rgba(0, 0, 0, 0.45); }
+.rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 62px; padding: 12px 16px; border-radius: 15px; background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 0 0 1px var(--line); transition: background-color 0.35s, box-shadow 0.35s; }
+.rule .kw { color: var(--fg-3); font-size: 14px; font-weight: 600; }
+.rule .ch { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 15px; line-height: 1.2; white-space: nowrap; }
+.rule .ch.act { background: rgba(125, 226, 196, 0.12); color: var(--mint); }
+.rule .st { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; color: var(--mint); font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.35s; }
+.rule .st i { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 0 rgba(125, 226, 196, 0.5); }
+.rule.on { background: rgba(125, 226, 196, 0.06); box-shadow: inset 3px 0 0 var(--mint), inset 0 0 0 1px rgba(125, 226, 196, 0.22); }
+.rule.on .st { opacity: 1; }
+.rule.on .st i { animation: hold 1.8s ease-out 3; }
+@keyframes hold { from { box-shadow: 0 0 0 0 rgba(125, 226, 196, 0.5); } to { box-shadow: 0 0 0 9px rgba(125, 226, 196, 0); } }
+.glance { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.keys { display: inline-flex; gap: 6px; }
+kbd { min-width: 34px; padding: 5px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--line-2), inset 0 -2px 0 rgba(255, 255, 255, 0.06);
+  color: var(--fg); font: 600 13px/1.2 var(--mono); text-align: center; }
 
 /* scaled canvases (a desktop at its real size, fitted to its box) */
 .fit { position: relative; overflow: hidden; }
@@ -394,7 +414,8 @@ h1 { font: 600 clamp(44px, 6vw, 88px)/1.06 var(--display); letter-spacing: -0.03
 @media (max-width: 980px) {
   .nav-links { display: none; }
   .nav-end { margin-left: auto; }
-  .split { grid-template-columns: 1fr; gap: 40px; }
+  .split, .split.flip { grid-template-columns: 1fr; gap: 40px; }
+  .split.flip > .head { order: 0; }
   .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-desks, .g-desks li { grid-template-columns: 1fr; }
@@ -453,5 +474,6 @@ h1 { font: 600 clamp(44px, 6vw, 88px)/1.06 var(--display); letter-spacing: -0.03
 
 @media (prefers-reduced-motion: reduce) {
   .caret, .c-skel i, .w-status i, .prompt.thinking .aura { animation: none; }
-  .btn, .chip-bg, .tab-bg, .toast, .theme-stage .wp { transition: none; }
+  .btn, .chip-bg, .tab-bg, .toast, .theme-stage .wp, .rule, .rule .st { transition: none; }
+  .rule.on .st i { animation: none; }
 }

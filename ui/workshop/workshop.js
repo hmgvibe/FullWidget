@@ -887,6 +887,7 @@ document.addEventListener("click", (e) => {
     case "drafts": toggleMenu(a); break;
     case "newDraft": built = null; view = "start"; ui.what = "widget"; remember(); if (HAND) handFlush().then(() => S.draft ? api("ws.closeDraft") : render()); else S.draft ? api("ws.closeDraft") : render(); break;
     case "deskBack": built = null; view = "desk"; S.draft ? api("ws.closeDraft") : render(); break;
+    case "reportAi": closeMenu(); api("ws.report"); break;
     case "deskNew": closeDesk(); built = null; view = "start"; ui.what = "desk"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
     case "deskSend": deskAsk($("desk-ask").value); break;
     case "deskCopy": deskCopy($("desk-ask") ? $("desk-ask").value : ""); break;
@@ -969,7 +970,7 @@ function toggleMenu(btn) {
   const desk = HAND ? handMenuDesk() : D ? `<button data-a="deskBack" class="${!S.draft && view === "desk" ? "on" : ""}">${esc(t("排桌面：{name}", { name: D.plan ? D.plan.name : t("還沒排好") }))}<small>${t("正在排")}</small></button><hr>` : "";
   m.innerHTML = `${desk}${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}<small>${x.installed ? t("在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
     ${S.drafts.length ? "<hr>" : ""}${HAND ? `<button data-a="newDraft">＋ ${t("寫一個新的組件")}</button><button data-a="h-deskNew">＋ ${t("排一個新的桌面")}</button>`
-      : `<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button>`}`;
+      : `<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button><hr><button data-a="reportAi">${t("回報 AI 做出的不當內容…")}</button>`}`;
   m.hidden = false;
   cover(true);
 }

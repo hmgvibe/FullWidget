@@ -21,6 +21,8 @@ Desktop widgets for Windows — [English below](#english).
 
 **自己寫組件：** 控制中心側欄的「人工工坊」：左邊寫 HTML、CSS 和 JavaScript，旁邊馬上跑起來，顏色、大小和間距點選了就能調；那裏也能用拖的排一整套桌面，看滿意了再套用。想用自己的編輯器：右鍵系統匣圖標 →「添加組件」→「新建組件…」，或在控制中心「添加組件」頁右上角按「新建組件…」。說明在「開發文檔」。
 
+**2.0 的新功能怎麼用：** AI 工坊、一句話排桌面、桌面方案、自己的主題、自動切換和一瞥，見[使用說明](docs/使用說明.md)（[简体](docs/使用说明.md)）；想用 CSS 做主題，見[主題製作指南](docs/主題製作指南.md)。
+
 **移除：** Store 版到 Windows「設定 → 應用程式」解除安裝，它的組件和設定會一起刪除。用安裝程式裝的，到 Windows「設定 → 應用程式」解除安裝即可，你的組件和設定會保留。用 zip 的：先退出 FullWidget，在命令列執行 `FullWidget.exe --cleanup`（從開機啟動和 .fwz 檔案類型中移除），再刪掉程式資料夾；資料在 `%AppData%\FullWidget` 和 `%LocalAppData%\FullWidget`。
 
 
@@ -69,6 +71,8 @@ The installer and the `full` zip need nothing else; the smaller zip also needs t
 **Where data goes:** settings and what widgets save live in `%AppData%\FullWidget`; the Store version has its own folder, which Settings → Data location opens. To keep data next to the app (on a USB stick, say), create an empty file named `portable` next to `FullWidget.exe`; data then goes into the `data` folder beside it.
 
 **Make your own widget:** open the Workbench in the Control Center's sidebar: write HTML, CSS and JavaScript on the left and it runs beside them as you type; colors, sizes and spacing can be picked and changed without code. A whole desk can be arranged there too, by dragging, and applied once it looks right. To use your own editor: right-click the tray icon → Add widget → New widget…, or press New widget… at the top right of the Control Center's Add widgets page. See the Developer guide.
+
+**What 2.0 adds and how to use it:** the AI Workshop, a whole desk from one sentence, desks to share, themes of your own, Automation and Glance are in the [user guide](docs/user-guide.en.md); to make a theme in CSS, see the [theme guide](docs/theme-guide.en.md).
 
 **Removing it:** uninstall the Store version under Windows Settings → Apps; its widgets and settings go with it. Installed with the installer, uninstall it under Windows Settings → Apps; your widgets and settings stay. From a zip: quit FullWidget, run `FullWidget.exe --cleanup` from a command prompt (takes it out of startup and the .fwz file type), then delete the app folder. Data is in `%AppData%\FullWidget` and `%LocalAppData%\FullWidget`.
 

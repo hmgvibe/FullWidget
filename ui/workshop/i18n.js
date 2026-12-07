@@ -276,6 +276,7 @@ const PHRASES = [
   ["FullWidget 人工工坊", "FullWidget 人工工坊", "FullWidget Workbench"],
   ["人工工坊", "人工工坊", "Workbench"],
   ["這個草稿在另一個工坊裏打開了", "这个草稿在另一个工坊里打开了", "This draft was opened in the other workshop"],
+  ["回報 AI 做出的不當內容…", "举报 AI 做出的不当内容…", "Report something the AI made…"],
   ["寫一個新的組件", "写一个新的组件", "Write a new widget"],
   ["點組件裏的一個地方，在右邊改它的顏色、字和間距。拖一個框選一塊，按住 Ctrl 多選。", "点组件里的一个地方，在右边改它的颜色、字和间距。拖一个框选一块，按住 Ctrl 多选。", "Click a part of the widget to change its colours, text and spacing on the right. Drag a box to pick an area; hold Ctrl to pick several."],
   ["打字停下來一會兒、按 Ctrl+S、在屬性面板或組件頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。", "打字停下来一会儿、按 Ctrl+S、在属性面板或组件页改，都存成一个版本。回到旧版本后再改，后面的版本就不要了。", "A pause in your typing, Ctrl+S, or a change in the property panel or the Widget tab each keep a version. Change an older version and the ones after it go."],

@@ -836,6 +836,11 @@ const PHRASES = [
   ["規則符合時收起來，結束後回來。", "规则符合时收起来，结束后回来。", "Hidden while the rule holds, back after."],
   ["時間寫成 22:00 這樣", "时间写成 22:00 这样", "Write times like 22:00"],
   ["自動切換暫時收起來了", "自动切换暂时收起来了", "Hidden by automation for now"],
+  ["主題製作指南", "主题制作指南", "Theme guide"],
+  ["回報不當內容", "举报不当内容", "Report harmful content"],
+  ["AI 做出的東西冒犯人、違法或有害，請告訴我們：會在瀏覽器裏打開 GitHub 的回報頁，由你自己填寫。", "AI 做出的东西冒犯人、违法或有害，请告诉我们：会在浏览器里打开 GitHub 的反馈页，由你自己填写。", "If something the AI made is offensive, illegal or harmful, tell us: this opens a GitHub report page in your browser for you to fill in."],
+  ["回報…", "举报…", "Report…"],
+  ["theme.json 和 theme.css 能寫什麼、怎麼寫。也可以把整份交給 AI，請它幫你寫。", "theme.json 和 theme.css 能写什么、怎么写。也可以把整份交给 AI，请它帮你写。", "What theme.json and theme.css can hold, and how to write them. You can also hand the whole guide to an AI and have it write them."],
   ["讓 Windows 用 FullWidget 打開下載的組件檔案。預覽版不會自己接手，正式版在用的話照舊由它打開；打開這個開關就改由預覽版打開。", "让 Windows 用 FullWidget 打开下载的组件文件。预览版不会自己接手，正式版在用的话照旧由它打开；打开这个开关就改由预览版打开。", "Have Windows open downloaded widget files with FullWidget. A preview doesn't take this over by itself, so the stable copy, if you have it, still opens them; turn this on to have the preview open them."],
   ["顏色寫成 #RRGGBB 或 #RGB，例如 #ff8800", "颜色写成 #RRGGBB 或 #RGB，例如 #ff8800", "Write a color as #RRGGBB or #RGB, e.g. #ff8800"],
 ];

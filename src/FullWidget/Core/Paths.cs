@@ -44,6 +44,7 @@ static class Paths
     {
         ["widget"] = ("組件開發指南.md", "组件开发指南.md", "widget-guide.en.md"),
         ["plugin"] = ("插件開發指南.md", "插件开发指南.md", "plugin-guide.en.md"),
+        ["theme"] = ("主題製作指南.md", "主题制作指南.md", "theme-guide.en.md"),
     };
 
     /// A developer guide: "widget" (writing widgets) or "plugin" (writing plugins) in the UI

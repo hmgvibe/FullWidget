@@ -428,6 +428,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
                 break;
             case "ai.key": app.SetAiKey(Str(p, "key")); break;
             case "ai.test": return app.TestAiAsync().ContinueWith(t => t.IsFaulted ? throw t.Exception!.InnerException! : (object?)t.Result);
+            case "ai.report": App.ReportAiContent(); break;
             case "ai.keyPage":
                 if (app.AiProvider()?.KeyPage is { } kp) Process.Start(new ProcessStartInfo(kp) { UseShellExecute = true });
                 break;

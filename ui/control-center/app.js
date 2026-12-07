@@ -1027,6 +1027,7 @@ function themeEditor(th) {
         <div class="panel-head"><div><h2>${t("進階")}</h2><p>${t("theme.css 會放進每個組件頁面。存檔後桌面上的組件馬上跟著變。")}</p></div></div>
         <div class="form">
           ${row("theme.css", "編輯器改的值寫在它最前面那一段，你寫的放在後面。", `<button class="btn small" data-action="teCss">${t("用記事本打開")}</button><button class="btn small quiet" data-action="teFolder">${t("打開資料夾")}</button>`, { key: "te-css" })}
+          ${row("主題製作指南", "theme.json 和 theme.css 能寫什麼、怎麼寫。也可以把整份交給 AI，請它幫你寫。", `<button class="btn small" data-action="themeGuide">${t("打開")}</button>`, { key: "te-guide" })}
           ${row("只改一個組件", "", `<code class="te-code">:root[data-widget="fullwidget.clock"] .time { … }</code><button class="btn small quiet" data-action="teCopyCode">${t("複製")}</button>`, { key: "te-one" })}
           ${row("大小", over ? "超過 10 MB 了：主題最大 10 MB，匯出和上市場都不行。把太大的字體或圖片換掉吧。" : "主題最大 10 MB。",
             `<span class="num${over ? " over" : ""}">${esc(kb(size))}</span>`, { key: "te-size" })}
@@ -1143,6 +1144,7 @@ function aiRows() {
     : "key 會用 Windows 的加密存在這台電腦上，只有這個 Windows 帳號解得開。",
     a.hasKey ? `<span class="have-key">${t("已保存")} ••••••••</span><button class="btn small" data-action="aiKeyNew">${t("換一個")}</button><button class="btn small quiet danger" data-action="aiKeyDelete">${t("刪除")}</button>`
       : `<input class="field" type="password" id="ai-key" placeholder="${esc(t("貼上 key"))}" autocomplete="off" spellcheck="false"><button class="btn small primary" data-action="aiKeySave">${t("保存")}</button>${p.keyPage ? `<button class="link" data-action="aiKeyPage">${t("去哪裏拿？")}</button>` : ""}`, { key: "ai-key" });
+  html += row("回報不當內容", "AI 做出的東西冒犯人、違法或有害，請告訴我們：會在瀏覽器裏打開 GitHub 的回報頁，由你自己填寫。", `<button class="btn small" data-action="aiReport">${t("回報…")}</button>`, { key: "ai-report" });
   html += row("測試連線", aiTest ? aiTest : "問它一句話，看看地址、key 和模型都對。", `<button class="btn small" data-action="aiTest"${a.hasKey ? "" : " disabled"}>${t("測試")}</button>`, { key: "ai-test" });
   const sees = a.canSee ?? p.vision;
   html += row("附上截圖", sees ? "在工坊裏選了組件的一部分再問 AI 時，附上那一塊的截圖；排整個桌面時，附上一張縮小的桌布，讓 AI 看著它決定每個組件放哪裏。"
@@ -2088,6 +2090,7 @@ function onAction(a) {
     case "guide": api("app.guide"); break;
     case "startupSettings": api("app.startupSettings"); break;
     case "pluginGuide": api("app.guide", { doc: "plugin" }); break;
+    case "themeGuide": api("app.guide", { doc: "theme" }); break;
     case "widgetFolder": api("widget.openFolder", { widget: a.dataset.widget }); break;
     case "export": {
       const m = widgetOf(a.dataset.widget);
@@ -2168,6 +2171,7 @@ function onAction(a) {
     case "aiKeyNew": api("ai.key", { key: "" }).then(() => setTimeout(() => $("ai-key")?.focus(), 200)); break;
     case "aiKeyDelete": if (armed(a, t("再按一次刪除"), "aikey")) api("ai.key", { key: "" }).then(() => toast(t("key 已刪除"))); break;
     case "aiKeyPage": api("ai.keyPage"); break;
+    case "aiReport": api("ai.report"); break;
     case "aiModelPick": if (modelPick) closeModelPick(); else openModelPick(a); break;
     case "aiTest":
       a.disabled = true;

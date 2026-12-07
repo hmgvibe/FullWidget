@@ -1,0 +1,243 @@
+// Draws the Microsoft Store screenshots of the desktop: the real built-in widgets, running on the
+// sample wallpapers (build/preview-photos) in each built-in theme, never anyone's own desktop.
+//
+//   node build/store-shots.mjs --out <folder> [--app <folder>] [--langs zh-TW,zh-CN,en] [--scenes night,paper,…]
+//     writes <folder>/<lang>/<n>-<scene>.png, 1920 × 1080
+//   --app: the pictures of FullWidget's own windows from build/store-app-shots.mjs; with them, the
+//     scenes with the AI workshop, the theme editor and the automation page are drawn too
+//   options: --browser <path to Chrome or Edge>
+//
+// Like build/theme-previews.mjs: the widgets run in a headless Chrome or Edge through
+// site/widget-host.js, with the sample content of build/previews.json and made-up system figures.
+// The weather widgets read open-meteo.com for the sample cities (Taipei, Shanghai, London), so
+// they need the internet. The clocks show the time they're drawn at, which the weather's hours start
+// from too (in the sample city's time zone).
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+const OUT = path.resolve(opt("--out") || "store-shots");
+const APP = opt("--app") ? path.resolve(opt("--app")) : null;
+const LANGS = (opt("--langs") || "zh-TW,zh-CN,en").split(",");
+// the page is laid out at 1536 × 864 and drawn at 1.25×: 1920 × 1080, everything a bit bigger
+const W = 1536, H = 864, SCALE = 1.25;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const BROWSER = opt("--browser") || [
+  process.env.CHROME_PATH,
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+].find((p) => p && fs.existsSync(p));
+if (!BROWSER) { console.error("no Chrome or Edge found (set --browser or CHROME_PATH)"); process.exit(2); }
+
+const SAMPLES = JSON.parse(fs.readFileSync(path.join(ROOT, "build/previews.json"), "utf8"));
+const pick = (v, lang) => (v && typeof v === "object" && !Array.isArray(v) && ("zh-TW" in v || "en" in v) ? v[lang] ?? v.en : v);
+const now = new Date();
+const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+const fill = (v) => JSON.parse(JSON.stringify(v).replaceAll('"{today}"', JSON.stringify(today)));
+
+// ── the scenes: a wallpaper, a theme, and where each widget goes (x, y, width, height at 1536 × 864) ──
+const SCENES = {
+  // the moon over the sea stays clear, top right
+  night: { wall: "4-night-sea.jpg", theme: "instrument", widgets: [
+    ["clock", 56, 56, 440, 220],
+    ["weather", 56, 296, 440, 270],
+    ["calendar", 516, 56, 320, 320],
+    ["sysinfo", 516, 396, 320, 224],
+    ["todo", 1176, 432, 300, 360],
+    ["netspeed", 856, 586, 300, 170],
+  ] },
+  // paper cards on the green hills, the sun left alone
+  paper: { wall: "3-green-hills.jpg", theme: "paper", widgets: [
+    ["analogclock", 64, 64, 250, 250],
+    ["calendar", 334, 64, 320, 320],
+    ["countdown", 64, 334, 250, 190],
+    ["weather", 674, 64, 360, 225],
+    ["notes", 674, 309, 360, 260],
+    ["todo", 334, 404, 320, 360],
+  ] },
+  // just the type, over the dusk sky; the sun behind the hills stays clear
+  dusk: { wall: "1-mountain-dusk.jpg", theme: "type", widgets: [
+    ["clock", 896, 56, 580, 290],
+    ["forecast", 900, 360, 560, 300],
+    ["pomodoro", 64, 64, 340, 190],
+    ["netspeed", 64, 270, 320, 180],
+  ] },
+};
+// a theme of one's own, the one the theme editor shows (build/store-app-shots.mjs makes it the same)
+const DUSK = { id: "my.dusk", base: "instrument", appearance: { accentColor: "#f4a261", radius: 18, background: "#2a1f2d" }, href: "" };
+// FullWidget's windows on a desktop: the window's page (from --app) under a title bar like Windows
+// draws it, at (x, y); the AI workshop's widget is a window of its own, over the workshop's stage
+Object.assign(SCENES, {
+  workshop: { wall: "2-dawn-lake.jpg", theme: "instrument", window: { page: "workshop", x: 158, y: 40, w: 1220, h: 740 }, widgets: [] },
+  themes: { wall: "5-desert.jpg", theme: DUSK, window: { page: "themes", x: 380, y: 70, w: 1120, h: 700 }, widgets: [
+    ["clock", 40, 70, 320, 160],
+    ["weather", 40, 250, 320, 200],
+    ["todo", 40, 470, 320, 330],
+  ] },
+  auto: { wall: "6-snow-peak.jpg", theme: "instrument", window: { page: "auto", x: 40, y: 70, w: 1120, h: 700 }, widgets: [
+    ["clock", 1186, 70, 320, 160],
+    ["sysinfo", 1186, 250, 320, 224],
+    ["netspeed", 1186, 494, 320, 180],
+  ] },
+});
+const ORDER = (opt("--scenes") || Object.keys(SCENES).filter((k) => APP || !SCENES[k].window).join(",")).split(",");
+
+/** JSON to put inside a <script>: "</script>" in it would end the script. */
+const js = (v) => JSON.stringify(v).replace(/</g, String.fromCharCode(92) + "u003c");
+function page(name, lang) {
+  const sc = SCENES[name];
+  const items = sc.widgets.map(([folder, x, y, w, h]) => {
+    const s = SAMPLES[`fullwidget.${folder}`] || {};
+    const settings = Object.fromEntries(Object.entries(s.settings || {}).map(([k, v]) => [k, pick(v, lang)]));
+    const storage = Object.fromEntries(Object.entries(s.storage || {}).map(([k, v]) => [k, fill(pick(v, lang))]));
+    return { folder, x, y, w, h, settings, storage, script: s.script ? pick(s.script, lang) : null, network: !!s.network };
+  });
+  const head = "";
+  const win = sc.window && APP ? (() => {
+    const meta = JSON.parse(fs.readFileSync(path.join(APP, lang, "meta.json"), "utf8"));
+    const title = sc.window.page === "workshop" ? meta.titles.workshop : meta.titles.cc;
+    const { x, y, w, h } = sc.window;
+    let inner = `<img class="page" src="/app/${lang}/${sc.window.page}.png" style="position:absolute;left:0;top:32px;width:${w}px;height:${h}px">`;
+    if (sc.window.page === "workshop") {
+      const st = meta.stage, c = meta.card;
+      inner += `<img class="card" src="/app/${lang}/workshop-preview.png" style="left:${st.x + (st.w - c.width) / 2}px;top:${32 + st.y + (st.h - c.height) / 2}px;width:${c.width}px;height:${c.height}px">`;
+    }
+    return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h + 32}px">
+      <div class="bar"><img src="/fw/build/logo/logo-32.png"><span>${title.replace(/</g, "&lt;")}</span><i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i></div>${inner}</div>`;
+  })() : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden}
+    body{background:#000 url("/fw/build/preview-photos/${sc.wall}") center/cover no-repeat}
+    iframe{position:absolute;border:0;background:transparent}
+    .win{position:absolute;border-radius:8px;overflow:hidden;background:rgb(14,16,19);box-shadow:0 0 0 1px rgba(255,255,255,.10),0 30px 80px rgba(0,0,0,.55),0 8px 24px rgba(0,0,0,.35)}
+    .win .bar{height:32px;display:flex;align-items:center;gap:10px;padding-left:12px;color:#e8e8ea;font:12px "Segoe UI Variable Text","Segoe UI","Microsoft JhengHei UI","Microsoft YaHei UI",sans-serif}
+    .win .bar img{width:16px;height:16px}
+    .win .bar span{flex:1}
+    .win .bar i{width:46px;text-align:center;font:normal 10px "Segoe Fluent Icons","Segoe MDL2 Assets";color:#e8e8ea}
+    .win .page{display:block}
+    .win .card{position:absolute;filter:drop-shadow(0 6px 16px rgba(0,0,0,.45))}
+  </style></head><body>${win}
+  <script src="/fw/site/widget-host.js"></script><script>
+    (async () => {
+      const items = ${js(items)}, lang = ${js(lang)}, head = ${js(head)}, theme = ${js(sc.theme)};
+      const winEl = document.querySelector(".win");
+      const GB = 1024 ** 3;
+      const SYSTEM = { cpu: { usage: 18.4, cores: 12 }, memory: { usage: 54.2, total: 16 * GB, used: Math.round(8.67 * GB), available: Math.round(7.33 * GB) },
+        network: { down: 1240000, up: 186000, totalDown: Math.round(2.1 * GB), totalUp: Math.round(0.7 * GB) },
+        disk: [{ name: "C:", label: "", type: "fixed", total: 476 * GB, free: 128 * GB, usage: 73.1 }] };
+      const calls = {
+        "system.subscribe": () => SYSTEM, "system.unsubscribe": () => null,
+        "system.history": () => { const n = Date.now(), points = []; for (let i = 299; i >= 0; i--) { const s = i / 9; points.push([n - i * 1000, 18 + 6 * Math.sin(s), 54 + Math.sin(s / 3), 1.2e6 * (0.6 + 0.4 * Math.sin(s / 2)), 1.8e5]); } return { now: n, points }; },
+        "media.get": () => ({ available: false }), "media.subscribe": () => ({ available: false }), "media.unsubscribe": () => null,
+        "notify.show": () => null, "notify.cancel": () => null,
+        // the weather's own requests, made here (open-meteo answers any page)
+        "net.fetch": async (p) => { const r = await fetch(p.url); return { url: r.url, status: r.status, statusText: r.statusText, ok: r.ok, headers: {}, body: await r.text(), encoding: "text" }; },
+      };
+      const frames = [];
+      for (const it of items) {
+        const f = document.createElement("iframe");
+        Object.assign(f.style, { left: it.x + "px", top: it.y + "px", width: it.w + "px", height: it.h + "px" });
+        document.body.insertBefore(f, winEl); // under the window
+        window.__step = it.folder;
+        await FWHost.mount(f, { root: "/fw/", folder: it.folder, locale: lang, theme, head, settings: it.settings, storage: it.storage, size: { width: it.w, height: it.h }, calls });
+        frames.push([f, it]);
+      }
+      for (const [f, it] of frames) {
+        f.style.colorScheme = getComputedStyle(f.contentDocument.documentElement).colorScheme || "normal";
+        if (it.script) f.contentWindow.eval(it.script);
+      }
+      window.__step = "fonts";
+      await document.fonts.ready;
+      for (const [f] of frames) await f.contentDocument.fonts.ready;
+      for (const img of document.images) if (!img.complete) await new Promise((r) => { img.onload = img.onerror = r; });
+      // the weather: until its message is gone (the data is in), at most 15 s
+      window.__step = "network";
+      for (let i = 0; i < 60; i++) {
+        if (frames.every(([f, it]) => { if (!it.network) return true; const m = f.contentDocument.getElementById("msg"); return !m || m.hidden; })) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      await new Promise((r) => setTimeout(r, 1200)); // transitions and the first tick
+      window.__ready = true;
+    })().catch((e) => { window.__error = String(e && e.stack || e); });
+  <\/script></body></html>`;
+}
+
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml",
+  ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf" };
+function serve(req, res) {
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/page") { res.setHeader("Content-Type", "text/html; charset=utf-8"); return res.end(page(u.searchParams.get("scene"), u.searchParams.get("lang"))); }
+  const [base, rel] = u.pathname.startsWith("/fw/") ? [ROOT, u.pathname.slice(4)] : u.pathname.startsWith("/app/") && APP ? [APP, u.pathname.slice(5)] : [null, null];
+  if (!base) { res.statusCode = 404; return res.end(); }
+  const file = path.resolve(base, decodeURIComponent(rel));
+  if (!file.startsWith(base + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; return res.end(); }
+  res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
+  res.end(fs.readFileSync(file));
+}
+const server = http.createServer(serve);
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const site = `http://127.0.0.1:${server.address().port}`;
+
+const port = 9400 + Math.floor(Math.random() * 500);
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "fw-store-shots-"));
+const proc = spawn(BROWSER, [
+  "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
+  "--hide-scrollbars", "--force-color-profile=srgb", "--mute-audio", "--no-first-run", "--no-default-browser-check",
+  "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+  "--disable-extensions", "--disable-component-extensions-with-background-pages", "--disable-default-apps", "--disable-sync",
+  "about:blank",
+], { stdio: "ignore" });
+let target;
+for (let i = 0; i < 100 && !target; i++) {
+  await sleep(150);
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page"); } catch { /* not up yet */ }
+}
+if (!target) { proc.kill(); throw new Error("the browser didn't start"); }
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let seq = 0;
+const waiting = new Map();
+ws.onmessage = (m) => { const msg = JSON.parse(m.data); if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); } };
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const n = ++seq;
+  waiting.set(n, (msg) => (msg.error ? reject(new Error(`${method}: ${msg.error.message}`)) : resolve(msg.result)));
+  ws.send(JSON.stringify({ id: n, method, params }));
+});
+const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+await send("Page.enable");
+await send("Page.bringToFront");
+await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: SCALE, mobile: false });
+await send("Emulation.setTimezoneOverride", { timezoneId: "Asia/Taipei" }).catch(() => {});
+
+let failed = 0;
+try {
+  for (const lang of LANGS) {
+    fs.mkdirSync(path.join(OUT, lang), { recursive: true });
+    await send("Emulation.setLocaleOverride", { locale: lang }).catch(() => {});
+    // the sample city's time: the weather's hours start where the clock is
+    await send("Emulation.setTimezoneOverride", { timezoneId: { "zh-TW": "Asia/Taipei", "zh-CN": "Asia/Shanghai", en: "Europe/London" }[lang] || "Asia/Taipei" }).catch(() => {});
+    for (const [i, name] of ORDER.entries()) {
+      await send("Page.navigate", { url: `${site}/page?scene=${encodeURIComponent(name)}&lang=${encodeURIComponent(lang)}` });
+      let state = null;
+      for (let k = 0; k < 200 && !state; k++) { await sleep(150); state = await evaluate("window.__ready ? 'ready' : window.__error || null").catch(() => null); }
+      if (state !== "ready") { console.error(`✗ ${name} ${lang}: ${state || "timed out at " + (await evaluate("window.__step").catch(() => "?"))}`); failed++; continue; }
+      const shot = await send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: W, height: H, scale: 1 } });
+      const file = path.join(OUT, lang, `${i + 1}-${name}.png`);
+      fs.writeFileSync(file, Buffer.from(shot.data, "base64"));
+      console.log(`✓ ${file}`);
+    }
+  }
+} finally {
+  ws.close();
+  proc.kill();
+  server.close();
+  await sleep(300);
+  try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* the browser may still hold it */ }
+}
+process.exit(failed ? 1 : 0);
