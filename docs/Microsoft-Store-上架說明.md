@@ -104,7 +104,7 @@ Add-AppxPackage -Register D:\Claude\Widget\dist\msix\package\AppxManifest.xml
 
 1. 照常發佈 GitHub 版本（改 csproj 版本號、打標籤）。
 2. 執行 `make-msix.ps1`。
-3. Partner Center → **Update** 一個新的提交，只換 Packages 裏的 `.msix`，其他欄位會沿用。
+3. Partner Center → **Update** 一個新的提交，換 Packages 裏的 `.msix`，在每種語言的 Store listings 填「此版本的新增功能」；其他欄位會沿用。
 
 ## 商店頁面文字
 
@@ -341,6 +341,67 @@ Free, open-source desktop widgets for Windows. 38 widgets ready to go; say what 
 - Pauses during full-screen games and videos; no account, no ads, no tracking
 
 **Search terms**: widgets, desktop widgets, AI, clock, weather, customization, desktop
+
+### 此版本的新增功能（2.0）
+
+這次是更新，不是第一次上架：除了換上面的商店頁面文字，還要填「此版本的新增功能」。Partner Center → 這次的提交 → Store listings → 每種語言的「此版本的新增功能」（純文字，最多 1500 字），貼下面的文字（和[發布文案](發布文案/2.0-發布文案.md)裏的一樣）。
+
+#### 繁體中文（zh-TW）
+
+```
+FullWidget 更新到 2.0：加入 AI，說一句話就能做組件、排桌面。
+
+此版本的新增功能：
+
+・AI 工坊：說一句話做出組件，旁邊馬上跑起來；點一下想改的地方，再說一句只改那裏。用你自己選的 AI 服務和 key；不想填 key，也可以把需求複製給任何 AI 聊天。AI 做出的東西有問題，可以在工坊裏回報。
+・一句話排整個桌面：AI 挑組件、填設定、選主題，照著你的桌布排好，先蓋在螢幕上看，滿意再套用。
+・人工工坊：自己寫組件、用拖的排桌面，不用 AI。
+・桌面方案：整套桌面打包成一個檔案分享，別人一鍵照著用。
+・自己的主題：另存新主題、主題編輯器、匯出匯入。
+・FullWidget 市場：組件、插件、桌面方案、主題。
+・自動切換：打開遊戲換遊戲方案、晚上換暗色主題、放音樂時才顯示「正在播放」，全在這台電腦上判斷。
+・一瞥：按 Ctrl+Alt+G，所有組件浮到最上面看一眼。
+
+更新後第一次打開，會先把舊設定備份一份再轉換；原本的組件、設定和佈局方案都保留。
+```
+
+#### 简体中文（zh-CN）
+
+```
+FullWidget 更新到 2.0：加入 AI，说一句话就能做组件、排桌面。
+
+此版本的新增功能：
+
+・AI 工坊：说一句话做出组件，旁边马上跑起来；点一下想改的地方，再说一句只改那里。用你自己选的 AI 服务和 key；不想填 key，也可以把需求复制给任何 AI 聊天。AI 做出的东西有问题，可以在工坊里举报。
+・一句话排整个桌面：AI 挑组件、填设置、选主题，照着你的壁纸排好，先盖在屏幕上看，满意再应用。
+・人工工坊：自己写组件、用拖的排桌面，不用 AI。
+・桌面方案：整套桌面打包成一个文件分享，别人一键照着用。
+・自己的主题：另存新主题、主题编辑器、导出导入。
+・FullWidget 市场：组件、插件、桌面方案、主题。
+・自动切换：打开游戏换游戏方案、晚上换暗色主题、放音乐时才显示“正在播放”，全在这台电脑上判断。
+・一瞥：按 Ctrl+Alt+G，所有组件浮到最上面看一眼。
+
+更新后第一次打开，会先把旧设置备份一份再转换；原来的组件、设置和布局方案都保留。
+```
+
+#### English (en-US)
+
+```
+FullWidget is updated to 2.0, with AI: say it, and widgets and whole desks are made for you.
+
+New in this version:
+
+- AI Workshop: say what widget you want and it runs beside you as it's made; click a part and say one more thing to change just that. It uses the AI service and key you choose, or copy the request to any AI chat without a key. If something the AI made isn't right, report it from the workshop.
+- A whole desk from one sentence: the AI picks widgets, settings and a theme around your wallpaper; see it on your screen, then apply it.
+- Workbench: write widgets and arrange desks yourself, no AI needed.
+- Desks: share a whole desktop as one file; others apply it in one go.
+- Themes of your own: save a new theme, a theme editor, export and import.
+- FullWidget Market: widgets, plugins, desks and themes.
+- Automation: a gaming layout while a game is in front, a dark theme at night, the music widget only while music plays, all worked out on your PC.
+- Glance: press Ctrl+Alt+G to bring every widget to the top for a look.
+
+The first time you open it after updating, your old settings are backed up before they're converted; your widgets, settings and layouts stay.
+```
 
 ### 截圖（2.0）
 
