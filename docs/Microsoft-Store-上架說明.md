@@ -231,7 +231,7 @@ The Store version does not update itself: its built-in updater is turned off, an
 
 | 政策 | 要求 | FullWidget 2.0 |
 |---|---|---|
-| **11.16 Live Generative AI Content** | 在商店頁面（metadata）寫明用了生成式 AI；送審時在 Partner Center 勾選用了生成式 AI；AI 生成的內容要符合所有商店政策；**給用戶一個回報不當內容的管道**，並處理回報 | 描述裏寫明（見下面的新文字）。送審時勾選。回報管道：AI 工坊的選單「回報 AI 做出的不當內容…」和「設定 → AI 工坊 → 回報不當內容」，都打開 GitHub 的回報頁（標籤 `ai-content`），由用戶自己填，什麼都不會自動送出。**收到回報要處理**：看 GitHub 上 `ai-content` 的 issue |
+| **11.16 Live Generative AI Content** | 在商店頁面（metadata）寫明用了生成式 AI；送審時在 Partner Center 註明用了生成式 AI；AI 生成的內容要符合所有商店政策；**給用戶一個回報不當內容的管道**，並處理回報 | 描述裏寫明（見下面的新文字）。Partner Center 沒有專門的勾選框（2026-12-08 查過：提交流程和 Microsoft Learn 的 MSIX 提交說明都沒有這一項），所以寫在「提交選項 → Notes for certification」（見下面 2.0 的那份，有一段 Live generative AI）；年齡分級問卷問到的話照實填。回報管道：AI 工坊的選單「回報 AI 做出的不當內容…」和「設定 → AI 工坊 → 回報不當內容」，都打開 GitHub 的回報頁（標籤 `ai-content`），由用戶自己填，什麼都不會自動送出。**收到回報要處理**：看 GitHub 上 `ai-content` 的 issue |
 | 10.2.2 動態載入的程式碼 | 不能下載程式碼來改變或擴充已描述的功能 | AI 做的組件和市場上的組件一樣，是描述裏寫明的功能，在 WebView2 的沙盒裏跑，要用的網站和功能先列給用戶同意。Notes for certification 裏說明 |
 | 10.2.4 依賴其他軟體 | 主要功能依賴別的服務時，要在描述開頭寫明 | 主要功能（組件）不依賴 AI。AI 功能用的是用戶自己的 AI 服務和 key，或免費模式（複製給任何 AI 聊天）：描述裏寫明，不用放開頭 |
 | 10.5.1 隱私政策 | 收集或傳送個人資料就要有隱私政策 | 照舊用 README 的隱私一節，已經寫了 AI 工坊和一句話排桌面送什麼、送去哪 |
