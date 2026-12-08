@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FullWidget 開發歷程</title>
+<style>
+  :root {
+    --bg: #0d0e0b;
+    --panel: #15170f;
+    --line: #2a2d22;
+    --ink: #ecede2;
+    --muted: #9a9d8c;
+    --faint: #6b6e5f;
+    --lime: #cdf03e;
+    --lime-dim: #8fa82a;
+    --warm: #f0b45a;
+    --cjk: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    --num: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.75 var(--cjk); -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--lime); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 0.88em var(--mono); background: #1d2016; padding: 1px 6px; border-radius: 4px; color: #dfe6c0; }
+
+  /* ---------- hero ---------- */
+  .hero { max-width: 1180px; margin: 0 auto; padding: 96px 40px 40px; }
+  .eyebrow { font: 600 13px/1 var(--num); letter-spacing: .18em; text-transform: uppercase; color: var(--lime); }
+  .hero h1 { font-size: clamp(44px, 7vw, 88px); line-height: 1.05; margin: 20px 0 18px; font-weight: 800; letter-spacing: -.01em; }
+  .hero h1 span { color: var(--lime); }
+  .hero .lede { font-size: 20px; color: var(--muted); max-width: 760px; margin: 0; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-top: 56px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .stat { background: var(--panel); padding: 22px 22px 18px; }
+  .stat b { display: block; font: 700 40px/1 var(--num); color: var(--ink); }
+  .stat span { display: block; margin-top: 10px; font-size: 14px; color: var(--muted); }
+
+  /* ---------- version rail ---------- */
+  .rail-wrap { max-width: 1180px; margin: 0 auto; padding: 24px 40px 8px; }
+  .rail-title { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .rail { position: relative; height: 228px; margin: 0 12px; }
+  .rail::before { content: ""; position: absolute; left: 0; right: 0; top: 105px; height: 2px; background: linear-gradient(90deg, var(--line), var(--lime-dim) 70%, var(--lime)); }
+  .m { position: absolute; top: 105px; transform: translateX(-50%); }
+  .m i { position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 4px var(--bg); }
+  .m.pre i { background: var(--faint); }
+  .m.store i { background: var(--warm); }
+  .m.big i { left: -8px; top: -7px; width: 16px; height: 16px; }
+  .m em { position: absolute; left: 0; width: 1px; background: var(--line); }
+  .m small { position: absolute; transform: translateX(-50%); white-space: nowrap; font: 12px/1.35 var(--num); color: var(--muted); text-align: center; }
+  .m small b { display: block; font-size: 13px; color: var(--ink); font-weight: 600; }
+  .m.big small b { color: var(--lime); }
+  .m.up1 em { top: -36px; height: 30px; } .m.up1 small { bottom: 40px; }
+  .m.up2 em { top: -80px; height: 74px; } .m.up2 small { bottom: 84px; }
+  .m.dn1 em { top: 8px; height: 28px; }   .m.dn1 small { top: 38px; }
+  .m.dn2 em { top: 8px; height: 70px; }   .m.dn2 small { top: 80px; }
+  .rail-ends { display: flex; justify-content: space-between; font: 12px var(--num); color: var(--faint); margin: 4px 12px 0; }
+
+  /* ---------- layout ---------- */
+  .layout { max-width: 1180px; margin: 40px auto 0; padding: 0 40px 120px; display: grid; grid-template-columns: 220px 1fr; gap: 56px; }
+  nav.toc { position: sticky; top: 28px; align-self: start; font-size: 14px; }
+  nav.toc .h { font: 600 12px/1 var(--num); letter-spacing: .16em; color: var(--faint); text-transform: uppercase; margin-bottom: 14px; }
+  nav.toc a { display: block; color: var(--muted); padding: 5px 0 5px 14px; border-left: 2px solid var(--line); line-height: 1.4; }
+  nav.toc a small { display: block; font: 11px var(--num); color: var(--faint); }
+  nav.toc a:hover { color: var(--ink); text-decoration: none; }
+  nav.toc a.on { color: var(--ink); border-left-color: var(--lime); }
+
+  /* ---------- chapters ---------- */
+  section.ch { padding: 8px 0 56px; border-bottom: 1px solid var(--line); margin-bottom: 56px; }
+  section.ch:last-of-type { border-bottom: 0; }
+  .ch-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .ch-no { font: 700 13px/1 var(--num); color: var(--lime); letter-spacing: .12em; }
+  .ch-date { font: 500 14px/1 var(--num); color: var(--muted); }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font: 600 12px/1 var(--num); padding: 5px 9px 4px; border-radius: 999px; background: #222617; color: var(--lime); border: 1px solid #39401f; }
+  .tag.grey { color: var(--muted); background: #1b1c17; border-color: var(--line); }
+  .tag.warm { color: var(--warm); background: #2a2114; border-color: #4a3a1e; }
+  h2 { font-size: 34px; line-height: 1.25; margin: 14px 0 12px; font-weight: 800; }
+  .sum { font-size: 18px; color: #cfd1c3; margin: 0 0 22px; max-width: 760px; }
+  h3 { font-size: 17px; margin: 28px 0 8px; color: var(--ink); }
+  h3::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--lime); margin-right: 10px; vertical-align: 2px; }
+  ul { padding-left: 1.2em; margin: 6px 0; }
+  li { margin: 4px 0; }
+  li::marker { color: var(--faint); }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+
+  blockquote { margin: 18px 0; padding: 18px 22px; border-left: 3px solid var(--lime); background: var(--panel); border-radius: 0 10px 10px 0; font-size: 17px; }
+  blockquote cite { display: block; margin-top: 8px; font: normal 13px var(--num); color: var(--faint); }
+
+  .note { margin: 18px 0; padding: 14px 18px; border: 1px dashed #3b3f2c; border-radius: 10px; color: #cfd1c3; font-size: 15px; }
+  .note b { color: var(--warm); }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td:first-child { white-space: nowrap; color: var(--ink); font-weight: 600; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h4 { margin: 0 0 6px; font-size: 15px; color: var(--lime); }
+  .card p, .card ul { font-size: 15px; color: #cfd1c3; margin: 4px 0; }
+
+  .ver { margin: 16px 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); }
+  .ver > b { font: 700 15px var(--num); color: var(--lime); }
+  .ver > b small { display: block; margin-top: 4px; font: 400 15px/1.7 var(--cjk); color: #cfd1c3; }
+
+  .themes-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+  .themes-row span { padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+  .t-paper { background: #efe6d2; color: #3b2f22; }
+  .t-inst { background: #12202b; color: #8fd3ff; border: 1px solid #23465e; }
+  .t-type { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(6px); }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: 32px 40px 64px; color: var(--faint); font-size: 13px; border-top: 1px solid var(--line); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { display: none; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: 1fr; }
+    .rail-wrap { overflow-x: auto; }
+    .rail { min-width: 900px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">FullWidget · 開發歷程</div>
+  <h1>從一句需求<br>到 <span>2.0</span></h1>
+  <p class="lede">2026 年 11 月 1 日到 12 月 9 日。一個「兼顧輕量和高度自定義」的桌面小組件軟件，怎樣一步步長成今天的 FullWidget</p>
+  <div class="stats">
+    <div class="stat"><b>39</b><span>天</span></div>
+    <div class="stat"><b>15</b><span>個公開版本<br>（含 5 個預覽版）</span></div>
+    <div class="stat"><b>38</b><span>個內建組件</span></div>
+    <div class="stat"><b>131</b><span>次提交<br>（從 1.2.0 進 Git 起算）</span></div>
+    <div class="stat"><b>3</b><span>種介面語言<br>繁中・簡中・英文</span></div>
+  </div>
+</header>
+
+<div class="rail-wrap">
+  <div class="rail-title">版本時間軸（按日期等比排列）</div>
+  <div class="rail">
+    <div class="m pre up2" style="left:0%"><i></i><em></em><small><b>M0–M5</b>1.0.0 · 11/01</small></div>
+    <div class="m pre dn1" style="left:2.63%"><i></i><em></em><small><b>1.1.0</b>11/02</small></div>
+    <div class="m up1" style="left:4%"><i></i><em></em><small><b>1.2.0</b>改名 FullWidget</small></div>
+    <div class="m dn2" style="left:5.26%"><i></i><em></em><small><b>1.2.1–1.2.3</b>11/03</small></div>
+    <div class="m up1" style="left:21.05%"><i></i><em></em><small><b>1.3.0</b>11/09</small></div>
+    <div class="m dn1" style="left:36.84%"><i></i><em></em><small><b>1.4.0 / 1.4.1</b>插件 · 11/15</small></div>
+    <div class="m store up1" style="left:42.1%"><i></i><em></em><small><b>Microsoft Store</b>11/17 打包</small></div>
+    <div class="m dn1" style="left:57.9%"><i></i><em></em><small><b>1.4.2</b>11/23</small></div>
+    <div class="m up2" style="left:71.05%"><i></i><em></em><small><b>1.5.0</b>快照卡片 · 11/28</small></div>
+    <div class="m pre dn2" style="left:73.68%"><i></i><em></em><small><b>1.6.0（沒發）</b>2.0 計劃 · 11/29</small></div>
+    <div class="m up1" style="left:76.3%"><i></i><em></em><small><b>preview.1</b>11/30</small></div>
+    <div class="m dn1" style="left:84.2%"><i></i><em></em><small><b>preview.3</b>12/03</small></div>
+    <div class="m up2" style="left:89.5%"><i></i><em></em><small><b>preview.4</b>12/05</small></div>
+    <div class="m dn2" style="left:92.1%"><i></i><em></em><small><b>preview.5 / 6</b>12/06</small></div>
+    <div class="m big up1" style="left:97.4%"><i></i><em></em><small><b>2.0.0</b>12/08 發佈</small></div>
+  </div>
+  <div class="rail-ends"><span>11 月 1 日</span><span>12 月 9 日</span></div>
+</div>
+
+<div class="layout">
+  <nav class="toc" id="toc">
+    <div class="h">目錄</div>
+    <a href="#c0">一句需求<small>11/01</small></a>
+    <a href="#c1">M0 技術驗證<small>11/01</small></a>
+    <a href="#c2">M1–M5：1.0<small>11/01</small></a>
+    <a href="#c3">M6–M9：38 個組件<small>11/01–11/02</small></a>
+    <a href="#c4">改名、上 GitHub：1.2<small>11/02–11/03</small></a>
+    <a href="#c5">聽用戶的：1.3<small>11/08–11/09</small></a>
+    <a href="#c6">插件與 Store：1.4<small>11/14–11/23</small></a>
+    <a href="#c7">快照卡片：1.5<small>11/28</small></a>
+    <a href="#c8">沒發的 1.6<small>11/29</small></a>
+    <a href="#c9">2.0 的構想和計劃<small>11/29</small></a>
+    <a href="#c10">兩天五個階段<small>11/29–11/30</small></a>
+    <a href="#c11">預覽版一路改<small>12/01–12/06</small></a>
+    <a href="#c12">2.0.0 正式版<small>12/07–12/08</small></a>
+    <a href="#c13">之後<small>12/09</small></a>
+    <a href="#c14">一路沒變的事<small>貫穿全程</small></a>
+  </nav>
+
+  <main>
+
+    <!-- 0 -->
+    <section class="ch" id="c0">
+      <div class="ch-head"><span class="ch-no">序章</span><span class="ch-date">2026-11-01</span></div>
+      <h2>一句需求</h2>
+      <blockquote>
+        做一個 Windows 桌面小組件軟件，面向所有程度的用户：普通用戶可以使用軟件自帶的組件，中等用戶可以使用有 UI 界面的設定的自定義，高等用戶可以自己寫組件。簡單來說，就是要兼顧輕量和高度自定義。
+        <cite>— 第一則訊息，11 月 1 日下午</cite>
+      </blockquote>
+      <p>接着是「先做計劃」。計劃把一個軟件拆成三種用法，這個結構一直用到今天：</p>
+      <table>
+        <tr><th>用戶</th><th>怎麼用</th><th>要做到的</th></tr>
+        <tr><td>普通</td><td>從組件庫點「添加」，拖到喜歡的位置</td><td>開箱即用、不用看說明</td></tr>
+        <tr><td>中等</td><td>在控制中心用表單改外觀和選項，桌面上即時預覽</td><td>不寫代碼也能做出自己的風格</td></tr>
+        <tr><td>高等</td><td>自己寫組件，一個資料夾就是一個組件</td><td>用熟悉的 HTML/CSS/JS，有 API、文檔、熱重載</td></tr>
+      </table>
+      <h3>技術選型</h3>
+      <ul>
+        <li><b>宿主：</b>C# / .NET 9，直接呼叫 Win32 控制視窗層級、穿透和 DPI</li>
+        <li><b>組件：</b>WebView2 網頁。Windows 11 內建，不用打包瀏覽器；HTML/CSS 對寫組件的人最友好</li>
+        <li><b>放棄的：</b>Electron（安裝包約 150 MB、記憶體高）、Tauri（用不上跨平台）、像 Rainmeter 那樣的原生自繪（最省資源，但要學私有格式，自定義上限低）</li>
+      </ul>
+    </section>
+
+    <!-- 1 -->
+    <section class="ch" id="c1">
+      <div class="ch-head"><span class="ch-no">第一章</span><span class="ch-date">2026-11-01 上午</span><div class="tags"><span class="tag grey">M0</span></div></div>
+      <h2>M0：先證明做得出來</h2>
+      <p class="sum">寫正式代碼前，先用一個小程式把最沒把握的幾件事試一遍。全部通過，C# + WebView2 方案定案</p>
+      <div class="grid2">
+        <div class="card"><h4>通過</h4><ul>
+          <li>真透明 + CSS 畫的圓角和陰影</li>
+          <li>毛玻璃（Acrylic blur-behind），視窗沒被選中時也有效</li>
+          <li>桌面層：按 Win+D 組件不會消失</li>
+          <li>滑鼠穿透、三種拖動方式</li>
+          <li>多個組件共用一個渲染進程</li>
+        </ul></div>
+        <div class="card"><h4>記憶體實測</h4><ul>
+          <li>1 個組件：96 MB</li>
+          <li>5 個組件（共用進程）：112 MB，不共用約 170 MB</li>
+          <li>10 個組件：約 125 MB</li>
+          <li>之後每多一個約 +4 MB，CPU 約 0.07%</li>
+        </ul></div>
+      </div>
+      <h3>由此改掉的計劃</h3>
+      <ul>
+        <li>組件視窗不用 WinForms 的 <code>Form</code>，改用原生視窗加 <code>CoreWebView2Controller</code>：<code>Form</code> 會偷改視窗的擁有者，桌面層就失效了</li>
+        <li>外觀只做「透明」和「毛玻璃」兩種，不用系統的 Mica / Acrylic：視窗沒被選中時它們會變成一片純色，而桌面組件大部分時間都沒被選中</li>
+      </ul>
+    </section>
+
+    <!-- 2 -->
+    <section class="ch" id="c2">
+      <div class="ch-head"><span class="ch-no">第二章</span><span class="ch-date">2026-11-01</span><div class="tags"><span class="tag grey">M1–M5</span><span class="tag grey">1.0.0</span></div></div>
+      <h2>M1–M5：一天做出能交給別人用的 1.0</h2>
+      <p class="sum">從宿主核心到打包發佈，五個里程碑在同一天完成。當時的名字還是 DeskWidgets</p>
+      <table>
+        <tr><th>階段</th><th>內容</th></tr>
+        <tr><td>M1 宿主核心</td><td>系統匣、單一實例、載入組件、拖動和鎖定、設定存檔、組件和主程式之間的橋接與 SDK、系統數據統一取樣</td></tr>
+        <tr><td>M2 組件和主題</td><td>8 個內建組件、通用外觀變數、三套主題（三個方向都做出來比較後定下）</td></tr>
+        <tr><td>M3 控制中心</td><td>組件庫、我的組件、外觀編輯器、自動生成的設定表單、即時預覽、編輯模式。目標是「不碰設定檔就能完成所有自定義」</td></tr>
+        <tr><td>M4 高級功能</td><td>權限確認、<code>fetch</code> 代理、熱重載、DevTools、模板、型別檔、開發文檔、<code>.fwz</code> 匯入匯出</td></tr>
+        <tr><td>M5 打磨發佈</td><td>開機自啟、全螢幕時暫停、三種語言、兩個 zip（約 4 MB 需要 .NET、約 48 MB 免安裝），版本 1.0.0</td></tr>
+      </table>
+      <div class="themes-row">
+        <span class="t-paper">書桌上的紙</span>
+        <span class="t-inst">量被畫出來</span>
+        <span class="t-type">玻璃上的字</span>
+      </div>
+      <div class="note"><b>第一條用戶偏好：</b>M2 開始前你說「Windows 原生選單不好看」。M3 之前就把右鍵選單和系統匣選單全換成自己畫的。之後「不要原生 Win32 的樣子」一直是做介面的前提</div>
+    </section>
+
+    <!-- 3 -->
+    <section class="ch" id="c3">
+      <div class="ch-head"><span class="ch-no">第三章</span><span class="ch-date">2026-11-01 晚 → 11-02</span><div class="tags"><span class="tag grey">M6–M9</span><span class="tag grey">1.1.0</span></div></div>
+      <h2>M6–M9：目標 38 個內建組件</h2>
+      <p class="sum">「目標：擁有多達 38 個自帶組件。」從 8 個開始，分四批補到 38 個</p>
+      <table>
+        <tr><th>類別</th><th>組件</th></tr>
+        <tr><td>時間 9</td><td>時鐘、日曆、倒數日、指針時鐘、世界時鐘、翻頁時鐘、番茄鐘、計時器、時間進度</td></tr>
+        <tr><td>天氣 4</td><td>天氣、一週天氣、空氣品質、日出日落（含月相）</td></tr>
+        <tr><td>系統 10</td><td>系統監控、使用曲線、網速、磁碟、電池、網路狀態、電腦資訊、資源回收筒、音量、電源</td></tr>
+        <tr><td>效率 6</td><td>便利貼、待辦清單、快捷啟動、習慣打卡、計算機、搜尋框</td></tr>
+        <tr><td>資訊 5</td><td>自訂資訊卡、新聞訂閱、匯率、每日圖片、歷史上的今天</td></tr>
+        <tr><td>媒體與裝飾 4</td><td>媒體控制、相框、白噪音、文字標籤</td></tr>
+      </table>
+      <h3>刻意的取捨</h3>
+      <ul>
+        <li>電源和清空回收筒只給內建組件用，別人的組件不能關掉你的電腦</li>
+        <li>媒體控制直接讀 Windows 的系統介面，不用 Windows SDK 套件，小 zip 才不會從 0.9 MB 變成 10 MB 以上</li>
+        <li>沒做的：股票（沒有穩定的免費數據）、剪貼簿歷史（會記下密碼）、網頁嵌入（很多網站禁止）、小遊戲（不是組件的用途）</li>
+        <li>白噪音在電腦上即時合成，不用下載音檔</li>
+      </ul>
+      <h3>你追問了一句，測試多了 798 張圖</h3>
+      <p>「你有做組件拖拉縮放後組件內容排版的測試了嗎？」那時只在預設大小下看過。補測：每個組件 4 種大小 × 3 套主題 × 2 種語言，共 798 張截圖，找出 22 個組件在小尺寸下有排版問題，全部修好。接着你說「做大大小適配」，於是組件拉大時文字、圖標和間距會一起變大（最多 3 倍），列表類組件放大得少一點、多顯示幾項。第三方組件在 <code>widget.json</code> 加 <code>"grow": 1</code> 就能用</p>
+      <p class="muted">38 個組件全部放上桌面：CPU 約 0.4%，記憶體約 355 MB。342 張組件庫預覽圖逐張看過，版本 1.1.0</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="ch" id="c4">
+      <div class="ch-head"><span class="ch-no">第四章</span><span class="ch-date">2026-11-02 → 11-03</span><div class="tags"><span class="tag">1.2.0</span><span class="tag">1.2.1</span><span class="tag">1.2.2</span><span class="tag">1.2.3</span></div></div>
+      <h2>改名 FullWidget，公開到 GitHub</h2>
+      <p class="sum">兩天內：新名字、新 logo、公開倉庫、組件市場、官網、宣傳片、安裝程式，還有好幾輪外部測試</p>
+      <h3>11 月 2 日</h3>
+      <ul>
+        <li><b>用 GitHub 做線上組件市場</b>（<code>fullwidget-market</code>），用 GitHub Pages 放網頁、用 pull request 投稿</li>
+        <li><b>更名 FullWidget</b>，重新設計 logo，建新倉庫公開上傳。主程式 GPL-3.0，<code>sdk/</code> 和 <code>templates/</code> 用 MIT，方便別人寫組件</li>
+        <li><b>拖動對齊重做：</b>你試用後覺得「非常不舒適」，參考之前做的 Secondary，改成拖動和縮放時有對齊參考線</li>
+        <li>程式簽章申請了 SignPath，11 月 3 日被拒，網站和 README 拿掉簽章政策</li>
+      </ul>
+      <h3>11 月 3 日</h3>
+      <ul>
+        <li><b>官網上線</b>，接着加了 38 個組件的目錄；之後每次發佈 Release 自動部署</li>
+        <li><b>第一支宣傳片：</b>60 秒功能導覽 → 74 秒快剪版、用代碼寫的原創配樂、三種語言、封面</li>
+        <li><b>外部測試：</b>用 GPT 跑了六輪 QA 報告，FW-01 到 FW-10 逐一修好（例如習慣打卡連續天數卡在 367 天）</li>
+      </ul>
+      <div class="ver"><b>1.2.1 <small>「新建組件」好找了；組件市場上線，控制中心「添加組件 → 線上」直接安裝</small></b></div>
+      <div class="ver"><b>1.2.2 <small>Inno Setup 安裝程式：不用管理員權限、一律裝給目前用戶、解除安裝時保留組件和設定；附一批 QA 修正</small></b></div>
+      <div class="ver"><b>1.2.3 <small>翻頁時鐘重做，翻得更乾淨、更像實物</small></b></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="ch" id="c5">
+      <div class="ch-head"><span class="ch-no">第五章</span><span class="ch-date">2026-11-08 → 11-09</span><div class="tags"><span class="tag">1.3.0</span></div></div>
+      <h2>1.3：開始聽用戶的</h2>
+      <p class="sum">第一批來自中國大陸用戶的反饋，加上軟件內更新和一次記憶體瘦身</p>
+      <ul>
+        <li><b>匯率可選中國銀行牌價</b>（用戶反饋）</li>
+        <li><b>快捷鍵：</b>一鍵顯示/隱藏所有組件、把便利貼臨時提到最前面記東西；發佈後又補上用戶要的「待辦清單也能用快捷鍵叫出來」（Ctrl+Alt+T）</li>
+        <li><b>正在播放顯示歌詞：</b>參考 AF-Media-Bar，來源是網易雲音樂、QQ 音樂、酷狗，以大陸的音樂軟件為主</li>
+        <li><b>多顯示器：</b>那個螢幕關掉，上面的組件就跟着收起；螢幕回來，組件也回來</li>
+        <li>新的網速組件；控制中心不會再一片空白</li>
+        <li><b>軟件內直接更新</b>，你定的是「預設關閉」</li>
+      </ul>
+      <h3>記憶體：你用的跟我測的對不上</h3>
+      <p>你說開了 13 個組件，任務管理器只有 30 MB 左右，和之前測的數字不同。重新量過後做了瘦身：啟動時用掉的記憶體還回去，右鍵選單用到時才建立</p>
+      <div class="note"><b>版本號：</b>做完一度發了 1.3.1，後來你決定把 1.3.1 和補上的待辦快捷鍵、多顯示器修正合在一起，對外只寫 1.3.0。這一版開始，每次更新都做一支 B 站介紹影片、封面和簡體動態</div>
+    </section>
+
+    <!-- 6 -->
+    <section class="ch" id="c6">
+      <div class="ch-head"><span class="ch-no">第六章</span><span class="ch-date">2026-11-14 → 11-23</span><div class="tags"><span class="tag">1.4.0</span><span class="tag">1.4.1</span><span class="tag">1.4.2</span><span class="tag warm">Microsoft Store</span></div></div>
+      <h2>1.4：插件，和 Microsoft Store</h2>
+      <p class="sum">「有些這個軟件目前可能還做不到的事，就可以用插件來做，不需要等我更新。」</p>
+      <h3>1.4.0（11 月 14–15 日）</h3>
+      <ul>
+        <li><b>執行命令：</b>自己寫的組件可以跑 PowerShell、cmd 或任何程式，把結果顯示出來</li>
+        <li><b>擴展插件：</b>用 Python、Node.js、PowerShell、C# 等任何語言寫一個小程式，組件能呼叫它，它也能隨時推數據給組件。第一次執行要你點允許，<code>plugin.json</code> 改了要重新允許</li>
+        <li><b>官方插件專欄：</b>市場裏只放 FullWidget 自己做的插件。第一個是「性能數據」：NVIDIA 顯卡的佔用、顯存、溫度、功耗和遊戲幀率；配套的「性能監控」組件只放在線上市場</li>
+        <li><b>組件更新提醒：</b>市場上的組件有新版時系統匣提醒，和「自動檢查更新」分開兩個開關，都預設關閉</li>
+        <li>組件可以關掉（設定和內容都留着）；組件頁面壞了會自己恢復</li>
+        <li><b>寫給 AI 看的插件開發指南</b>，方便用戶丟給 AI 幫他們做；組件和插件指南都補了簡體版</li>
+      </ul>
+      <div class="ver"><b>1.4.1 <small>按 Win+D 顯示桌面時組件照樣看得到；官網圍繞三個重點重新規劃，加上搜尋引擎能找到的資訊</small></b></div>
+      <h3>上架 Microsoft Store（11 月 17–19 日）</h3>
+      <p>SignPath 沒過，改走 Store。做了 MSIX 安裝包和「Store 模式」：從 Store 安裝時自帶的更新器關掉、開機啟動用套件的啟動工作、資料放在套件資料夾，第一次打開把一般版的設定複製過去。準備了 Store 截圖和圖示，11 月 19 日起官網和 README 指向 Store 版</p>
+      <div class="ver"><b>1.4.2 <small>11 月 23 日，修好 issue #6 到 #9。四個 issue 都是同一位用戶回報的，先打包測試版給他試過才發</small></b></div>
+    </section>
+
+    <!-- 7 -->
+    <section class="ch" id="c7">
+      <div class="ch-head"><span class="ch-no">第七章</span><span class="ch-date">2026-11-27 → 11-28</span><div class="tags"><span class="tag">1.5.0</span></div></div>
+      <h2>1.5：卡片的樣子由你決定</h2>
+      <p class="sum">一個用戶問「為什麼我的組件變暗了」，最後牽出疊放順序、陰影和一種新卡片</p>
+      <ul>
+        <li><b>疊放順序不再亂（#11）：</b>找到原因是單擊桌面時，FullWidget 把組件臨時置頂再放回桌面層，順序被打亂，旁邊組件的陰影壓到了用戶的組件上</li>
+        <li><b>快照卡片（實驗性）：</b>系統毛玻璃的圓角固定、陰影是 Windows 畫的關不掉。你選了「方案 2」：截一張背後的桌布當毛玻璃，不即時更新、手動重新截取</li>
+        <li><b>陰影聽你的：</b>規則是你定的：全局調整時全部跟着變；單個組件可以暫時不同；再次全局設定時全部回到全局</li>
+        <li>右鍵選單的陰影「一律去掉」</li>
+      </ul>
+      <p class="muted">影片特地先講舊的亞克力卡片有什麼缺點，再講這次的改善；並寫了 Store 版的「此版本的新增功能」</p>
+    </section>
+
+    <!-- 8 -->
+    <section class="ch" id="c8">
+      <div class="ch-head"><span class="ch-no">第八章</span><span class="ch-date">2026-11-29</span><div class="tags"><span class="tag grey">1.6.0（沒有單獨發佈）</span></div></div>
+      <h2>做好了、沒發出去的 1.6</h2>
+      <p class="sum">原本是 1.5.1 的修正，加了四個新功能後改叫 1.6.0。影片和封面都做好了，但同一天 2.0 開工，1.6 的東西就直接併進 2.0</p>
+      <div class="grid2">
+        <div class="card"><h4>新功能</h4><ul>
+          <li>佈局方案：「工作」「遊戲」這樣的整套桌面，一鍵切換</li>
+          <li>備份與還原：一個 <code>.fwbackup</code> 檔案</li>
+          <li>倒數日：每年、每月重複，農曆，過了顯示「已經 N 天」</li>
+          <li>待辦清單：提醒時間、拖動排序</li>
+        </ul></div>
+        <div class="card"><h4>更可靠</h4><ul>
+          <li>存檔時斷電或檔案壞了，自動用上一份</li>
+          <li>睡醒、網路恢復後，天氣和匯率等自己重新取資料</li>
+          <li>網速可以把上傳排在前面（#2）</li>
+          <li>給開發者：<code>widget.keepFresh</code>、<code>widget.onWake</code></li>
+        </ul></div>
+      </div>
+      <p class="muted">2.0 的升級測試（<code>upgrade-16.mjs</code>）就是用真的 1.6.0 建一份桌面，再用 2.0 打開，確認什麼都沒丟</p>
+    </section>
+
+    <!-- 9 -->
+    <section class="ch" id="c9">
+      <div class="ch-head"><span class="ch-no">第九章</span><span class="ch-date">2026-11-29</span><div class="tags"><span class="tag grey">2.0 構想</span><span class="tag grey">開發計劃</span></div></div>
+      <h2>2.0 的構想和計劃</h2>
+      <blockquote>把桌面從「擺組件的地方」變成三件事：人人都能用一句話做組件、排桌面；主題和整套桌面都能自己做、一鍵分享；桌面會按情境自己變<cite>— 2.0 構想，11 月 29 日</cite></blockquote>
+      <p>構想的出發點是 1.x 已經有的底子：組件是有權限沙盒的網頁，所以 AI 寫的陌生代碼也能安全地跑；插件能碰到系統的任何東西；佈局方案和備份格式讓整個桌面已經能寫成一份資料；開發指南本來就寫成能交給 AI 看</p>
+      <table>
+        <tr><th>階段</th><th>內容</th></tr>
+        <tr><td>1 基礎準備</td><td>設定格式升級（升級前自動備份）、預覽版和正式版並排安裝、自動化測試</td></tr>
+        <tr><td>2 自訂主題</td><td>本機的自訂主題、主題編輯器、主題上市場</td></tr>
+        <tr><td>3 桌面方案</td><td><code>.fwdesk</code>：一整套桌面一個檔案，一鍵抄別人的桌面</td></tr>
+        <tr><td>4 AI 組件工坊</td><td>免費模式（複製給任何 AI 聊天）、API 模式、屬性面板和版本、指哪改哪</td></tr>
+        <tr><td>5 一句話排桌面</td><td>AI 挑組件、填設定、選主題，照着桌布排</td></tr>
+        <tr><td>5b 人工工坊</td><td>不用 AI，自己寫組件、自己排桌面（後來加的）</td></tr>
+        <tr><td>6 預覽版和正式版</td><td>先發預覽版給想試的人</td></tr>
+        <tr><td>7 自動化和一瞥</td><td>按情境自己換方案和主題；一個鍵看一眼所有組件</td></tr>
+      </table>
+      <div class="note"><b>堅持的前提：</b>免費、不用帳號。AI 用的是用戶自己選的服務和 key，FullWidget 沒有自己的伺服器。同一天清理了舊東西：M0 的試驗程式、第一份計劃、M1–M9 的完成說明都從倉庫拿掉（歷史裏還在），發布文案集中到 <code>docs/發布文案/</code></div>
+    </section>
+
+    <!-- 10 -->
+    <section class="ch" id="c10">
+      <div class="ch-head"><span class="ch-no">第十章</span><span class="ch-date">2026-11-29 → 11-30</span><div class="tags"><span class="tag">2.0.0-preview.1</span></div></div>
+      <h2>兩天做完五個階段</h2>
+      <p class="sum">計劃寫好當天就開工，第二天晚上發出第一個預覽版</p>
+      <ul>
+        <li><b>階段 1：</b>設定升級、預覽版用自己的 <code>FullWidget Preview</code> 資料夾，和正式版裝在一起互不影響，第一次打開問要不要複製正式版的設定</li>
+        <li><b>階段 2：</b>另存新主題、主題編輯器、<code>.fwtheme</code> 匯出匯入，市場加主題分頁</li>
+        <li><b>階段 3：</b><code>.fwdesk</code> 桌面方案；組件市場升級成「FullWidget 市場」：組件、插件、桌面方案、主題四個分頁</li>
+        <li><b>階段 4：</b>AI 組件工坊。用一般的話描述，AI 寫好組件；指哪改哪、屬性面板、版本。支援 DeepSeek、通義千問、Kimi、智譜 GLM、OpenAI、Claude、Gemini、OpenRouter 等</li>
+        <li><b>階段 5：</b>一句話排整套桌面，先蓋在螢幕上看，滿意再套用</li>
+      </ul>
+    </section>
+
+    <!-- 11 -->
+    <section class="ch" id="c11">
+      <div class="ch-head"><span class="ch-no">第十一章</span><span class="ch-date">2026-12-01 → 12-06</span><div class="tags"><span class="tag grey">preview.2（草稿）</span><span class="tag">preview.3</span><span class="tag">preview.4</span><span class="tag">preview.5</span><span class="tag">preview.6</span></div></div>
+      <h2>預覽版一路改</h2>
+      <p class="sum">六天五個預覽版，每一版都是先像用戶一樣從頭點一遍，再改</p>
+      <div class="ver"><b>12 月 1 日 <small>2.0 發佈片（65.6 秒，把 2.0 當新產品介紹）和封面；官網從頭重新設計；用發佈出去的完整版從頭試一遍，修了找到的問題；preview.2 做好但留在草稿</small></b></div>
+      <div class="ver"><b>preview.3 · 12 月 3 日 <small>「刪除 key」和主題「移除」按第二次沒反應的錯；官網標明 2.0 還在測試，並改從 2.0-dev 分支發佈</small></b></div>
+      <div class="ver"><b>preview.4 · 12 月 5 日 <small>排整個桌面搬進 AI 工坊（對話、螢幕縮圖、方案並排）；看得懂圖的模型自己決定組件放哪；從服務的模型清單裏挑；錯誤用一般的話說明；控制中心可以用方向鍵移動焦點</small></b></div>
+      <div class="ver"><b>preview.5 · 12 月 6 日 <small>人工工坊：不用 AI 自己寫組件、用拖的排桌面；看得懂圖的模型完全自己排，FullWidget 不再插手；陰影在視窗邊緣前淡完，不再有硬邊；組件間距可以調</small></b></div>
+      <div class="ver"><b>preview.6 · 12 月 6 日 <small>自動切換（打開遊戲換遊戲方案、晚上換暗色主題、放音樂才顯示媒體組件，全在本機）；一瞥 Ctrl+Alt+G；設定頁改成一部分一張卡片、旁邊有目錄；視窗記得大小和位置；螢幕關掉再打開後組件回到原位</small></b></div>
+    </section>
+
+    <!-- 12 -->
+    <section class="ch" id="c12">
+      <div class="ch-head"><span class="ch-no">第十二章</span><span class="ch-date">2026-12-07 → 12-08</span><div class="tags"><span class="tag">2.0.0</span><span class="tag warm">Store 送審準備</span></div></div>
+      <h2>2.0.0：說一句話，AI 做出你的桌面</h2>
+      <p class="sum">12 月 7 日打標籤，12 月 8 日在 GitHub 正式發佈並設為最新版</p>
+      <h3>發佈前</h3>
+      <ul>
+        <li>修好 preview.6 測試報告找到的問題；桌面方案的預覽裏，組件會顯示真的數據</li>
+        <li>使用說明、主題製作指南、官網、Store 介紹和截圖、發佈文案一次準備好；Store 截圖照 1.x 的做法加上大標題</li>
+        <li>宣傳片的原始碼和相關文檔移出倉庫</li>
+      </ul>
+      <h3>發佈當天</h3>
+      <ul>
+        <li><b>市場：</b>主題預覽圖在 GitHub 的建置機上全是方框，原因是沒有中文字型，加裝 Noto CJK 後修好；市場改從 main 建置，現在有 17 個組件、2 個插件、2 個主題、1 個桌面方案</li>
+        <li><b>Store：</b>2.0 是更新，所以文案寫成「此版本的新增功能」；Partner Center 沒有勾選生成式 AI 的地方，改在給審核人員的備註裏說明（欄位上限 500 字，最後寫成 480）</li>
+        <li><b>GitHub Release：</b>推送、發佈 v2.0.0，刪掉只用一次的發佈流程</li>
+      </ul>
+      <div class="note"><b>從 1.x 升級：</b>組件、設定、佈局方案都保留；第一次打開先把舊設定備份一份再轉換。自己寫的組件和市場上的組件不用改</div>
+    </section>
+
+    <!-- 13 -->
+    <section class="ch" id="c13">
+      <div class="ch-head"><span class="ch-no">尾聲</span><span class="ch-date">2026-12-09</span></div>
+      <h2>之後</h2>
+      <ul>
+        <li><b>Microsoft Store 版 2.0 上架：</b>通過審核，Store 用戶也收到 2.0 了</li>
+        <li><b>市場來了新投稿：</b>用戶投稿的「System Uptime」組件審核通過，已合併進市場</li>
+        <li>官網換成 lime 版的新設計</li>
+        <li><b>接下來：</b>留意 AI 內容回報的 issue</li>
+      </ul>
+    </section>
+
+    <!-- 14 -->
+    <section class="ch" id="c14">
+      <div class="ch-head"><span class="ch-no">附錄</span><span class="ch-date">貫穿全程</span></div>
+      <h2>一路沒變的事</h2>
+      <div class="grid2">
+        <div class="card"><h4>輕量</h4><p>從 M0 開始量記憶體；組件共用渲染進程，系統數據統一取樣；全螢幕時暫停；1.3 時因為你的體感和數字對不上，又做了一次瘦身</p></div>
+        <div class="card"><h4>免費、沒有帳號、沒有伺服器</h4><p>市場放在 GitHub；AI 用你自己的 key，或免費模式複製給任何 AI 聊天；送出了什麼都寫在隱私說明裏</p></div>
+        <div class="card"><h4>不要原生的樣子</h4><p>第一天就換掉 Windows 原生選單，之後的選單、對話框、設定頁都是自己畫、跟着主題走</p></div>
+        <div class="card"><h4>三種用戶都顧到</h4><p>內建組件給普通用戶，控制中心和主題編輯器給中等用戶，SDK、插件和寫給 AI 看的指南給會寫代碼的人；2.0 的 AI 工坊讓不會寫代碼的人也能做組件</p></div>
+        <div class="card"><h4>怎麼測</h4><p>大量自動截圖逐張看（342 張、798 張）；GPT 的 QA 報告輪次；用戶的 issue 先發測試版確認；預覽版和正式版並排安裝；升級測試用真的舊版建資料</p></div>
+        <div class="card"><h4>每版都有宣傳</h4><p>1.2 的 74 秒導覽片；1.3 到 1.6 每版一支 B 站影片和封面；2.0 的發佈片；三種語言的發佈文案和 Store 文案</p></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  整理自 Git 提交紀錄（1.2.0 起）、GitHub Release、<code>docs/</code> 裏的計劃和發布文案，以及 1.2.0 之前的開發對話 · 2026-12-09
+</footer>
+
+<script>
+  // highlight the chapter in view
+  const links = [...document.querySelectorAll('#toc a')];
+  const byId = Object.fromEntries(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); byId[e.target.id]?.classList.add('on'); }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('section.ch').forEach(s => io.observe(s));
+</script>
+</body>
+</html>
