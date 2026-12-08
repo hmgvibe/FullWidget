@@ -29,6 +29,9 @@ if (!folders.length) { console.error("usage: node build/theme-previews.mjs --out
 
 const BROWSER = opt("--browser") || [
   process.env.CHROME_PATH,
+  // Chrome for Testing in .tools/chrome (npx @puppeteer/browsers install chrome@stable --path .tools/chrome), newest first
+  ...(fs.existsSync(path.join(ROOT, ".tools/chrome/chrome")) ? fs.readdirSync(path.join(ROOT, ".tools/chrome/chrome")).sort().reverse()
+    .map((v) => path.join(ROOT, ".tools/chrome/chrome", v, "chrome-win64/chrome.exe")) : []),
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
