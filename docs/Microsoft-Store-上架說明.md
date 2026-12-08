@@ -353,6 +353,8 @@ Free, open-source desktop widgets for Windows. 38 widgets ready to go; say what 
 5. `5-themes`：主題編輯器在編自己的主題「黃昏」，左邊的組件用著它。
 6. `6-auto`：自動切換頁，三條規則正在符合，旁邊是「現在」。
 
+每張左上角有一行大標題和一行小字，跟 1.x 的截圖一樣（三種語言，寫在 `build/store-shots.mjs` 的 `HEADLINES`；淺色桌布用深色字）。
+
 都不是自己桌面的截圖：組件是真的組件，在無頭 Edge 裏跑在示範桌布（`build/preview-photos`）上，內容是 `build/previews.json` 的範例，天氣是範例城市（台北、上海、倫敦）的真實天氣；視窗是測試設定檔（`.tools/qa/e2e-store-app`）裏的真頁面，AI 是本機的假服務。重做：
 
 ```

@@ -48,28 +48,28 @@ const fill = (v) => JSON.parse(JSON.stringify(v).replaceAll('"{today}"', JSON.st
 const SCENES = {
   // the moon over the sea stays clear, top right
   night: { wall: "4-night-sea.jpg", theme: "instrument", widgets: [
-    ["clock", 56, 56, 440, 220],
-    ["weather", 56, 296, 440, 270],
-    ["calendar", 516, 56, 320, 320],
-    ["sysinfo", 516, 396, 320, 224],
-    ["todo", 1176, 432, 300, 360],
-    ["netspeed", 856, 586, 300, 170],
+    ["clock", 56, 184, 440, 210],
+    ["weather", 56, 412, 440, 260],
+    ["calendar", 516, 184, 320, 320],
+    ["sysinfo", 516, 522, 320, 224],
+    ["todo", 1176, 440, 300, 360],
+    ["netspeed", 856, 610, 300, 170],
   ] },
   // paper cards on the green hills, the sun left alone
   paper: { wall: "3-green-hills.jpg", theme: "paper", widgets: [
-    ["analogclock", 64, 64, 250, 250],
-    ["calendar", 334, 64, 320, 320],
-    ["countdown", 64, 334, 250, 190],
-    ["weather", 674, 64, 360, 225],
-    ["notes", 674, 309, 360, 260],
-    ["todo", 334, 404, 320, 360],
+    ["analogclock", 64, 184, 250, 250],
+    ["calendar", 334, 184, 320, 320],
+    ["countdown", 64, 454, 250, 190],
+    ["weather", 674, 184, 360, 225],
+    ["notes", 674, 429, 360, 260],
+    ["todo", 334, 524, 320, 316],
   ] },
   // just the type, over the dusk sky; the sun behind the hills stays clear
   dusk: { wall: "1-mountain-dusk.jpg", theme: "type", widgets: [
-    ["clock", 896, 56, 580, 290],
-    ["forecast", 900, 360, 560, 300],
-    ["pomodoro", 64, 64, 340, 190],
-    ["netspeed", 64, 270, 320, 180],
+    ["clock", 896, 170, 580, 290],
+    ["forecast", 900, 480, 560, 300],
+    ["pomodoro", 64, 200, 340, 190],
+    ["netspeed", 64, 410, 320, 180],
   ] },
 };
 // a theme of one's own, the one the theme editor shows (build/store-app-shots.mjs makes it the same)
@@ -77,18 +77,43 @@ const DUSK = { id: "my.dusk", base: "instrument", appearance: { accentColor: "#f
 // FullWidget's windows on a desktop: the window's page (from --app) under a title bar like Windows
 // draws it, at (x, y); the AI workshop's widget is a window of its own, over the workshop's stage
 Object.assign(SCENES, {
-  workshop: { wall: "2-dawn-lake.jpg", theme: "instrument", window: { page: "workshop", x: 158, y: 40, w: 1220, h: 740 }, widgets: [] },
-  themes: { wall: "5-desert.jpg", theme: DUSK, window: { page: "themes", x: 380, y: 70, w: 1120, h: 700 }, widgets: [
-    ["clock", 40, 70, 320, 160],
-    ["weather", 40, 250, 320, 200],
-    ["todo", 40, 470, 320, 330],
+  workshop: { wall: "2-dawn-lake.jpg", theme: "instrument", window: { page: "workshop", x: 246, y: 184, w: 1220, h: 740, scale: 0.855 }, widgets: [] },
+  themes: { wall: "5-desert.jpg", theme: DUSK, window: { page: "themes", x: 544, y: 190, w: 1120, h: 700, scale: 0.85 }, widgets: [
+    ["clock", 56, 190, 320, 160],
+    ["weather", 56, 370, 320, 200],
+    ["countdown", 56, 590, 320, 200],
   ] },
-  auto: { wall: "6-snow-peak.jpg", theme: "instrument", window: { page: "auto", x: 40, y: 70, w: 1120, h: 700 }, widgets: [
-    ["clock", 1186, 70, 320, 160],
-    ["sysinfo", 1186, 250, 320, 224],
-    ["netspeed", 1186, 494, 320, 180],
+  auto: { wall: "6-snow-peak.jpg", theme: "instrument", window: { page: "auto", x: 56, y: 190, w: 1120, h: 700, scale: 0.85 }, widgets: [
+    ["clock", 1080, 190, 320, 160],
+    ["sysinfo", 1080, 370, 320, 224],
+    ["netspeed", 1080, 614, 320, 180],
   ] },
 });
+// each picture's headline, top left, like the 1.x pictures: [headline, the line under it]
+const HEADLINES = {
+  night: { "zh-TW": ["時間、天氣、電腦狀態，一眼看完。", "內建 38 個組件，打開就有，全部免費。"],
+           "zh-CN": ["时间、天气、电脑状态，一眼看完。", "内置 38 个组件，打开就有，全部免费。"],
+           en: ["Time, weather and your PC, at a glance.", "38 built-in widgets, ready to go, all free."] },
+  paper: { "zh-TW": ["換一套主題，像換了一張桌子。", "三套內建主題一鍵切換，也能做自己的。"],
+           "zh-CN": ["换一套主题，像换了一张桌子。", "三套内置主题一键切换，也能做自己的。"],
+           en: ["A new theme, a whole new desk.", "Three built-in themes, one click apart. Or make your own."] },
+  dusk: { "zh-TW": ["字，直接寫在桌布上。", "顏色、圓角、透明度，都能調。"],
+          "zh-CN": ["字，直接写在壁纸上。", "颜色、圆角、透明度，都能调。"],
+          en: ["Just the words, on your wallpaper.", "Colors, corners and opacity are yours to set."] },
+  workshop: { "zh-TW": ["說一句話，AI 做出組件。", "旁邊馬上跑起來；點一下想改的地方，再說一句只改那裏。"],
+              "zh-CN": ["说一句话，AI 做出组件。", "旁边马上跑起来；点一下想改的地方，再说一句只改那里。"],
+              en: ["Say it, and AI builds the widget.", "It runs beside you as it's made. Point at a part to change just that."] },
+  themes: { "zh-TW": ["做一套自己的主題。", "顏色、字型、形狀、紋理，改了桌面上的組件馬上跟著變。"],
+            "zh-CN": ["做一套自己的主题。", "颜色、字体、形状、纹理，改了桌面上的组件马上跟着变。"],
+            en: ["Make a theme of your own.", "Colors, fonts, shapes and textures. Your widgets follow as you go."] },
+  auto: { "zh-TW": ["桌面自己會換。", "打開遊戲換遊戲方案、晚上換暗色主題，全在這台電腦上。"],
+          "zh-CN": ["桌面自己会换。", "打开游戏换游戏方案、晚上换暗色主题，全在这台电脑上。"],
+          en: ["A desktop that changes by itself.", "A gaming layout while you play, a dark theme at night. All on your PC."] },
+};
+// dark letters where the wallpaper behind the headline is light
+const INK = { paper: "#16283a", workshop: "#3b221b", themes: "#3b221b", auto: "#16283a" };
+const FONTS = { "zh-TW": "'Microsoft JhengHei UI','Microsoft JhengHei'", "zh-CN": "'Microsoft YaHei UI','Microsoft YaHei'", en: "'Segoe UI Variable Display','Segoe UI'" };
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const ORDER = (opt("--scenes") || Object.keys(SCENES).filter((k) => APP || !SCENES[k].window).join(",")).split(",");
 
 /** JSON to put inside a <script>: "</script>" in it would end the script. */
@@ -105,15 +130,17 @@ function page(name, lang) {
   const win = sc.window && APP ? (() => {
     const meta = JSON.parse(fs.readFileSync(path.join(APP, lang, "meta.json"), "utf8"));
     const title = sc.window.page === "workshop" ? meta.titles.workshop : meta.titles.cc;
-    const { x, y, w, h } = sc.window;
+    const { x, y, w, h, scale = 1 } = sc.window;
     let inner = `<img class="page" src="/app/${lang}/${sc.window.page}.png" style="position:absolute;left:0;top:32px;width:${w}px;height:${h}px">`;
     if (sc.window.page === "workshop") {
       const st = meta.stage, c = meta.card;
       inner += `<img class="card" src="/app/${lang}/workshop-preview.png" style="left:${st.x + (st.w - c.width) / 2}px;top:${32 + st.y + (st.h - c.height) / 2}px;width:${c.width}px;height:${c.height}px">`;
     }
-    return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h + 32}px">
+    return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h + 32}px;transform:scale(${scale});transform-origin:0 0">
       <div class="bar"><img src="/fw/build/logo/logo-32.png"><span>${title.replace(/</g, "&lt;")}</span><i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i></div>${inner}</div>`;
   })() : "";
+  const hl = HEADLINES[name]?.[lang];
+  const headline = hl ? `<div class="hl${INK[name] ? " ink" : ""}" style="font-family:${FONTS[lang] || FONTS.en},sans-serif${INK[name] ? ";color:" + INK[name] : ""}"><h1>${esc(hl[0])}</h1><p>${esc(hl[1])}</p></div>` : "";
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden}
     body{background:#000 url("/fw/build/preview-photos/${sc.wall}") center/cover no-repeat}
@@ -125,7 +152,11 @@ function page(name, lang) {
     .win .bar i{width:46px;text-align:center;font:normal 10px "Segoe Fluent Icons","Segoe MDL2 Assets";color:#e8e8ea}
     .win .page{display:block}
     .win .card{position:absolute;filter:drop-shadow(0 6px 16px rgba(0,0,0,.45))}
-  </style></head><body>${win}
+    .hl{position:absolute;left:56px;top:40px;right:56px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+    .hl h1{margin:0;font-size:54px;font-weight:700;letter-spacing:.02em;line-height:1.2}
+    .hl.ink{text-shadow:0 1px 14px rgba(255,255,255,.35)}
+    .hl p{margin:14px 0 0;font-size:20px;font-weight:400;opacity:.88}
+  </style></head><body>${headline}${win}
   <script src="/fw/site/widget-host.js"></script><script>
     (async () => {
       const items = ${js(items)}, lang = ${js(lang)}, head = ${js(head)}, theme = ${js(sc.theme)};
