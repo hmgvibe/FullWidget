@@ -429,22 +429,13 @@ dotnet build src/FullWidget                         # 編回原來的版本
 
 ### Notes for certification（2.0）
 
+這一欄最多 500 字元（貼進去超過的會被切掉；換行可能算兩個字元），下面這份 480 字元。只寫審核最需要的：完整信任的理由、怎麼測試、用了生成式 AI（政策 11.16）和回報管道、隱私政策。
+
 ```
-FullWidget is a desktop widget host: a full-trust WinForms app that shows widgets (small HTML pages in WebView2) on the desktop.
-
-Why runFullTrust: widgets are placed on the desktop layer next to the wallpaper, and show system information (CPU, memory, disks, network, battery, media sessions), which needs Win32 APIs.
-
-No account or sign-in is needed. There are no ads, no analytics and no tracking. The privacy policy lists every network connection: https://github.com/hmgvibe/FullWidget#privacy
-
-How to test: start FullWidget; a clock, weather and system monitor widget appear on the desktop. Click the FullWidget icon in the notification area to open the Control Center, where widgets are added, themed and configured.
-
-Live generative AI (policy 11.16), new in 2.0: the AI Workshop (Control Center sidebar) writes widgets, and arranges whole desks, from what the user asks. It uses the AI service and API key the user enters (Settings > AI Workshop); FullWidget has no AI service or server of its own. Without a key, "Free mode" only copies a prompt to the clipboard for the user to paste into any AI chat, and reads the answer the user pastes back. The use of generative AI is stated in the description. Users report inappropriate AI output from the workshop's menu ("Report something the AI made...") or Settings > AI Workshop > Report harmful content; this opens a GitHub issue form, and reports are handled there.
-
-A widget the AI writes is the same as any widget, a described core feature: it runs isolated in WebView2, and before it is put on the desktop the app lists the websites and system features it asks for and puts it up only after the user agrees.
-
-Community widgets, themes, desks and plugins are a core, described feature. They are only installed when the user chooses to, from the in-app FullWidget Market or from a file (.fwz, .fwtheme, .fwdesk). Before installing, the app lists the websites and system features a widget asks for, and installs it only after the user agrees. Themes are CSS and cannot reach the network. Plugins (local helper programs) can only be used by widgets the user wrote themselves, not by downloaded widgets.
-
-The Store version does not update itself: its built-in updater is turned off, and updates come through the Store. Starting with Windows uses the package's startup task and is off until the user turns it on.
+Desktop widgets in WebView2. Full trust: widgets sit on the desktop layer and read system info via Win32. No account, ads or tracking.
+To test: tray icon > Control Center > Add widgets.
+Uses live generative AI (11.16): the AI Workshop makes widgets with the AI service and key the user enters; FullWidget has no AI server. Users report harmful AI output via the workshop menu or Settings > AI Workshop (GitHub issue form).
+Privacy: https://github.com/hmgvibe/FullWidget#privacy
 ```
 
 ### 打包（2.0）
