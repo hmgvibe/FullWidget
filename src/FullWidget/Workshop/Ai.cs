@@ -18,7 +18,7 @@ static class AiProviders
     public static readonly AiProvider[] Builtin =
     {
         new("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", new[] { "deepseek-chat", "deepseek-reasoner" }, false, "https://platform.deepseek.com/api_keys"),
-        new("qwen", "通義千問（阿里雲百煉）", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", new[] { "qwen-plus", "qwen-max", "qwen-turbo", "qwen-vl-max" }, false, "https://bailian.console.aliyun.com/"),
+        new("qwen", "千問（阿里雲百煉）", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", new[] { "qwen-plus", "qwen-max", "qwen-turbo", "qwen-vl-max" }, false, "https://bailian.console.aliyun.com/"),
         new("kimi", "Kimi（月之暗面）", "https://api.moonshot.cn/v1", "kimi-latest", new[] { "kimi-latest", "moonshot-v1-32k" }, false, "https://platform.moonshot.cn/console/api-keys"),
         new("glm", "智譜 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4.5", new[] { "glm-4.5", "glm-4.5-air", "glm-4-flash" }, false, "https://open.bigmodel.cn/usercenter/apikeys"),
         new("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4.1", new[] { "gpt-4.1", "gpt-4.1-mini" }, true, "https://platform.openai.com/api-keys"),

@@ -226,7 +226,7 @@ function showStart(request) {
   const desk = ui.what === "desk";
   const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "做一個組件"], ["desk", "排整個桌面"]].map(([v, l]) =>
     `<button role="tab" aria-selected="${ui.what === v}" data-a="what" data-v="${v}" class="${ui.what === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
-  const next = `<span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、通義或任何 AI 聊天裏。")}</span>`;
+  const next = `<span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、千問或任何 AI 聊天裏。")}</span>`;
   // a desk being arranged: back to it, and where a widget made for it goes
   const back = D ? `<button class="back-desk" data-a="deskBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(t("回到正在排的「{name}」", { name: D.plan ? D.plan.name : t("桌面") }))}</button>` : "";
   const forDesk = !desk && D && D.plan && request ? `<p class="for-desk">${esc(t("做好、按「放上桌面」後，它會放進「{name}」，在 AI 排的位置。", { name: D.plan.name }))}</p>` : "";
@@ -584,7 +584,7 @@ async function deskCopy(text) {
     Object.assign(D, { copied: text, copiedChars: r.chars, problem: null });
     if ($("desk-ask")) $("desk-ask").value = "";
     render();
-    toast(t("提示詞已複製（{n} 字），貼到 DeepSeek、通義或任何 AI 聊天裏，再把回覆貼回來", { n: r.chars }));
+    toast(t("提示詞已複製（{n} 字），貼到 DeepSeek、千問或任何 AI 聊天裏，再把回覆貼回來", { n: r.chars }));
   } catch (e) { toast(t("沒有成功：{msg}", { msg: e.message })); }
 }
 
@@ -680,7 +680,7 @@ function renderDeskChat() {
     html += `<div class="msg ai"><b>${esc(p.name)}</b>${p.note ? "\n" + esc(p.note) : ""}<div class="meta">${meta}</div></div>`;
   }
   if (pending && pending !== said[said.length - 1]) html += `<div class="msg user">${esc(pending)}</div>`;
-  if (D.copied && !D.busy) html += `<div class="msg note">${t("提示詞已複製：貼到任何 AI 聊天（DeepSeek、通義、Kimi……），再把 AI 回覆的整段貼回來。")}
+  if (D.copied && !D.busy) html += `<div class="msg note">${t("提示詞已複製：貼到任何 AI 聊天（DeepSeek、千問、Kimi……），再把 AI 回覆的整段貼回來。")}
     <div class="acts"><button class="btn small" data-a="deskPaste">${t("貼上回覆…")}</button><button class="btn small quiet" data-a="deskCopyAgain">${t("再複製一次")}</button></div></div>`;
   const problem = D.problem || (D.busy ? null : D.error);
   if (problem) html += `<div class="msg note">${esc(problem)}</div>`;
@@ -852,7 +852,7 @@ async function start(text) {
 
 async function copyPrompt(text, kind, pointed) {
   const r = await api("ws.prompt", { request: text || "-", kind, pointed: !!pointed });
-  if (r) toast(t("提示詞已複製（{n} 字），貼到 DeepSeek、通義或任何 AI 聊天裏，再把回覆貼回來", { n: r.chars }));
+  if (r) toast(t("提示詞已複製（{n} 字），貼到 DeepSeek、千問或任何 AI 聊天裏，再把回覆貼回來", { n: r.chars }));
   if (!kind && $("ask")) $("ask").value = "";
 }
 

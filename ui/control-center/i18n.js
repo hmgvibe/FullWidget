@@ -683,7 +683,7 @@ const PHRASES = [
   ["模型換成 {model}", "模型换成 {model}", "Model: {model}"],
   ["看得了圖", "看得了图", "sees pictures"],
   // the AI services' names (Workshop/Ai.cs)
-  ["通義千問（阿里雲百煉）", "通义千问（阿里云百炼）", "Qwen (Alibaba Cloud Model Studio)"],
+  ["千問（阿里雲百煉）", "千问（阿里云百炼）", "Qwen (Alibaba Cloud Model Studio)"],
   ["Kimi（月之暗面）", "Kimi（月之暗面）", "Kimi (Moonshot AI)"],
   ["智譜 GLM", "智谱 GLM", "Zhipu GLM"],
   ["免費", "免费", "free"],
