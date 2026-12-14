@@ -1,5 +1,5 @@
 "use strict";
-/* The workshop by hand (人工工坊, App.Handshop.cs): workshop.js with ?hand=1, no AI. A widget is
+/* The workshop by hand (手搓工坊, App.Handshop.cs): workshop.js with ?hand=1, no AI. A widget is
    written in the code editor on the left: each pause in the typing goes into its folder and the
    preview beside it loads again, and a longer pause (or Ctrl+S) keeps it as a version; the property
    panel and the 組件 tab change it without code. A desk is arranged by dragging the installed widgets
@@ -32,7 +32,7 @@ function handStart(what) {
 function handRender() {
   const deskView = view === "hdesk";
   $("mode").hidden = true;
-  $("d-name").textContent = deskView ? (H.name || t("我排的桌面")) : t("人工工坊");
+  $("d-name").textContent = deskView ? (H.name || t("我排的桌面")) : t("手搓工坊");
   $("b-undo").hidden = $("b-redo").hidden = true;
   const sub = $("b-submit"), ins = $("b-install");
   sub.hidden = ins.hidden = !deskView;

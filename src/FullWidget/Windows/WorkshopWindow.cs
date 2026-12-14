@@ -21,7 +21,7 @@ namespace FullWidget.Windows;
 /// "排整個桌面" happens here too: a sentence, the AI's plan drawn over a picture of the screen,
 /// another sentence to change it, a look over the real screen, and applying it (App.DeskAi.cs).
 ///
-/// The same window is the workshop by hand (人工工坊, Hand, App.Handshop.cs): a code editor where
+/// The same window is the workshop by hand (手搓工坊, Hand, App.Handshop.cs): a code editor where
 /// the conversation is, the files written as they are typed and the preview reloaded, a version
 /// made whenever the user pauses; and a desk arranged by dragging widgets on a picture of the
 /// screen (ui/workshop/stage.html, on a host of its own so the widgets running there are kept in

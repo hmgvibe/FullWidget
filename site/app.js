@@ -56,7 +56,7 @@
       f4u: "种语言", f4: "界面和组件都有繁體中文、简体中文和 English",
       f5: "开源许可，所有代码都在 GitHub 上，谁都能看、能改", f5s: "GitHub ↗", factsQ: "你的桌面，想变成什么样",
       devT: "自己做组件", codeLabel: "时钟组件的文件", pin1: "名字、大小、权限、设置项", pin2: "画面和逻辑，就是网页",
-      devH: "一个组件<br>就是一个小网页", devP: "控制中心的人工工坊左边写、中间马上跑起来；插件可以用任何语言写，把电脑上的数据接进来；开发文档和主题制作指南，都可以整份交给 AI",
+      devH: "一个组件<br>就是一个小网页", devP: "控制中心的手搓工坊左边写、中间马上跑起来；插件可以用任何语言写，把电脑上的数据接进来；开发文档和主题制作指南，都可以整份交给 AI",
       devWidget: "组件开发指南", devPlugin: "插件开发指南", devTheme: "主题制作指南",
       marketT: "FullWidget 市场", marketSub: "别人做好的，全部开源", marketP: "组件、插件、桌面方案和主题，挑一个，按“安装”看看", marketLink: "打开 FullWidget 市场",
       mkName: "FullWidget 市场", mkKinds: "种类", kPlugins: "插件", kDesks: "桌面方案",

@@ -273,8 +273,8 @@ const PHRASES = [
   ["接著做", "接着做", "Go on with it"],
   ["在工坊做", "在工坊做", "Make it here"],
   // the workshop by hand (hand.js)
-  ["FullWidget 人工工坊", "FullWidget 人工工坊", "FullWidget Workbench"],
-  ["人工工坊", "人工工坊", "Workbench"],
+  ["FullWidget 手搓工坊", "FullWidget 手搓工坊", "FullWidget Workbench"],
+  ["手搓工坊", "手搓工坊", "Workbench"],
   ["這個草稿在另一個工坊裏打開了", "这个草稿在另一个工坊里打开了", "This draft was opened in the other workshop"],
   ["回報 AI 做出的不當內容…", "举报 AI 做出的不当内容…", "Report something the AI made…"],
   ["寫一個新的組件", "写一个新的组件", "Write a new widget"],

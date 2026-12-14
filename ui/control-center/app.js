@@ -568,7 +568,7 @@ function editor(i, name) {
         <button class="btn quiet" data-action="reload">${t("重新載入")}</button>
         <button class="btn quiet" data-action="duplicate">${t("複製一份")}</button>
         <button class="btn quiet" data-action="aiEdit" title="${esc(t(i.builtin ? "在 AI 工坊裏複製一份來改" : "在 AI 工坊裏改它"))}">${t("用 AI 改")}</button>
-        <button class="btn quiet" data-action="handEdit" title="${esc(t(i.builtin ? "在人工工坊裏複製一份，自己改程式碼" : "在人工工坊裏改它的程式碼"))}">${t("手工改")}</button>
+        <button class="btn quiet" data-action="handEdit" title="${esc(t(i.builtin ? "在手搓工坊裏複製一份，自己改程式碼" : "在手搓工坊裏改它的程式碼"))}">${t("手工改")}</button>
         <button class="btn quiet" data-action="power" data-id="${i.id}" title="${esc(t("從桌面拿走，設定都保留"))}">${t("關閉")}</button>
         <button class="btn quiet danger" data-action="remove">${t("移除")}</button>
       </div>
@@ -865,8 +865,8 @@ function pageAdd() {
     </article>`;
   const dev = !make ? "" : `<article class="card dev" data-key="c-dev" style="--i:1">
       <div class="card-top"><div><h3>${t("自己寫一個組件")}</h3><div class="by">HTML / CSS / JS</div></div></div>
-      <p>${t("在人工工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
-      <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開人工工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
+      <p>${t("在手搓工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
+      <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開手搓工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
         <button class="btn small" data-action="guide">${t("開發文檔")}</button>
         ${S.developer ? "" : `<button class="btn quiet small" data-action="rescan" title="${esc(t("放進新的組件資料夾後按這裏"))}">${t("重新掃描")}</button>`}</div>
     </article>`;
@@ -1274,7 +1274,7 @@ function pageSettings() {
     ["desktop", "桌面", `
         ${row("隱藏全部組件", "暫時收起所有組件；它們會停止更新，不佔用處理器。", control({ key: "hideAll", type: "toggle", label: "隱藏全部組件" }, S.hideAll, "app"), { key: "hide" })}
         ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn small" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn small" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
-        ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。人工工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
+        ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。手搓工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
           control({ key: "snapGap", type: "range", min: 0, max: 40, step: 2, unit: "px" }, S.snapGap ?? 12, "app"),
           { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}`],
     ["perf", "效能", `

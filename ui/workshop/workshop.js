@@ -11,7 +11,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 let S = null;          // the host's state
 let seq = 0;
 const pending = new Map();
-/** The workshop by hand (人工工坊): this page without the AI (hand.js). */
+/** The workshop by hand (手搓工坊): this page without the AI (hand.js). */
 const HAND = /[?&]hand=1\b/.test(location.search);
 const STORE = HAND ? "hs" : "ws";
 const ui = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
@@ -168,7 +168,7 @@ function setHtml(el, html) {
 
 function render() {
   if (!S) return;
-  document.title = t(HAND ? "FullWidget 人工工坊" : "FullWidget AI 工坊");
+  document.title = t(HAND ? "FullWidget 手搓工坊" : "FullWidget AI 工坊");
   const d = S.draft;
   if (HAND && !d) return handRender();
   const desk = !d && view === "desk" && !!D;

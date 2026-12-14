@@ -26,7 +26,7 @@ node tests/e2e/workshop.mjs          # AI 工坊：假的 AI 服務，自動修�
 node tests/e2e/workshop-edge.mjs     # AI 工坊出錯和被惡意利用時：惡意的回覆和組件、服務出錯、地址換了、用真的按鈕走一遍、英文
 node tests/e2e/desk-ai.mjs           # 一句話排桌面：假的 AI 服務、帶人臉的替身桌布，在螢幕上看看再說一句、免費模式、缺的組件交給工坊、套用、出錯時
 node tests/e2e/keyboard.mjs          # 控制中心用鍵盤：方向鍵在側欄、卡片、模型清單、對話框、分段按鈕裏移動焦點，輸入框的方向鍵不被搶走，三種語言
-node tests/e2e/window-place.mjs      # 控制中心和人工工坊記得自己的大小和位置：關掉再開、最大化、開着就結束程式
+node tests/e2e/window-place.mjs      # 控制中心和手搓工坊記得自己的大小和位置：關掉再開、最大化、開着就結束程式
 node tests/e2e/automation.mjs        # 自動切換：按情境切方案、換主題、顯示和隱藏組件，切回原來的；規則頁；一瞥
 node tests/e2e/widget-place.mjs      # 組件被別的程式（或換螢幕時的 Windows）移走會自己回原位，鎖定的也是；自己拖的才算新位置；改大了超出螢幕會移回來，「定位」也會；新組件不放在控制中心底下
 node tests/e2e/startup.mjs           # 自動切換開著、讀真的網路照樣啟動；啟動失敗時按「確定」後程式真的結束

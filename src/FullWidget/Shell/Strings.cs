@@ -204,10 +204,10 @@ static class Strings
     public static string DeskApply => T("套用", "应用", "Apply");
     public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
     public static string DeskBackToWorkshop => T("回到 AI 工坊", "回到 AI 工坊", "Back to the AI Workshop");
-    public static string DeskBackToHandshop => T("回到人工工坊", "回到人工工坊", "Back to the Workbench");
+    public static string DeskBackToHandshop => T("回到手搓工坊", "回到手搓工坊", "Back to the Workbench");
 
     // ── the workshop by hand (App.Handshop.cs) ──
-    public static string Handshop => T("人工工坊", "人工工坊", "Workbench");
+    public static string Handshop => T("手搓工坊", "手搓工坊", "Workbench");
     public static string DeskHandName => T("我排的桌面", "我排的桌面", "My desk");
     public static string DeskHandCopy => T("{0}（新排法）", "{0}（新排法）", "{0} (new)");
     public static string DeskHandLookText => T("虛線框是你排的組件，現在桌面上的組件不會動。", "虚线框是你排的组件，现在桌面上的组件不会动。", "Dashed outlines are the widgets you arranged; the ones on your desktop stay as they are.");

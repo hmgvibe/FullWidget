@@ -17,7 +17,7 @@ const until = async (what, fn, timeout = 8000) => {
 };
 
 // a window of this copy, by its title: where it is (in physical pixels), and moving, maximizing or closing it
-const CC = "控制中心|Control Center", HAND = "人工工坊|Workbench";
+const CC = "控制中心|Control Center", HAND = "手搓工坊|Workbench";
 function win(title, op = "rect", r = {}) {
   const dir = path.basename(p.dir);
   const ps = `
