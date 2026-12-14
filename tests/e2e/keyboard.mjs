@@ -85,7 +85,7 @@ const cards = () => cc.eval(`[...document.querySelectorAll(".gallery .card")].ma
 const all = await cards();
 const cols = new Set(all.map((c) => c.x)).size;
 check(all.length >= 6 && cols >= 2, "a grid of cards, more than one column", { n: all.length, cols });
-await focus(`.gallery .card[data-key="${all[0].key}"] [data-action=add]`);
+await focus(`.gallery .card[data-key="${all[0].key}"] button`); // the AI workshop's card comes first
 await press("ArrowRight");
 check((await focused()).key === all[1].key, "→ from a card's button goes to the next card", await focused());
 const rc = await ring();
@@ -104,7 +104,8 @@ check((await focused()).key === all[0].key, "Home to the first", await focused()
 await press("Tab");
 check(await cc.eval(`document.activeElement.closest(".card")?.dataset.key === ${JSON.stringify(all[0].key)} && document.activeElement.tagName === "BUTTON"`),
   "Tab from a card goes into its buttons");
-await focus(`.gallery .card[data-key="${all[0].key}"]`);
+const adds = await cc.eval(`document.querySelector(".gallery .card [data-action=add]").closest(".card").dataset.key`);
+await focus(`.gallery .card[data-key="${adds}"]`);
 const before = (await cc.state()).instances.length;
 await press("Enter");
 await until("one more widget", async () => (await cc.state()).instances.length === before + 1);
