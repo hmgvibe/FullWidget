@@ -1,0 +1,39 @@
+/* 一套從零開始的主題，不基於任何內建主題。
+   顏色、圓角和內距主要在 theme.json 的 appearance；這裏寫其他的。
+   下面是一套主題的標準：這些變數都設好，所有組件就會跟著變。 */
+:root {
+  color-scheme: dark; /* 深色卡片用 dark，淺色卡片用 light */
+
+  /* 顏色 */
+  --w-fg-muted: #a3adba; /* 次要文字：標籤、說明 */
+  --w-fg-faint: #4a535f; /* 很淡的文字、刻度 */
+  --w-on-accent: #0c1626; /* 放在強調色上面的字 */
+  --w-warn: #ffc56b; /* 警告 */
+  --w-danger: #ff8a7a; /* 危險 */
+  --w-border: rgba(255, 255, 255, 0.09); /* 卡片的邊框 */
+  --w-rule: rgba(255, 255, 255, 0.1); /* 分隔線 */
+  --w-track: rgba(255, 255, 255, 0.12); /* 進度條和圓環的底 */
+  --w-control-bg: rgba(255, 255, 255, 0.06); /* 輸入框的底色 */
+  --w-hover: rgba(255, 255, 255, 0.08); /* 滑鼠移上去的底色 */
+
+  /* 字體 */
+  --w-font-fallback: "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", sans-serif; /* 內文的字體，找不到就用後面的 */
+  --w-font-title: var(--w-font); /* 標題 */
+  --w-font-num: "Segoe UI", sans-serif; /* 數字 */
+  --w-num-weight: 400; /* 數字的粗細 */
+  --w-display-weight: 300; /* 最大那個數字的粗細 */
+  --w-display-tracking: -0.02em; /* 最大那個數字的字距 */
+
+  /* 陰影：要在 20px 內淡掉，再遠會被視窗切平 */
+  --w-shadow:
+    0 calc(1px / var(--w-size-scale)) calc(3px / var(--w-size-scale)) rgba(0, 0, 0, 0.14),
+    0 calc(3px / var(--w-size-scale)) calc(10px / var(--w-size-scale)) rgba(0, 0, 0, 0.16);
+}
+
+/* 卡片本身是 body。要加紋理就寫：body { background: url(paper.png), var(--w-bg); } */
+
+/* 共用的元件：勾選框、按鈕、輸入框、進度條 */
+.w-check { border-radius: 50%; }
+.w-btn { border-radius: 8px; }
+.w-input { border-radius: 8px; }
+.w-bar { height: 4px; border-radius: 99px; }

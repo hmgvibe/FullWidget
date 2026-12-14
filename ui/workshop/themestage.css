@@ -1,0 +1,19 @@
+/* The widgets that show a theme being designed (themestage.js), on the user's wallpaper, or on a
+   plain dark or light backdrop. Two versions side by side are two of #sides' columns. */
+:root { color-scheme: dark; } /* as the workshop's page: a frame in another scheme gets a white backdrop */
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { font: 12px/1.4 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", sans-serif; user-select: none; -webkit-font-smoothing: antialiased; }
+#sides { display: flex; height: 100%; }
+.half { position: relative; flex: 1; min-width: 0; }
+.half + .half { border-left: 1px solid rgba(255, 255, 255, 0.16); }
+.side { height: 100%; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.4) transparent; background: var(--back) center / cover no-repeat; }
+body[data-backdrop="dark"] { --back: radial-gradient(circle at 50% 30%, #20262f, #0d1014 75%); }
+body[data-backdrop="light"] { --back: radial-gradient(circle at 50% 30%, #f4f6f8, #cfd6de 85%); }
+.board { position: relative; transform-origin: 0 0; }
+.label { position: absolute; z-index: 2; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 3px 11px; border-radius: 99px; background: rgba(11, 13, 16, 0.82); color: #e9ecef; font-size: 12px; }
+.label:empty { display: none; }
+.card { position: absolute; }
+.card iframe { position: absolute; border: 0; background: transparent; opacity: 0; transition: opacity 0.25s ease; }
+.card.in iframe { opacity: 1; }
+/* frosted: Windows blurs what is behind the card and rounds its window */
+.card.frosted { border-radius: 8px; overflow: hidden; backdrop-filter: blur(26px) saturate(1.3); box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.25); }

@@ -83,7 +83,9 @@
    * root (where widgets/ and sdk/ are; default: this page's folder), head (extra HTML placed in
    * the widget's <head> before anything else, e.g. a fixed clock for the promo video),
    * storage (starting contents, kept in memory only), calls (more host calls: { "system.subscribe": fn }),
-   * look (this widget's own appearance values) and css (its own CSS), as a widget set up in the app has them.
+   * look (this widget's own appearance values) and css (its own CSS), as a widget set up in the app has them,
+   * card (true: the theme's own shadow and card style too, with the room the app leaves around the
+   * card for the shadow, 20px on each side when it has one: the frame has to be that much bigger).
    * Returns { setTheme(theme), setLook(css), send(event, data) }.
    */
   async function mount(frame, options) {
@@ -109,10 +111,19 @@
 
     let theme = options.theme || "instrument";
     let look = "";
-    const appearance = async () => ({
-      ...(await themeInfo(theme, options.look)), style: "transparent", shadow: false, margin: 0,
-      userCss: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" + (options.css || "") + look, values: {},
-    });
+    const cardOf = async () => {
+      if (!options.card) return { style: "transparent", shadow: false, margin: 0, css: "html:root{--w-margin:0px;--w-shadow:0 0 0 transparent;}" };
+      const base = typeof theme === "string" ? theme : theme.base;
+      const all = { ...DEFAULTS, ...(base ? await valuesOf(base) : {}), ...(theme.appearance || {}), ...(options.look || {}) };
+      const style = all.style === "frosted" ? "frosted" : "transparent", shadow = all.shadow !== false;
+      const margin = shadow && style !== "frosted" ? 20 : 0;
+      return { style, shadow, margin, css: `html:root{--w-margin:${margin}px;}` };
+    };
+    const appearance = async () => {
+      const card = await cardOf();
+      return { ...(await themeInfo(theme, options.look)), style: card.style, shadow: card.shadow, margin: card.margin,
+        userCss: card.css + (options.css || "") + look, values: {} };
+    };
     const boot = {
       hostVersion: "site", instanceId: id, widgetId: manifest.id, widgetVersion: manifest.version,
       locale: options.locale || "zh-TW", settings, appearance: await appearance(),

@@ -11,6 +11,7 @@ Everything starts in the **Control Center**: left-click the FullWidget icon in t
 - [AI Workshop: a widget from a sentence](#ai-workshop-a-widget-from-a-sentence)
 - [One sentence, a whole desk](#one-sentence-a-whole-desk)
 - [Workbench: write it, arrange it yourself](#workbench-write-it-arrange-it-yourself)
+- [Design a theme from scratch](#design-a-theme-from-scratch)
 - [Automation](#automation)
 - [Glance](#glance)
 - [Privacy](#privacy)
@@ -29,7 +30,7 @@ Control Center → Themes.
 - **Shortcuts**: at the bottom of the Themes page, one per theme, plus Next theme.
 - **Layouts with a theme**: when managing layouts, give each one a theme, and switching layouts switches the theme too.
 
-For a more unusual theme written in CSS, see the [theme guide](theme-guide.en.md).
+To make one from scratch, on top of no built-in theme, see [Design a theme](#design-a-theme-from-scratch); for a more unusual theme written in CSS, the [theme guide](theme-guide.en.md).
 
 ## Desks: a whole desktop to share
 
@@ -95,6 +96,19 @@ Workbench in the Control Center's sidebar; no AI.
 2. Drag widgets in from the library on the left, or click one to put it in a free place. Moving and resizing line up with the screen's edges and other widgets; the arrow keys nudge, Delete removes.
 3. The panel on the right sets each widget's settings and look, and the desk's theme.
 4. See it on the desktop lays it over the real screen; Apply makes it a new layout. You can also Start from your desktop.
+
+## Design a theme from scratch
+
+Both the AI Workshop and the Workbench have Design a theme at the top. What you make stands alone, on top of no built-in theme: colours, card, lines, type and shadow are all yours. The touches widgets have for the built-in themes don't appear; widgets show their plain look.
+
+1. **AI Workshop**: say what it should look like ("old newspaper: cream paper, serif type, vermilion accents") and press Start designing. Not quite? Keep talking. In API mode, text or lines that can't be read go back to the AI to fix; in Free mode, copy the prompt and paste the answer back.
+2. **Workbench**: give it a name and start from a plain draft. Write `theme.css` and `theme.json` on the left; pause, and you see the new look.
+3. In the middle a set of real widgets wears the theme, with sample contents. Switch what's behind them at the top (your wallpaper, dark or light) to see that it reads anywhere.
+4. Style on the right sets it without code: colours, lines, the card, type and shapes. When the card goes from dark to light or back, lines and quiet text follow so they stay readable.
+5. Each change is kept as a version: undo it, go back to an old one, or compare two side by side.
+6. Happy with it? Use theme: wear it now, or Only add it to the Themes page. Changed your mind? Change back brings back the old theme, your tweaks included. After later changes, press Update theme.
+
+The two share their drafts, so a theme the AI made can be carried on in the Workbench. Submit… checks it against the market's rules; you can also export a `.fwtheme` file for others.
 
 ## Automation
 

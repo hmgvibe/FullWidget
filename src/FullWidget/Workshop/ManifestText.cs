@@ -28,6 +28,21 @@ static class ManifestText
         return SetRaw(text, "size", "{ " + string.Join(", ", parts) + " }");
     }
 
+    /// One value in the top-level object `name` (a theme's "appearance"), the others in it kept;
+    /// null takes it away. The object is written a value to a line.
+    public static string SetIn(string text, string name, string key, object? value)
+    {
+        JsonObject o = new();
+        if (Find(text, name) is { } at)
+            try { o = JsonNode.Parse(text[at.Start..at.End], documentOptions: Read) as JsonObject ?? new(); }
+            catch (JsonException) { }
+        if (value == null) o.Remove(key);
+        else o[key] = JsonSerializer.SerializeToNode(value, Out);
+        string nl = text.Contains("\r\n") ? "\r\n" : "\n";
+        var lines = o.Select(kv => "    " + JsonSerializer.Serialize(kv.Key, Out) + ": " + (kv.Value?.ToJsonString(Out) ?? "null"));
+        return SetRaw(text, name, o.Count == 0 ? "{}" : "{" + nl + string.Join("," + nl, lines) + nl + "  }");
+    }
+
     /// Throws InvalidDataException when the text isn't JSON (comments and trailing commas allowed).
     public static void Check(string text)
     {

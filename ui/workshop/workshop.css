@@ -60,7 +60,7 @@ button { cursor: pointer; }
 .seg { position: relative; display: inline-flex; padding: 3px; border-radius: var(--r-sm); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
 .seg button { position: relative; z-index: 1; height: 26px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; transition: color 0.15s; }
 .seg button.on { color: var(--accent-ink); font-weight: 600; }
-.seg-mark { position: absolute; top: 3px; left: 0; height: 26px; border-radius: 5px; background: var(--accent); transition: transform 0.3s var(--slide), width 0.3s var(--slide); }
+.seg-mark { position: absolute; top: 3px; left: 0; height: 26px; border-radius: 5px; background: var(--accent); }
 .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 .tag.warn { background: rgba(255, 181, 71, 0.13); color: var(--warn); }
 
@@ -413,3 +413,18 @@ body.dragging #stage-frame { pointer-events: none; }
 .hd-list .prow:hover { background: rgba(255, 255, 255, 0.04); }
 .hd-list .prow .del { opacity: 0; }
 .hd-list .prow:hover .del, .hd-list .prow .del:focus-visible { opacity: 1; }
+
+/* ── 設計主題 (theme.js) ── */
+#stage > #theme-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+.stage-bar .seg button { height: 22px; padding: 0 10px; font-size: 12.5px; }
+.stage-bar .seg .seg-mark { height: 22px; }
+.prop .hexval { color: var(--faint); font-size: 12px; flex: 1; }
+.prop .unit { color: var(--faint); }
+.prop .field.short[data-k="alpha"] { width: 56px; }
+.prop .select.wide { width: 100%; height: 28px; font-size: 12.5px; background-position: right 12px top 12px, right 8px top 12px; }
+.prop .slide { flex-wrap: nowrap; }
+.prop .slide output { flex: none; width: 46px; text-align: right; font-size: 12px; color: var(--muted); }
+.prop input[type="range"] { flex: 1; min-width: 0; height: 20px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.prop input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--at, 0%), rgba(255, 255, 255, 0.12) var(--at, 0%)); }
+.prop input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); transition: transform 0.15s var(--click); }
+.prop input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); }

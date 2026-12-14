@@ -6,7 +6,7 @@ FullWidget 2.0.0 and later. 繁體中文：[主題製作指南](主題製作指�
 
 This guide is also written for an AI: give it the whole guide, say what you'd like, and it can write a theme. See [Have an AI make it](#have-an-ai-make-it).
 
-- [Three ways](#three-ways)
+- [Four ways](#four-ways)
 - [What's in the folder](#whats-in-the-folder)
 - [theme.json](#themejson)
 - [Built on a built-in theme, or standing alone](#built-on-a-built-in-theme-or-standing-alone)
@@ -19,11 +19,12 @@ This guide is also written for an AI: give it the whole guide, say what you'd li
 
 ---
 
-## Three ways
+## Four ways
 
 1. **The editor alone**: Control Center → Themes → Save as a new theme…, give it a name and pick the built-in theme it starts from. Then press Edit and set the colours, fonts, shape, texture, check boxes and buttons. Widgets on the desktop follow each change at once. Nothing to write.
 2. **The editor and a little CSS**: as above, then at the bottom of the editor, Advanced → Open in Notepad opens theme.css; add your own styles after what's there. Saving applies them.
-3. **A folder from scratch**: write `theme.json` and `theme.css` as below and put the folder in the themes folder, or pack it as a `.fwtheme` file and double-click it. Themes for the FullWidget market are made this way.
+3. **Designed from scratch in a workshop**: AI Workshop or Workbench in the Control Center's sidebar → Design a theme. In the AI Workshop, say what it should look like and the AI writes all of it; in the Workbench, write the CSS yourself or set it on the Style tab on the right. The result is a theme that stands alone. A set of real widgets wears it as you go, and you're told when something can't be read.
+4. **A folder from scratch**: write `theme.json` and `theme.css` as below and put the folder in the themes folder, or pack it as a `.fwtheme` file and double-click it. Themes for the FullWidget market are made this way.
 
 Your own themes are in `themes\my.<name>\`. Settings → Data folder → Open opens the folder above it, and each of your themes on the Themes page has a Folder button that opens its own folder.
 
@@ -105,6 +106,14 @@ So people using your theme can still change it to their taste.
 - Only FullWidget's basic styles, then your `theme.css`.
 - None of the touches widgets have for the built-in themes apply; widgets show their plain look.
 - For a style that owes nothing to the built-in themes. The Control Center tells people this when they pick such a theme.
+
+With no base theme to fill things in, a theme that stands alone has to set a whole standard itself. Design a theme in the workshops checks it after every change:
+- `appearance` in `theme.json` sets at least `background`, `textColor` and `accentColor`, as `#rrggbb`.
+- `:root` sets `color-scheme`: `dark` for a dark card, `light` for a light one.
+- The lines and fills `--w-border`, `--w-rule`, `--w-track`, `--w-control-bg` and `--w-hover`: their defaults are white lines for a dark card, so a light card has to set every one or they can't be seen.
+- Contrast: `textColor` on `background` at least 4.5, `--w-fg-muted` at least 3, `--w-on-accent` on the accent at least 3, the accent on the card at least 2.
+- With `backgroundOpacity` under 0.4, a `--w-text-shadow` keeps the text readable on any wallpaper.
+- The shadow fades out within 20px of the card; the window cuts off anything further out.
 
 What each built-in theme is like; start from the closest:
 
@@ -284,7 +293,9 @@ That part is written again whenever you change something in the editor, so don't
 
 ## Have an AI make it
 
-Paste this whole guide into an AI (ChatGPT, Claude, DeepSeek, Qwen…), then add:
+The easy way is AI Workshop → Design a theme: the AI is told the standard for you, is asked to fix what's wrong, and there are no files to move. Without a key, use Free mode: copy the prompt, paste the answer back.
+
+To do it yourself, paste this whole guide into an AI (ChatGPT, Claude, DeepSeek, Qwen…), then add:
 
 ```
 Using the guide above, make me a FullWidget theme:
