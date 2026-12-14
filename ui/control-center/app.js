@@ -63,7 +63,7 @@ if (host) {
       if (!S) try { sessionStorage.removeItem("fw-reload"); } catch { /* fine */ }
       S = msg.d;
       LANG = S.lang || "zh-TW";
-      try { render(); } catch (err) { console.error(err); loadFailed(); }
+      try { render(); dropLayoutRows(); } catch (err) { console.error(err); loadFailed(); }
       offerStable();
     } else if (msg.ev === "stateError") {
       if (S) toast(t("沒有成功：{msg}", { msg: msg.d })); else loadFailed();
@@ -351,6 +351,25 @@ function sheetLayoutManage() {
       <button class="btn quiet" data-action="sheetDeskImportPick">${t("匯入桌面方案…")}</button>
       <button class="btn quiet" data-action="sheetShortcuts">${t("設定快捷鍵")}</button>
       <button class="btn primary" data-action="sheetCancel">${t("完成")}</button></div>`;
+}
+
+/** A layout that's gone leaves the open list at once. Only its row goes: the list isn't drawn
+    again, so a name being typed in another row stays. */
+function dropLayoutRows() {
+  if (!sheet || sheet.kind !== "layoutManage") return;
+  const there = new Set((S.layouts || []).map((l) => "lay-" + l.id));
+  if (!there.size) return closeSheet();
+  for (const row of document.querySelectorAll("#sheet .lay-row:not(.leaving)")) {
+    if (there.has(row.dataset.key)) continue;
+    const focused = row.contains(document.activeElement), next = row.nextElementSibling || row.previousElementSibling;
+    row.classList.add("leaving");
+    row.inert = true;
+    if (focused) (next?.querySelector(".btn.danger") || document.querySelector("#sheet .sheet-foot .btn.primary"))?.focus({ preventScroll: true });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { row.remove(); continue; }
+    const h = row.offsetHeight, gap = parseFloat(getComputedStyle(row.parentElement).rowGap) || 0;
+    row.animate([{ height: h + "px", marginBottom: 0, opacity: 1 }, { height: 0, marginBottom: -gap + "px", opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" })
+      .finished.finally(() => row.remove());
+  }
 }
 
 // ───────────────────────── desks (.fwdesk, App.Desks.cs) ─────────────────────────
@@ -2450,10 +2469,13 @@ function onSheetAction(a) {
         return;
       }
       const l = (S.layouts || []).find((x) => x.id === a.dataset.id);
-      api("layout.delete", { id: a.dataset.id }).then(() => {
+      if (a.dataset.busy) return; // not disabled: the keyboard would lose its place
+      a.dataset.busy = "1";
+      call("layout.delete", { id: a.dataset.id }).then(() => {
         if (l) toast(t("已刪除「{name}」", { name: l.name }));
-        if (!(S.layouts || []).some((x) => x.id !== a.dataset.id)) closeSheet();
-      });
+        S.layouts = (S.layouts || []).filter((x) => x.id !== a.dataset.id); // the host's new state follows
+        dropLayoutRows();
+      }).catch((e) => { delete a.dataset.busy; toast(t("沒有成功：{msg}", { msg: e.message })); });
       break;
     }
     case "sheetShortcuts": closeSheet(); go("settings"); break;

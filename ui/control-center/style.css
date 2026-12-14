@@ -607,6 +607,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .layouts .lay.icon:hover { color: var(--fg); }
 .lay-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; }
 .lay-row { display: flex; align-items: center; gap: 10px; }
+.lay-row.leaving { overflow: hidden; }
 .lay-row .lay-name { flex: 1; min-width: 0; }
 .lay-row .lay-meta { flex: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .lay-row .btn.danger { min-width: 7.2em; }
