@@ -687,6 +687,7 @@ sealed partial class App : ApplicationContext
         Config.Data.Theme.Clear();
         foreach (var w in Windows) w.ApplyAppearance();
         Config.SaveSoon();
+        TellWorkshops();
     }
 
     /// null = follow the global theme.
@@ -706,6 +707,14 @@ sealed partial class App : ApplicationContext
         foreach (var w in Windows) w.ApplyAppearance();
         ApplyKeys();
         Config.Notify();
+        TellWorkshops();
+    }
+
+    /// The themes changed or another is in use: a theme open in a workshop may be saved no longer, or worn now.
+    void TellWorkshops()
+    {
+        workshop?.ThemesChanged();
+        handshop?.ThemesChanged();
     }
 
     /// The user's themes folder: a theme.css saved in an editor shows at once (the theme's href

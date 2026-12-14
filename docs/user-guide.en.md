@@ -107,7 +107,7 @@ Both the AI Workshop and the Workbench have Design a theme at the top. What you 
 3. In the middle a set of real widgets wears the theme, with sample contents. Switch what's behind them at the top (your wallpaper, dark or light) to see that it reads anywhere.
 4. Style on the right sets it without code: colours, lines, the card, type and shapes. When the card goes from dark to light or back, lines and quiet text follow so they stay readable.
 5. Each change is kept as a version: undo it, go back to an old one, or compare two side by side.
-6. Happy with it? Use theme: wear it now, or Only add it to the Themes page. Changed your mind? Change back brings back the old theme, your tweaks included. After later changes, press Update theme.
+6. Save keeps the theme on the Control Center's Themes page and leaves the desktop as it is; after later changes, Save again updates it. To wear it now, press Use theme. Changed your mind? Change back brings back the old theme, your tweaks included. If the desktop is already wearing the theme, saving updates the desktop too.
 
 The two share their drafts, so a theme the AI made can be carried on in the Workbench. Submit… checks it against the market's rules; you can also export a `.fwtheme` file for others.
 

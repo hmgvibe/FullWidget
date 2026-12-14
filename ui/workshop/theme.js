@@ -225,19 +225,26 @@ document.addEventListener("click", (e) => {
 
 // ── in use ──
 
-/** 套用主題: among the themes, and on the desktop when asked; one in use is updated at once. */
-async function installTheme(answer) {
+/** 保存: on the Themes page as it is now. The desktop keeps its theme; one it already wears changes with it. */
+async function saveTheme() {
   let r;
-  try { r = await call("ws.install", { confirmed: !!answer, use: answer === "use" }); } catch (e) { return toast(t("沒有成功：{msg}", { msg: e.message })); }
+  try { r = await call("ws.install", { confirmed: true, use: false }); } catch (e) { return toast(t("沒有成功：{msg}", { msg: e.message })); }
+  if (r) toast(t(r.used ? "「{name}」已保存，桌面也更新了" : "「{name}」已保存到「主題」頁", { name: r.name }));
+}
+
+/** 套用主題: saved, and on the desktop. */
+async function installTheme(sure) {
+  let r;
+  try { r = await call("ws.install", { confirmed: !!sure, use: true }); } catch (e) { return toast(t("沒有成功：{msg}", { msg: e.message })); }
   if (!r) return;
   if (r.ask) {
     const box = openSheet(`<div class="sheet-head"><h2>${t("換上「{name}」？", { name: esc(r.name) })}</h2>
         <div class="meta">${t(r.update ? "主題頁裏的那一份會更新成現在的樣子。" : "它會加到控制中心的「主題」頁，以後隨時可以換。")}</div></div>
       <div class="sheet-body"><p>${t("現在的主題是「{name}」。換上之後，跟著全局主題的組件會一起變。", { name: esc(r.now) })}${r.tweaks ? " " + t("你在它上面做的微調會收起來，按「換回原來的」就回來。") : ""}</p></div>
-      ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn" data-s="add">${t(r.update ? "只更新" : "只加到主題頁")}</button><button class="btn primary" data-s="use">${t("換上")}</button>`)}`);
-    for (const how of ["add", "use"]) box.querySelector(`[data-s=${how}]`).onclick = () => { closeSheet(); installTheme(how); };
+      ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn primary" data-s="use">${t("換上")}</button>`)}`);
+    box.querySelector("[data-s=use]").onclick = () => { closeSheet(); installTheme(true); };
     return;
   }
   if (r.back) toast(t("桌面換上「{name}」了", { name: r.name }), t("換回原來的"), () => api("ws.themeBack").then(() => toast(t("換回「{name}」了", { name: r.back }))));
-  else toast(t(r.update ? "「{name}」已更新" : "「{name}」加到主題頁了", { name: r.name }));
+  else toast(t("「{name}」已保存，桌面也更新了", { name: r.name })); // it was in use already
 }

@@ -36,6 +36,7 @@ function handRender() {
   $("b-undo").hidden = $("b-redo").hidden = true;
   const sub = $("b-submit"), ins = $("b-install");
   sub.hidden = ins.hidden = !deskView;
+  $("b-save").hidden = true;
   if (deskView) {
     sub.dataset.a = "h-look"; sub.textContent = t("在桌面上看看"); sub.disabled = !H.cards.length;
     ins.dataset.a = "h-apply"; ins.textContent = t("套用"); ins.disabled = !H.cards.length;

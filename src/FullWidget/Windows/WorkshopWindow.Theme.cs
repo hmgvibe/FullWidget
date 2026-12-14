@@ -117,6 +117,29 @@ sealed partial class WorkshopWindow
         Push();
     }
 
+    public void ThemesChanged()
+    {
+        if (!IsDisposed && draft is { IsTheme: true }) Push();
+    }
+
+    /// The Themes page has this draft as it is now: the same files, byte for byte (a picture of the
+    /// theme there doesn't count).
+    static bool ThemeSaved(Draft d)
+    {
+        if (Themes.Find(d.WidgetId) is not { Builtin: false, Dir: { } there } || !Directory.Exists(there)) return false;
+        static Dictionary<string, string> Files(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(dir, f), f => f, StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var mine = Files(d.WidgetDir);
+            var kept = Files(there);
+            if (!mine.ContainsKey("preview.png")) kept.Remove("preview.png");
+            return mine.Count == kept.Count && mine.All(f => kept.TryGetValue(f.Key, out var k)
+                && new FileInfo(k).Length == new FileInfo(f.Value).Length && File.ReadAllBytes(k).AsSpan().SequenceEqual(File.ReadAllBytes(f.Value)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; } // being written: not yet
+    }
+
     static byte[] Zip(string dir, string? id)
     {
         using var ms = new MemoryStream();
@@ -175,6 +198,7 @@ sealed partial class WorkshopWindow
             compare = themeCompare is { } c2 ? new { a = c2.A, b = c2.B } : null,
             shadowKind = !f.Flag("shadow") ? "none" : ThemeRules.Shadows.FirstOrDefault(s => f.Vars.GetValueOrDefault("--w-shadow") == s.Value).Key,
             inUse = app.Config.Data.ThemeId == d.WidgetId,
+            saved = ThemeSaved(d),
         };
     }
 

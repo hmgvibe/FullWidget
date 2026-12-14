@@ -200,6 +200,9 @@ check(true, "回到版本 3");
 // on the desktop, and back
 const before = (await cc.state()).themeId;
 await cc.call("theme.set", { key: "radius", value: 30 }).catch(() => {});
+const buttons = (pg) => pg.eval(`["b-save", "b-install"].map((id) => { const b = document.getElementById(id); return b.hidden ? "" : b.textContent + (b.disabled ? "×" : ""); }).join()`);
+check((await buttons(ws)) === "保存,套用主題", "「保存」和「套用主題」分開", await buttons(ws));
+await shot(ws, "ai-save");
 await click(ws, "#b-install");
 check(await until("the sheet", () => ws.eval(`document.querySelector('#sheet.show h2')?.textContent`)) === "換上「舊報紙」？", "按「套用主題」先問");
 await shot(ws, "ai-install");
@@ -209,10 +212,23 @@ await until("in use", async () => (await p.savedConfig()).themeId === themeId, 2
 const clock = await p.page(widgetHost("fullwidget.clock"));
 check(await clock.eval(`document.documentElement.dataset.themeId === ${JSON.stringify(themeId)} && document.documentElement.dataset.themeBase === "" && getComputedStyle(document.body).borderTopLeftRadius === "2px"`), "桌面上的組件換上了它");
 check(fs.existsSync(path.join(p.dir, "themes", themeId, "theme.css")), "它在自己的主題裏（控制中心的主題頁）");
+check(await until("worn", async () => (await buttons(ws)) === "已保存×,使用中×"), "換上之後：已保存、使用中");
+// worn and changed: 保存 updates the desktop too
+await call(ws, "ws.themeEdit", { key: "radius", value: 6 });
+await until("to save", async () => (await buttons(ws)) === "保存,使用中×");
+check(await clock.eval(`getComputedStyle(document.body).borderTopLeftRadius === "2px"`), "改了還沒保存：桌面不變");
+await click(ws, "#b-save");
+check(await until("the desktop", () => clock.eval(`getComputedStyle(document.body).borderTopLeftRadius === "6px"`)) && await ws.eval(`document.getElementById('toast').textContent.includes('桌面也更新了')`), "按「保存」：桌面跟著更新");
+await cc.call("theme.global", { id: before || "instrument" });
+await until("not worn", async () => (await buttons(ws)) === "已保存×,套用主題");
+check(true, "在控制中心換了別的主題，工坊的按鈕跟著變");
+await click(ws, "#b-install");
+await click(ws, '#sheet [data-s="use"]');
+await until("worn again", async () => (await buttons(ws)) === "已保存×,使用中×");
 await click(ws, "#toast .btn");
 await until("back", async () => (await p.savedConfig()).themeId !== themeId, 20000);
 check((await p.savedConfig()).themeId === (before || "instrument"), "「換回原來的」：回到之前的主題");
-check((await ws.eval(`document.getElementById('b-install').textContent`)) === "更新主題", "之後按鈕變成「更新主題」");
+check(await until("saved", async () => (await buttons(ws)) === "已保存×,套用主題"), "還留在主題頁，隨時可以再套用");
 
 // the market's check, the way the market does it
 const m = await call(ws, "ws.marketCheck", { github: "Octocat" });
@@ -299,11 +315,15 @@ await click(hs, '[data-a="backdrop"][data-v="light"]');
 await until("the light backdrop", async () => (await stage(hs, `document.body.dataset.backdrop`)) === "light");
 await shot(hs, "hand-theme");
 
-// only added to the themes
-await click(hs, "#b-install");
-await click(hs, '#sheet [data-s="add"]');
+// saved: among the themes, the desktop as it was, nothing asked
+await click(hs, "#b-save");
 await until("among the themes", async () => (await cc.state()).themes.some((x) => x.id === "my.moss" && x.name === "Moss"));
-check((await p.savedConfig()).themeId !== "my.moss", "「只加到主題頁」：桌面不變");
+check((await p.savedConfig()).themeId !== "my.moss" && !(await hs.eval(`document.getElementById('sheet').classList.contains('show')`)) && await until("saved", async () => (await buttons(hs)) === "已保存×,套用主題"), "「保存」：在主題頁裏，桌面不變，不用再問");
+await hs.eval(`(() => { const ta = document.getElementById('code-ta'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); })()`);
+await hs.insertText("\n/* more */");
+check(await until("typed", async () => (await buttons(hs)) === "保存,套用主題"), "再寫一點，又可以保存");
+await click(hs, "#b-save");
+check(await until("saved again", async () => (await buttons(hs)) === "已保存×,套用主題") && fs.readdirSync(path.join(p.dir, "themes", "my.moss")).some((f) => fs.readFileSync(path.join(p.dir, "themes", "my.moss", f), "utf8").includes("/* more */")), "存的是剛寫的");
 check((await hs.eval(`call("ws.addFile", { path: "main.js" }).then(() => "added", (e) => e.message)`)).includes(".css"), "主題裏不能加程式檔");
 
 // the AI's draft opens here too, and leaves the other workshop; a widget's draft is still a widget's
@@ -322,6 +342,15 @@ await until("in English", () => hs.eval(`LANG === 'en' && S.draft.kind === 'them
 const han = await hs.eval(`[...document.querySelectorAll('header, #tabs, #pane, #stage-bar, #ed-status')].map((e) => e.innerText).join('\\n').split('\\n').filter((x) => /[\\u4e00-\\u9fff]/.test(x) && !x.includes('舊報紙') && !x.includes('米色'))`);
 check(!han.length, "英文介面裏沒有漏翻的字", han);
 await shot(hs, "hand-en");
+
+// the smallest window, in English: the top bar holds them all, in the AI workshop too (it has its mode switch)
+await call(ws, "ws.open", { id: aiId });
+await until("the AI workshop in English", () => ws.eval(`LANG === 'en' && S.draft && S.draft.kind === 'theme' && document.getElementById('b-save').textContent.startsWith('Save')`));
+await ws.send("Emulation.setDeviceMetricsOverride", { width: 964, height: 600, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+const bar = await ws.eval(`(() => { const bar = document.querySelector('header.bar'), r = [...bar.children].filter((e) => !e.hidden && !e.classList.contains('grow')).map((e) => { const b = e.getBoundingClientRect(); return { id: e.id, l: Math.round(b.left), r: Math.round(b.right), h: Math.round(b.height), cut: e.scrollWidth > e.clientWidth + 1 }; }); return { r, width: innerWidth, over: bar.scrollWidth > bar.clientWidth }; })()`);
+check(!bar.over && bar.r.every((b, i) => b.r <= bar.width && !b.cut && b.h < 44 && (!i || bar.r[i - 1].r <= b.l)), "最小的視窗，英文：頂欄放得下", bar);
+await ws.send("Emulation.clearDeviceMetricsOverride", {});
 
 const bad = p.log().split("\n").filter((l) => /\b(ERROR|Error)\b/.test(l));
 check(!bad.length, "記錄裏沒有錯誤", bad.slice(0, 5));

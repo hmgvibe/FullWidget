@@ -217,7 +217,14 @@ function render() {
   for (const [b, w] of [["b-undo", "復原"], ["b-redo", "重做"]]) { $(b).title = t(w); $(b).setAttribute("aria-label", t(w)); }
   // the desk: no versions to step through; look at it over the screen, and apply it
   $("b-undo").hidden = $("b-redo").hidden = desk;
-  const sub = $("b-submit"), ins = $("b-install");
+  const sub = $("b-submit"), ins = $("b-install"), save = $("b-save");
+  // a theme: 保存 keeps it on the Themes page, 套用主題 puts it on the desktop
+  const theme = !desk && (d ? isTheme(d) : ui.what === "theme");
+  const saved = theme && !!d && d.theme.saved, worn = theme && !!d && d.theme.inUse;
+  save.hidden = !theme;
+  save.disabled = !d || saved;
+  save.textContent = t(saved ? "已保存" : "保存");
+  save.title = theme ? t(saved ? "「主題」頁裏的就是現在的樣子" : worn ? "存到「主題」頁；桌面正在用它，會一起更新" : "存到控制中心的「主題」頁，桌面不變") : "";
   if (desk) {
     sub.dataset.a = "deskLook";
     sub.textContent = t("在桌面上看看");
@@ -230,8 +237,8 @@ function render() {
     sub.textContent = t("投稿…");
     sub.disabled = !d;
     ins.dataset.a = "install";
-    ins.textContent = isTheme(d) || (!d && ui.what === "theme") ? t(d && d.installed ? "更新主題" : "套用主題") : d && d.installed ? t("更新桌面上的") : t("放上桌面");
-    ins.disabled = !d;
+    ins.textContent = theme ? t(worn ? "使用中" : "套用主題") : d && d.installed ? t("更新桌面上的") : t("放上桌面");
+    ins.disabled = !d || worn;
   }
   if (!d) {
     if (desk) { if (built !== "desk") buildDesk(); renderDesk(); }
@@ -970,6 +977,7 @@ document.addEventListener("click", (e) => {
     case "folder": api("ws.folder"); break;
     case "delete": sheetDelete(S.draft); break;
     case "deleteDraft": { const x = S.drafts.find((y) => y.id === a.dataset.id); if (x) sheetDelete(x); break; }
+    case "themeSave": (HAND ? handFlush() : Promise.resolve()).then(saveTheme); break;
     case "install": (HAND ? handFlush() : Promise.resolve()).then(() => install(false)); break;
     case "submit": sheetSubmit(); break;
     case "settings": closeSheet(); api("ws.settings"); break;
