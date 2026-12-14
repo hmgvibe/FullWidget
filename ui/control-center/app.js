@@ -838,7 +838,9 @@ function pageAdd() {
   if (ui.cat && !cats.some(([c]) => c === ui.cat)) ui.cat = null;
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length ? S.catalog.filter((m) => words.every((w) => m.search.includes(w))) : null;
-  let n = 0;
+  // making one's own comes first: the AI workshop's card and the workbench's, then the widgets
+  const make = !found && (!ui.cat || ui.cat === "other");
+  let n = make ? 2 : 0;
   let body;
   if (found) {
     body = found.length ? found.map((m) => card(m, n++)).join("")
@@ -856,12 +858,12 @@ function pageAdd() {
         <button class="btn quiet small" data-action="openFolder" data-which="widgets">${t("打開組件目錄")}</button></div>
       ${S.problems.map((p) => `<div class="problem"><span class="num">${esc(p.folder)}</span><span>${esc(p.message)}</span></div>`).join("")}
     </section>` : "";
-  const ai = found || (ui.cat && ui.cat !== "other") ? "" : `<article class="card dev ai-card" data-key="c-ai" style="--i:${n}">
+  const ai = !make ? "" : `<article class="card dev ai-card" data-key="c-ai" style="--i:0">
       <div class="card-top"><div><h3>${t("用 AI 做一個")}</h3><div class="by">${t("AI 工坊")}</div></div></div>
       <p>${t("用一般的話描述想要的組件，AI 寫好在工坊裏跑起來，可以接著改，滿意了放上桌面。")}</p>
       <div class="card-foot wrap"><button class="btn primary small" data-action="workshop">${t("打開 AI 工坊")}</button></div>
     </article>`;
-  const dev = found || (ui.cat && ui.cat !== "other") ? "" : `<article class="card dev" data-key="c-dev" style="--i:${n}">
+  const dev = !make ? "" : `<article class="card dev" data-key="c-dev" style="--i:1">
       <div class="card-top"><div><h3>${t("自己寫一個組件")}</h3><div class="by">HTML / CSS / JS</div></div></div>
       <p>${t("在人工工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
       <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開人工工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
@@ -882,7 +884,7 @@ function pageAdd() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${t("新建組件…")}</span></button>
       </div></div>
     <div class="cats" data-key="cats">${chips}</div>
-    <div class="gallery scroll stagger" data-key="gallery">${problems}${body}${ai}${dev}</div>`;
+    <div class="gallery scroll stagger" data-key="gallery">${problems}${ai}${dev}${body}</div>`;
 }
 
 function permName(p) {
