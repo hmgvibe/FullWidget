@@ -14,6 +14,7 @@ Everything starts in the **Control Center**: left-click the FullWidget icon in t
 - [Design a theme from scratch](#design-a-theme-from-scratch)
 - [Automation](#automation)
 - [Glance](#glance)
+- [Accent colour](#accent-colour)
 - [Privacy](#privacy)
 
 ---
@@ -134,6 +135,12 @@ Press **Ctrl+Alt+G**: every open widget comes above all windows, over a faint da
 Press it again, press Esc, click the veil or switch to another program, and they all go back.
 
 Change the shortcut in Settings → Shortcuts.
+
+## Accent colour
+
+Settings → General → Accent colour changes FullWidget's own interface: the Control Center, the AI Workshop, the Workbench, the developer guide and the menus. Pick one of the colours, follow Windows' accent colour, or type your own colour code; it applies at once. A colour too dark to read is made lighter.
+
+Widgets on the desktop keep their colours; change those on the Themes page.
 
 ## Privacy
 

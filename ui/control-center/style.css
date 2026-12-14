@@ -10,8 +10,9 @@
   --fg: #e9ecef;
   --muted: #959ca6;
   --faint: #6a717b;
-  --accent: #7de2c4;
-  --accent-soft: rgba(125, 226, 196, 0.12);
+  --accent: #7de2c4; /* this and the next two: the user's (Windows/UiAccent.cs), these until they arrive */
+  --accent-rgb: 125 226 196;
+  --accent-soft: rgb(var(--accent-rgb) / 0.12);
   --accent-ink: #0b1512;
   --danger: #ff7b6e;
   --warn: #ffb547;
@@ -86,12 +87,12 @@ button { cursor: pointer; }
 /* the AI workshop, above the pages: FullWidget's lead feature, so the one lit thing in the sidebar */
 .nav-ai {
   display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 9px 10px 9px 9px;
-  border: 1px solid rgba(125, 226, 196, 0.28); border-radius: var(--r-md);
-  background: linear-gradient(135deg, rgba(125, 226, 196, 0.17), rgba(125, 226, 196, 0.04) 72%);
+  border: 1px solid rgb(var(--accent-rgb) / 0.28); border-radius: var(--r-md);
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.17), rgb(var(--accent-rgb) / 0.04) 72%);
   color: var(--fg); text-align: left;
   transition: border-color 0.15s, background-color 0.15s, transform 0.15s var(--click);
 }
-.nav-ai:hover { border-color: rgba(125, 226, 196, 0.6); }
+.nav-ai:hover { border-color: rgb(var(--accent-rgb) / 0.6); }
 .nav-ai:active { transform: scale(0.98); }
 .nav-ai .spark { flex: none; width: 28px; height: 28px; padding: 5px; border-radius: 8px; background: var(--accent); fill: var(--accent-ink); }
 .nav-ai-text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
@@ -197,7 +198,7 @@ button { cursor: pointer; }
   user-select: text;
   transition: border-color 0.15s;
 }
-.field:focus, .area:focus, .select:focus { border-color: rgba(125, 226, 196, 0.6); }
+.field:focus, .area:focus, .select:focus { border-color: rgb(var(--accent-rgb) / 0.6); }
 .field::placeholder, .area::placeholder { color: var(--faint); }
 .area { height: auto; min-height: 96px; padding: 8px 10px; resize: vertical; line-height: 1.55; width: 100%; }
 .area.code { font: 12.5px/1.6 var(--num); }
@@ -323,7 +324,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; transition: color 0.15s, border-color 0.15s, background 0.15s; }
 .chip .num { font-size: 11.5px; color: var(--faint); }
 .chip:hover { color: var(--fg); border-color: var(--line-strong); }
-.chip.on { background: var(--accent-soft); border-color: rgba(125, 226, 196, 0.28); color: var(--accent); font-weight: 600; }
+.chip.on { background: var(--accent-soft); border-color: rgb(var(--accent-rgb) / 0.28); color: var(--accent); font-weight: 600; }
 .chip.on .num { color: inherit; opacity: 0.75; font-weight: 400; }
 .cat-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 14px 0 -2px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
 .cat-head:first-child, .problems + .cat-head { margin-top: 0; }
@@ -521,7 +522,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 
 /* ── dragging a file over the window ── */
 .drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 18px; background: rgba(5, 6, 8, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
-.drop-box { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed rgba(125, 226, 196, 0.7); border-radius: 18px; }
+.drop-box { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed rgb(var(--accent-rgb) / 0.7); border-radius: 18px; }
 .drop-box b { font-size: 18px; font-weight: 600; }
 .drop-box span { font-size: 13px; color: var(--muted); }
 .dropping .drop { opacity: 1; }
@@ -624,7 +625,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .dx-start { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 4px; }
 .dx-choice { display: grid; grid-template-rows: auto auto 1fr; gap: 6px; text-align: left; padding: 16px; border-radius: var(--r-md);
   border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.03); transition: border-color 0.15s, background 0.15s, transform 0.15s var(--click); }
-.dx-choice:hover { border-color: rgba(125, 226, 196, 0.45); background: var(--accent-soft); }
+.dx-choice:hover { border-color: rgb(var(--accent-rgb) / 0.45); background: var(--accent-soft); }
 .dx-choice:active { transform: scale(0.985); }
 .dx-choice svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dx-choice b { font-size: 14px; font-weight: 600; }
@@ -678,7 +679,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .dx-toggle .ctl { justify-content: flex-end; }
 /* Settings → AI 工坊 */
 .have-key { font-size: 13px; color: var(--muted); font-family: var(--num); }
-.card.ai-card { border-color: rgba(125, 226, 196, 0.25); background: linear-gradient(160deg, rgba(125, 226, 196, 0.09), transparent 60%); }
+.card.ai-card { border-color: rgb(var(--accent-rgb) / 0.25); background: linear-gradient(160deg, rgb(var(--accent-rgb) / 0.09), transparent 60%); }
 
 /* ── the FullWidget market: a tab each for widgets, plugins, desks and themes ── */
 .tabs.market-tabs { margin: -4px 0 16px; }
@@ -688,7 +689,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .gallery-head:has(> span:only-child) { margin-top: 0; }
 
 /* one sentence, a whole desk: opens the AI workshop (App.DeskAi.cs) */
-.dx-choice.wide { grid-column: 1 / -1; border-color: rgba(125, 226, 196, 0.28); background: linear-gradient(135deg, var(--accent-soft), transparent 70%); }
+.dx-choice.wide { grid-column: 1 / -1; border-color: rgb(var(--accent-rgb) / 0.28); background: linear-gradient(135deg, var(--accent-soft), transparent 70%); }
 
 /* Settings → AI 工坊 → 模型: the box, and the service's models to pick from under it (app.js, openModelPick) */
 .model-field { display: flex; gap: 8px; align-items: center; width: 100%; }
@@ -716,7 +717,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .pick-name { grid-area: name; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-tags { grid-area: tags; display: flex; gap: 4px; align-self: center; }
 .pick-tag { font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; color: var(--muted); border: 1px solid var(--line-strong); white-space: nowrap; }
-.pick-tag.free { color: var(--accent); border-color: rgba(125, 226, 196, 0.35); }
+.pick-tag.free { color: var(--accent); border-color: rgb(var(--accent-rgb) / 0.35); }
 .pick-none { padding: 18px 10px; color: var(--muted); text-align: center; font-size: 13px; }
 .pick-foot { padding: 6px 14px 8px; font-size: 11px; color: var(--faint); border-top: 1px solid var(--line); }
 
@@ -746,7 +747,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
   transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
 /* holding now: the one lit edge, the way the sidebar marks the page you're on */
-.rule.holding { border-color: rgba(125, 226, 196, 0.32); box-shadow: inset 3px 0 0 var(--accent); }
+.rule.holding { border-color: rgb(var(--accent-rgb) / 0.32); box-shadow: inset 3px 0 0 var(--accent); }
 .rule.off .rule-body { opacity: 0.45; }
 .rule-head { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .rule-name {
@@ -755,7 +756,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
   transition: border-color 0.15s, background 0.15s;
 }
 .rule-name:hover { border-color: var(--line); }
-.rule-name:focus { border-color: rgba(125, 226, 196, 0.6); background: rgba(255, 255, 255, 0.03); }
+.rule-name:focus { border-color: rgb(var(--accent-rgb) / 0.6); background: rgba(255, 255, 255, 0.03); }
 .rule-name::placeholder { color: var(--faint); font-weight: 400; }
 .rule-state {
   flex: none; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 99px;
@@ -785,9 +786,9 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .cchip .au-i { color: var(--muted); }
 .cchip:hover { border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.07); }
 .cchip:active { transform: scale(0.97); }
-.cchip.act { border-color: rgba(125, 226, 196, 0.3); background: var(--accent-soft); }
+.cchip.act { border-color: rgb(var(--accent-rgb) / 0.3); background: var(--accent-soft); }
 .cchip.act .au-i { color: var(--accent); }
-.cchip.act:hover { border-color: rgba(125, 226, 196, 0.55); }
+.cchip.act:hover { border-color: rgb(var(--accent-rgb) / 0.55); }
 .cchip.warn { border-style: dashed; border-color: rgba(255, 181, 71, 0.55); background: rgba(255, 181, 71, 0.07); color: var(--warn); }
 .cchip.warn .au-i { color: var(--warn); }
 .cchip.add { border-style: dashed; border-color: var(--line-strong); background: none; color: var(--muted); padding: 0 11px 0 8px; }
@@ -817,7 +818,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
   display: grid; grid-template-rows: auto auto 1fr; gap: 6px; padding: 14px 15px; text-align: left; border-radius: var(--r-md);
   border: 1px solid var(--line-strong); background: var(--panel); transition: border-color 0.15s, background 0.15s, transform 0.15s var(--click);
 }
-.au-tpl:hover { border-color: rgba(125, 226, 196, 0.45); background: var(--accent-soft); }
+.au-tpl:hover { border-color: rgb(var(--accent-rgb) / 0.45); background: var(--accent-soft); }
 .au-tpl:active { transform: scale(0.985); }
 .au-tpl .au-i { width: 20px; height: 20px; color: var(--accent); }
 .au-tpl b { font-size: 13.5px; font-weight: 600; }
@@ -871,7 +872,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .au-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 6px 8px; }
 .au-tag { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 .au-tag button { width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 14px; line-height: 1; }
-.au-tag button:hover { background: rgba(125, 226, 196, 0.2); }
+.au-tag button:hover { background: rgb(var(--accent-rgb) / 0.2); }
 .au-add { display: flex; gap: 6px; margin: 0 6px 8px; }
 .au-add .field { flex: 1; min-width: 0; height: 28px; font-size: 12.5px; background: var(--panel); }
 .au-sub { margin: 4px 8px 2px; font-size: 11.5px; color: var(--faint); }
@@ -894,3 +895,12 @@ input[type="date"].field::-webkit-calendar-picker-indicator { filter: invert(1);
 .au-pop-foot { margin: 8px 0 0; padding: 8px 8px 0; border-top: 1px solid var(--line); }
 .au-pop .opt:focus-visible, .au-day:focus-visible, .cchip:focus-visible, .au-tpl:focus-visible { outline-offset: -2px; }
 .au-day.on:focus-visible { outline-color: var(--accent-ink); }
+
+/* ── 主題色 (settings) ── */
+.accents { display: flex; flex-wrap: wrap; gap: 8px; }
+.ac-dot { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); transition: transform 0.15s var(--click), box-shadow 0.2s; }
+.ac-dot:hover { transform: scale(1.1); }
+.ac-dot.on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--c); }
+.ac-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ac-more .chip { display: inline-flex; align-items: center; gap: 7px; }
+.ac-sys { width: 11px; height: 11px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }

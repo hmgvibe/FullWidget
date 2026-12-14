@@ -13,6 +13,9 @@ sealed class AppConfig
     public bool FirstRunDone { get; set; }
     /// "auto" follows Windows.
     public string Language { get; set; } = "auto";
+    /// The colour of FullWidget's own windows (Windows/UiAccent.cs): null = its mint, "system" =
+    /// Windows' accent colour, or "#rrggbb". Widgets have their theme's.
+    public string? UiAccent { get; set; }
     /// Turns off GPU acceleration and asks WebView2 to use less memory. Needs a restart.
     public bool LowResourceMode { get; set; }
     /// Enables DevTools (F12), reload (F5) and reload-on-save in widgets.

@@ -30,6 +30,8 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             hideAll = cfg.HideAll,
             pauseFullscreen = cfg.PauseOnFullscreen,
             snapGap = cfg.Gap,
+            uiAccent = cfg.UiAccent,
+            systemAccent = Themes.SystemAccent,
             hotkeys = app.Keys?.Status(),
             layouts = cfg.Layouts.Select(l => new
             {
@@ -313,6 +315,9 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
             case "app.developer": app.SetDeveloperMode(On()); break;
             case "app.hideAll": app.SetHideAll(On()); break;
             case "app.pauseFullscreen": app.SetPauseOnFullscreen(On()); break;
+            case "app.uiAccent":
+                try { app.SetUiAccent(Str(p, "color")); } catch (ArgumentException ex) { throw new BridgeException(ex.Message); }
+                break;
             case "app.snapGap": app.SetSnapGap(Num(p, "gap")); break;
             case "app.hotkey": app.SetShortcut(Req(p, "action"), Str(p, "keys") ?? ""); break;
             case "app.updateCheck": return app.Updater.CheckAsync(manual: true).ContinueWith(_ => (object?)null);

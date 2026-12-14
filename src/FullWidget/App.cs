@@ -184,6 +184,15 @@ sealed partial class App : ApplicationContext
         Config.SaveSoon();
     }
 
+    /// The colour of FullWidget's own windows (Windows/UiAccent.cs): "#rrggbb", "system", or null for
+    /// the default.
+    public void SetUiAccent(string? color)
+    {
+        Config.Data.UiAccent = UiAccent.Clean(color);
+        UiAccent.Use(Config.Data.UiAccent);
+        Config.SaveSoon();
+    }
+
     /// All widget windows, in config order.
     public IEnumerable<WidgetWindow> Windows =>
         Config.Data.Instances.Select(i => windows.GetValueOrDefault(i.Id)).OfType<WidgetWindow>();
@@ -213,6 +222,7 @@ sealed partial class App : ApplicationContext
             else if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
             else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
             Themes.Load();
+            UiAccent.Use(Config.Data.UiAccent);
             Part(Strings.PartThemes, WatchThemes);
             Part(null, Packages.CleanStaging);
             Part(Strings.PartAutoStart, AutoStart.Repair);
@@ -1475,8 +1485,10 @@ sealed partial class App : ApplicationContext
         {
             var accent = Themes.SystemAccent;
             Themes.RefreshSystemAccent();
-            if (accent != Themes.SystemAccent)
-                foreach (var w in Windows) w.ApplyAppearance();
+            if (accent == Themes.SystemAccent) return;
+            foreach (var w in Windows) w.ApplyAppearance();
+            UiAccent.Use(Config.Data.UiAccent);
+            Config.Notify(); // the settings page shows Windows' colour
         });
     }
 

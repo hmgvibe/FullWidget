@@ -111,6 +111,8 @@ sealed partial class WorkshopWindow : Form
             };
             watch = new PageWatch(Hand ? "Handshop" : "Workshop", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
             watch.Attach(core);
+            await UiAccent.AttachAsync(core);
+            if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html{(Hand ? "?hand=1" : "")}");
         }
         catch (Exception ex) { Log.Error("Workshop failed to load", ex); }
@@ -728,7 +730,8 @@ sealed partial class WorkshopWindow : Form
         if (selector != null) pickSelector = selector;
         if (preview == null) return;
         if (!on) { await preview.ExecuteAsync("window.__fwPick && window.__fwPick.stop()"); return; }
-        var script = File.ReadAllText(Path.Combine(Paths.WorkshopUiDir, "pick.js"));
+        var script = File.ReadAllText(Path.Combine(Paths.WorkshopUiDir, "pick.js"))
+            .Replace(UiAccent.Default, UiAccent.Now.Accent).Replace("125,226,196", UiAccent.Now.Rgb.Replace(' ', ','));
         await preview.ExecuteAsync(script.Replace("__TOKEN__", preview.Preview!.PickToken));
         // picked again after a change: the same element, its new values
         if (selector != null) await preview.ExecuteAsync($"window.__fwPick.select({JsonSerializer.Serialize(selector)})");

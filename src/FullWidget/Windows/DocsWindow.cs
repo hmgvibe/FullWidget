@@ -63,6 +63,8 @@ sealed class DocsWindow : Form
                 a.Cancel = true;
                 OpenExternal(a.Uri);
             };
+            await UiAccent.AttachAsync(core);
+            if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html");
         }
         catch (Exception ex)

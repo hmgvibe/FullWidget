@@ -30,7 +30,7 @@ body.moving, body.moving * { cursor: grabbing !important; }
 .card::after { content: ""; position: absolute; inset: calc(-3px * var(--inv)); border-radius: calc(5px * var(--inv)); pointer-events: none;
   border: calc(1.5px * var(--inv)) dashed transparent; transition: border-color 0.15s; }
 .card:hover::after { border-color: rgba(255, 255, 255, 0.45); }
-.card.sel::after { border: calc(2px * var(--inv)) solid #7de2c4; box-shadow: 0 0 0 calc(4px * var(--inv)) rgba(125, 226, 196, 0.18); }
+.card.sel::after { border: calc(2px * var(--inv)) solid var(--accent); box-shadow: 0 0 0 calc(4px * var(--inv)) rgb(var(--accent-rgb) / 0.18); }
 .card.sel { z-index: 10000 !important; }
 .card.active .body { opacity: 0.88; }
 
@@ -41,11 +41,11 @@ body.moving, body.moving * { cursor: grabbing !important; }
 .tag span { color: #959ca6; font-size: calc(11px * var(--inv)); }
 .card.below .tag { bottom: auto; top: 100%; margin: calc(7px * var(--inv)) 0 0; }
 .card:hover .tag, .card.sel .tag { display: inline-flex; }
-.card.sel .tag b { color: #7de2c4; }
+.card.sel .tag b { color: var(--accent); }
 
 /* handles on the corners and sides of the one picked (none when its widget keeps its size) */
 .h { position: absolute; display: none; z-index: 2; width: calc(11px * var(--inv)); height: calc(11px * var(--inv)); margin: calc(-5.5px * var(--inv)) 0 0 calc(-5.5px * var(--inv));
-  border-radius: 50%; background: #7de2c4; box-shadow: 0 0 0 calc(2px * var(--inv)) #0b1512; }
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(2px * var(--inv)) var(--accent-ink); }
 .card.sel:not(.fixed) .h { display: block; }
 .h.nw { left: 0; top: 0; cursor: nwse-resize; }
 .h.n { left: 50%; top: 0; cursor: ns-resize; }
@@ -58,7 +58,7 @@ body.moving, body.moving * { cursor: grabbing !important; }
 .h.n, .h.s, .h.e, .h.w { border-radius: calc(3px * var(--inv)); }
 
 /* lined up: a thin line along the edge or middle it went to */
-#guides i { position: absolute; background: #7de2c4; box-shadow: 0 0 calc(6px * var(--inv)) rgba(125, 226, 196, 0.8); }
+#guides i { position: absolute; background: var(--accent); box-shadow: 0 0 calc(6px * var(--inv)) rgb(var(--accent-rgb) / 0.8); }
 #guides .gx { top: 0; bottom: 0; width: calc(1px * var(--inv)); margin-left: calc(-0.5px * var(--inv)); }
 #guides .gy { left: 0; right: 0; height: calc(1px * var(--inv)); margin-top: calc(-0.5px * var(--inv)); }
 

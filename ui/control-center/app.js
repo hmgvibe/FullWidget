@@ -1279,6 +1279,16 @@ document.addEventListener("scroll", () => placeModelPick(), true);
 window.addEventListener("resize", () => placeModelPick());
 
 /** Settings: a card for each part, and beside them an index of the parts that follows the scrolling. */
+/** FullWidget's own colour (Windows/UiAccent.cs): some that go well with graphite, Windows' own, or any. */
+const ACCENTS = [["#7de2c4", "薄荷"], ["#7cc7ff", "天藍"], ["#9db2ff", "靛藍"], ["#c3a8ff", "薰衣草"], ["#ff9fc6", "櫻粉"], ["#ffa07e", "珊瑚"], ["#ffd071", "琥珀"], ["#aedd7c", "青草"], ["#dfe4ea", "月白"]];
+function accentCtl() {
+  const now = S.uiAccent || ACCENTS[0][0], sys = now === "system";
+  return `<div class="accents" role="radiogroup" aria-label="${esc(t("主題色"))}">${ACCENTS.map(([c, name]) =>
+      `<button class="ac-dot${c === now ? " on" : ""}" role="radio" aria-checked="${c === now}" data-action="accent" data-v="${c}" style="--c:${c}" title="${esc(t(name))}" aria-label="${esc(t(name))}"></button>`).join("")}</div>
+    <div class="ac-more"><button class="chip${sys ? " on" : ""}" aria-pressed="${sys}" data-action="accent" data-v="system"><i class="ac-sys" style="background:${esc(S.systemAccent)}"></i>${t("跟隨 Windows")}</button>
+      ${control({ key: "uiAccent", type: "color" }, sys ? S.systemAccent : now, "app")}</div>`;
+}
+
 function pageSettings() {
   const langs = [["auto", "跟隨系統"], ["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"]];
   const restart = S.lowResource !== S.lowResourceActive
@@ -1286,6 +1296,7 @@ function pageSettings() {
   const sections = [
     ["general", "一般", `
         ${row("語言", "介面、組件裏的文字和日期格式。", control({ key: "language", type: "select", options: langs }, S.language, "app"), { key: "lang" })}
+        ${row("主題色", "控制中心、兩個工坊、開發文檔和選單的顏色，不影響桌面上的組件。太暗的顏色會自動調亮，保證看得清楚。", accentCtl(), { key: "accent", stack: true, mark: !!S.uiAccent })}
         ${S.autostartBlocked
           ? row("開機自動啟動", "已在 Windows 的「啟動」設定裏關掉，要到那裏打開。", `<button class="btn small" data-action="startupSettings">${t("打開設定")}</button>`, { key: "auto" })
           : row("開機自動啟動", "登入 Windows 後自動打開 FullWidget。", control({ key: "autostart", type: "toggle", label: "開機自動啟動" }, S.autostart, "app"), { key: "auto" })}
@@ -1706,6 +1717,7 @@ const KEY_GROUPS = [
   { sel: ".layouts", items: ".lay", dir: "h", roving: true },
   { sel: ".seg", items: "button", dir: "h", roving: true },
   { sel: ".cats", items: ".chip", dir: "h", roving: true },
+  { sel: ".accents", items: ".ac-dot", dir: "h", roving: true },
   { sel: ".pick-list", items: ".pick-row", dir: "v" },
   { sel: ".gallery", items: ".card", dir: "grid" },
   { sel: ".themes", items: ".theme-slot", dir: "grid", to: (i) => i.querySelector(".theme") },
@@ -1885,6 +1897,7 @@ function commit(scope, key, value, id = ui.sel) {
     case "auto": return api("automation.on", { on: value });
     case "app":
       if (key === "language") return api("app.language", { lang: value });
+      if (key === "uiAccent") return api("app.uiAccent", { color: value });
       if (key === "snapGap") return api("app.snapGap", { gap: value }); // null: back to 12
       return api(`app.${key}`, { on: value });
   }
@@ -2108,6 +2121,7 @@ function onAction(a) {
       break;
     case "import": api("package.import"); break;
     case "create": openSheet("create", {}); break;
+    case "accent": api("app.uiAccent", { color: a.dataset.v }); break;
     case "guide": api("app.guide"); break;
     case "startupSettings": api("app.startupSettings"); break;
     case "pluginGuide": api("app.guide", { doc: "plugin" }); break;
