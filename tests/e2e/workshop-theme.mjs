@@ -306,8 +306,12 @@ const slideOf = (v) => hs.eval(`new Promise((done) => {
   look();
 })`);
 const near = (a, b) => Math.abs(a[0] - b[0]) < 1.5 && Math.abs(a[1] - b[1]) < 1.5;
+// with Windows' animation effects off (prefers-reduced-motion) it goes straight there, by design
+const still = await hs.eval(`matchMedia("(prefers-reduced-motion: reduce)").matches`);
+if (still) console.log("     (Windows' animation effects are off: the block doesn't slide)");
 for (const v of ["light", "dark", "wall"]) {
   const m = await slideOf(v), dir = Math.sign(m.to[0] - m.from[0]);
+  if (still) { check(m.seen.every((x) => near(x, m.to)), "背景切到「" + v + "」：動畫效果關著，色塊直接到新的位置", m.seen.slice(0, 4)); continue; }
   check(near(m.seen[0], m.from) && near(m.seen.at(-1), m.to) && m.seen.some((x) => !near(x, m.from) && !near(x, m.to)) && m.seen.every((x, i) => !i || (x[0] - m.seen[i - 1][0]) * dir >= -0.2),
     "背景切到「" + v + "」：色塊從原來的位置滑到新的，停在正中間", { from: m.from, to: m.to, seen: m.seen.slice(0, 12) });
 }
