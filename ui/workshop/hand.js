@@ -1,5 +1,5 @@
 "use strict";
-/* The workshop by hand (人工工坊, App.Handshop.cs): workshop.js with ?hand=1, no AI. A widget is
+/* The workshop by hand (手搓工坊, App.Handshop.cs): workshop.js with ?hand=1, no AI. A widget is
    written in the code editor on the left: each pause in the typing goes into its folder and the
    preview beside it loads again, and a longer pause (or Ctrl+S) keeps it as a version; the property
    panel and the 組件 tab change it without code. A desk is arranged by dragging the installed widgets
@@ -23,7 +23,7 @@ function refreshStart() {
 /** From FullWidget: the start page ("widget"), or arranging the desk ("desk"). */
 function handStart(what) {
   if (what === "desk") { ui.what = "desk"; remember(); handOpenDesk(); return; }
-  ui.what = "widget"; remember();
+  ui.what = what === "theme" ? "theme" : "widget"; remember();
   view = "start"; built = null;
   render();
 }
@@ -32,10 +32,11 @@ function handStart(what) {
 function handRender() {
   const deskView = view === "hdesk";
   $("mode").hidden = true;
-  $("d-name").textContent = deskView ? (H.name || t("我排的桌面")) : t("人工工坊");
+  $("d-name").textContent = deskView ? (H.name || t("我排的桌面")) : t("手搓工坊");
   $("b-undo").hidden = $("b-redo").hidden = true;
   const sub = $("b-submit"), ins = $("b-install");
   sub.hidden = ins.hidden = !deskView;
+  $("b-save").hidden = true;
   if (deskView) {
     sub.dataset.a = "h-look"; sub.textContent = t("在桌面上看看"); sub.disabled = !H.cards.length;
     ins.dataset.a = "h-apply"; ins.textContent = t("套用"); ins.disabled = !H.cards.length;
@@ -52,7 +53,7 @@ function handShowStart() {
   const main = $("main");
   main.className = "start";
   const desk = ui.what === "desk";
-  const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "寫一個組件"], ["desk", "排一個桌面"]].map(([v, l]) =>
+  const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "寫一個組件"], ["desk", "排一個桌面"], ["theme", "設計主題"]].map(([v, l]) =>
     `<button role="tab" aria-selected="${ui.what === v}" data-a="what" data-v="${v}" class="${ui.what === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
   if (desk) {
     const going = H.cards.length ? `<button class="h-choice main" data-a="h-continue">${ICON.go}<span><b>${esc(t("接著排「{name}」", { name: H.name }))}</b><small>${esc(t("{n} 個組件，上次排到這裏", { n: H.cards.length }))}</small></span></button>` : "";
@@ -69,6 +70,10 @@ function handShowStart() {
           ${others.map((l) => `<button class="h-choice" data-a="h-from" data-v="${esc(l.id)}">${ICON.layout}<span><b>${esc(t("從「{name}」開始", { name: l.name }))}</b><small>${t("另一個佈局方案")}</small></span></button>`).join("")}
         </div>
       </div>`;
+  } else if (ui.what === "theme") {
+    main.innerHTML = themeStartHand(what);
+    renderRecent();
+    $("hand-name").focus();
   } else {
     main.innerHTML = `<div class="start-card">
         ${what}
@@ -100,7 +105,7 @@ async function newHandDraft() {
   const name = ($("hand-name")?.value || "").trim();
   const b = document.querySelector("[data-a=h-new]");
   if (b) b.disabled = true;
-  try { await call("ws.newHand", { name }); }
+  try { await call(ui.what === "theme" ? "ws.newTheme" : "ws.newHand", { name }); }
   catch (e) { toast(t("沒有成功：{msg}", { msg: e.message })); if (b) b.disabled = false; }
 }
 
@@ -110,11 +115,14 @@ async function newHandDraft() {
     yet written, and the version the files were read at. */
 const E = { draft: null, files: {}, open: null, current: 0, dirty: new Map(), busy: null, writeTimer: 0, commitTimer: 0, loading: null, saved: false };
 
+/** The file a draft starts from: the widget's page, or a theme's CSS. */
+const entryOf = (d) => (isTheme(d) ? "theme.css" : d.widget ? d.widget.entry : "index.html");
+
 const langOf = (p) => /\.html?$/i.test(p) || /\.svg$/i.test(p) ? "html" : /\.css$/i.test(p) ? "css" : /\.m?js$/i.test(p) ? "js" : /\.json$/i.test(p) ? "json" : "text";
 
 /** The files in the order they're worked on: the page, its styles, its script, widget.json, the rest. */
 function fileOrder(paths, entry) {
-  const rank = (p) => p === entry ? 0 : /\.css$/i.test(p) ? 1 : /\.m?js$/i.test(p) ? 2 : p === "widget.json" ? 3 : /\.html?$/i.test(p) ? 4 : 5;
+  const rank = (p) => p === entry ? 0 : /\.css$/i.test(p) ? 1 : /\.m?js$/i.test(p) ? 2 : p === "widget.json" || p === "theme.json" ? 3 : /\.html?$/i.test(p) ? 4 : 5;
   return [...paths].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
@@ -153,7 +161,7 @@ function loadFiles(first) {
   E.loading = call("ws.files").then((r) => {
     if (E.draft !== id) return;
     E.current = r.current;
-    const entry = S.draft.widget ? S.draft.widget.entry : "index.html";
+    const entry = entryOf(S.draft);
     // changed in the folder meanwhile: that file's undo steps no longer fit it
     for (const [p, text] of Object.entries(r.files)) if (!E.dirty.has(p)) { if (E.files[p] !== text) UNDO.delete(p); E.files[p] = text; }
     for (const p of Object.keys(E.files)) if (!(p in r.files) && !E.dirty.has(p)) delete E.files[p];
@@ -174,10 +182,10 @@ function loadFiles(first) {
 function renderFileTabs() {
   const box = $("ftabs");
   if (!box || !S.draft) return;
-  const entry = S.draft.widget ? S.draft.widget.entry : "index.html";
+  const entry = entryOf(S.draft);
   const paths = fileOrder(Object.keys(E.files), entry);
   setHtml(box, paths.map((p) => {
-    const fixed = p === "widget.json" || p === entry;
+    const fixed = p === "widget.json" || p === entry || (isTheme(S.draft) && p === "theme.json");
     return `<span class="ftab${p === E.open ? " on" : ""}${E.dirty.has(p) ? " dirty" : ""}"><button role="tab" aria-selected="${p === E.open}" data-a="h-file" data-path="${esc(p)}">${esc(p)}</button>${fixed ? "" : `<button class="x" data-a="h-rmfile" data-path="${esc(p)}" title="${esc(t("刪除 {file}", { file: p }))}" aria-label="${esc(t("刪除 {file}", { file: p }))}">×</button>`}</span>`;
   }).join("") + `<button class="ftab-add" data-a="h-addfile" title="${esc(t("新檔案"))}" aria-label="${esc(t("新檔案"))}">＋</button>`);
 }
@@ -445,9 +453,9 @@ function tags(text) {
 // ── files ──
 
 function sheetAddFile() {
-  const box = openSheet(`<div class="sheet-head"><h2>${t("新檔案")}</h2><div class="meta">${t("例如 chart.js、theme.css；放進子資料夾就寫 img/logo.svg。")}</div></div>
-    <div class="sheet-body"><input class="field wide num" id="new-file" autofocus spellcheck="false" autocomplete="off" placeholder="chart.js"></div>
-    ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn primary" data-s="add">${t("新增")}</button>`, t("記得在 index.html 裏引用它。"))}`);
+  const box = openSheet(`<div class="sheet-head"><h2>${t("新檔案")}</h2><div class="meta">${t(isTheme(S.draft) ? "例如 parts.css；放進子資料夾就寫 img/paper.svg。字體和照片用「打開資料夾」放進去。" : "例如 chart.js、theme.css；放進子資料夾就寫 img/logo.svg。")}</div></div>
+    <div class="sheet-body"><input class="field wide num" id="new-file" autofocus spellcheck="false" autocomplete="off" placeholder="${isTheme(S.draft) ? "parts.css" : "chart.js"}"></div>
+    ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn primary" data-s="add">${t("新增")}</button>`, t(isTheme(S.draft) ? "記得在 theme.css 裏引用它。" : "記得在 index.html 裏引用它。"))}`);
   const go = async () => {
     const path = $("new-file").value.trim();
     if (!path) return $("new-file").focus();
@@ -476,7 +484,7 @@ function sheetRemoveFile(path) {
       await call("ws.removeFile", { path });
       delete E.files[path];
       E.dirty.delete(path);
-      if (E.open === path) { E.open = null; const first = fileOrder(Object.keys(E.files), S.draft.widget ? S.draft.widget.entry : "index.html")[0]; if (first) { E.open = "\u0000"; openFile(first); } }
+      if (E.open === path) { E.open = null; const first = fileOrder(Object.keys(E.files), entryOf(S.draft))[0]; if (first) { E.open = "\u0000"; openFile(first); } }
       renderFileTabs();
     } catch (x) { toast(x.message); }
   };

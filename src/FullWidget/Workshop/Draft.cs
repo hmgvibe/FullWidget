@@ -6,14 +6,17 @@ using FullWidget.Core;
 
 namespace FullWidget.Workshop;
 
-/// One widget being made in the AI workshop (Windows/WorkshopWindow.cs): DataDir\workshop\&lt;id&gt;\
+/// One widget, or one theme (Kind), being made in the workshops (Windows/WorkshopWindow.cs): DataDir\workshop\&lt;id&gt;\
 /// with the widget's folder (widget\), a snapshot of it after every change (history\&lt;n&gt;.zip),
 /// the conversation (chat.json) and what this file says (draft.json).
 sealed class Draft
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    /// The id the widget has, here and once it is on the desktop: my.&lt;name&gt;.
+    /// What it is: null for a widget, "theme" for a theme (theme.json and theme.css in the folder
+    /// where a widget's files are; Workshop/ThemeRules.cs says what it has to meet).
+    public string? Kind { get; set; }
+    /// The id the widget (or theme) has, here and once it is on the desktop: my.&lt;name&gt;.
     public string WidgetId { get; set; } = "";
     public DateTimeOffset Created { get; set; }
     public DateTimeOffset Updated { get; set; }
@@ -35,15 +38,28 @@ sealed class Draft
 
     [JsonIgnore] public string Dir { get; set; } = "";
     [JsonIgnore] public string WidgetDir => Path.Combine(Dir, "widget");
+    [JsonIgnore] public bool IsTheme => Kind == ThemeKind;
+    /// The file that says what it is, and keeps its id.
+    [JsonIgnore] public string MainFile => IsTheme ? "theme.json" : "widget.json";
     [JsonIgnore] string HistoryDir => Path.Combine(Dir, "history");
     [JsonIgnore] string ChatFile => Path.Combine(Dir, "chat.json");
     /// The widget's storage while it runs in the preview (StorageStore, by instance id).
     [JsonIgnore] public string InstanceId => "draft-" + Id;
 
     public const string Prefix = "my.";
+    public const string ThemeKind = "theme";
     /// What a widget made here may hold: what the reply parser writes, and pictures copied in.
     public static readonly HashSet<string> TextFiles = new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".md", ".txt" };
+    /// The same for a theme: no pages and no scripts.
+    static readonly HashSet<string> ThemeTextFiles = new(StringComparer.OrdinalIgnoreCase) { ".css", ".json", ".svg", ".md", ".txt" };
     public const long MaxBytes = 5L << 20;
+    long Limit => IsTheme ? ThemePackages.MaxBytes : MaxBytes;
+    string TooBig => IsTheme ? Shell.Strings.DraftThemeTooBig : Shell.Strings.DraftTooBig;
+    string BadFile => IsTheme ? Shell.Strings.WsBadThemeFile : Shell.Strings.WsBadFile;
+
+    /// Whether a file of this name may be in it (a theme holds no page and no script).
+    public bool Holds(string path) => !IsTheme || ThemeTextFiles.Contains(Path.GetExtension(path))
+        && (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("theme.json", StringComparison.OrdinalIgnoreCase));
 
     public sealed class DraftException(string message) : Exception(message);
 
@@ -85,10 +101,10 @@ sealed class Draft
 
     /// A free widget id from a name: "Water" → my.water; a Chinese name → my.widget; then -2, -3…
     /// Not one installed, nor another draft's.
-    public static string FreeWidgetId(string name, Func<string, bool> taken)
+    public static string FreeWidgetId(string name, Func<string, bool> taken, string fallback = "widget")
     {
         var slug = System.Text.RegularExpressions.Regex.Replace(name.Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-        if (slug.Length < 2) slug = "widget";
+        if (slug.Length < 2) slug = fallback;
         if (slug.Length > 40) slug = slug[..40].Trim('-');
         string id = Prefix + slug;
         var drafts = All().Select(d => d.WidgetId).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -96,8 +112,9 @@ sealed class Draft
         return id;
     }
 
-    /// A new draft from FullWidget's widget template, or a copy of a widget's folder.
-    public static Draft Create(string name, string widgetId, string? copyFrom = null, string? fromId = null)
+    /// A new draft from FullWidget's template of a widget (or of a theme made from scratch), or a
+    /// copy of a widget's folder.
+    public static Draft Create(string name, string widgetId, string? copyFrom = null, string? fromId = null, bool theme = false)
     {
         name = name.Trim();
         if (name.Length == 0) throw new DraftException(Shell.Strings.EnterName);
@@ -105,6 +122,7 @@ sealed class Draft
         var d = new Draft
         {
             Id = Guid.NewGuid().ToString("N")[..10], Name = name, WidgetId = widgetId, From = fromId, FromTemplate = copyFrom == null,
+            Kind = theme ? ThemeKind : null,
             Created = DateTimeOffset.Now,
         };
         d.Dir = Path.Combine(Root, d.Id);
@@ -112,16 +130,17 @@ sealed class Draft
         if (copyFrom != null) CopyDir(copyFrom, d.WidgetDir);
         else
         {
-            var src = Path.Combine(Paths.TemplatesDir, $"{Scaffold.Template}.{Shell.Strings.Lang}");
-            if (!Directory.Exists(src)) src = Path.Combine(Paths.TemplatesDir, Scaffold.Template);
+            string template = theme ? "hello-theme" : Scaffold.Template;
+            var src = Path.Combine(Paths.TemplatesDir, $"{template}.{Shell.Strings.Lang}");
+            if (!Directory.Exists(src)) src = Path.Combine(Paths.TemplatesDir, template);
             if (!Directory.Exists(src)) throw new DraftException(Shell.Strings.NoTemplate);
             CopyDir(src, d.WidgetDir);
         }
-        d.Rewrite("widget.json", text => SetIdAndName(text, widgetId, copyFrom == null ? name : null));
+        d.Rewrite(d.MainFile, text => SetIdAndName(text, widgetId, copyFrom == null ? name : null));
         foreach (var f in new[] { "index.html", "main.js" })
             d.Rewrite(f, text => text.Replace("{{id}}", widgetId).Replace("{{name}}", System.Net.WebUtility.HtmlEncode(name)));
         d.Snapshot("start", copyFrom != null ? fromId : null);
-        Log.Info($"Workshop: draft {d.Id} '{name}' ({widgetId}){(fromId != null ? " from " + fromId : "")}");
+        Log.Info($"Workshop: {(theme ? "theme " : "")}draft {d.Id} '{name}' ({widgetId}){(fromId != null ? " from " + fromId : "")}");
         return d;
     }
 
@@ -170,7 +189,7 @@ sealed class Draft
         return TextFiles.Contains(Path.GetExtension(rel)) ? rel : null;
     }
 
-    /// Writes files into the widget's folder (whole files) and keeps a snapshot. widget.json keeps
+    /// Writes files into the widget's folder (whole files) and keeps a snapshot. widget.json (theme.json) keeps
     /// this draft's id whatever the reply says. Returns the paths written.
     public List<string> Write(IReadOnlyDictionary<string, string> files, string kind, string? note, IEnumerable<string>? remove = null)
     {
@@ -179,14 +198,14 @@ sealed class Draft
         long size = FolderBytes();
         foreach (var (path, text) in files)
         {
-            var rel = SafePath(path) ?? throw new DraftException($"{path}: not a file a widget may hold");
+            var rel = SafePath(path) is { } ok && Holds(ok) ? ok : throw new DraftException($"{path}: not a file a {(IsTheme ? "theme" : "widget")} may hold");
             var full = Path.GetFullPath(Path.Combine(WidgetDir, rel));
             if (!full.StartsWith(Path.GetFullPath(WidgetDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new DraftException($"{path}: outside");
-            var content = rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) ? SetIdAndName(text, WidgetId, null) : text;
+            var content = KeepId(rel, text);
             size += Encoding.UTF8.GetByteCount(content) - (File.Exists(full) ? new FileInfo(full).Length : 0);
             plan.Add((rel, full, content));
         }
-        if (size > MaxBytes) throw new DraftException(Shell.Strings.DraftTooBig);
+        if (size > Limit) throw new DraftException(TooBig);
         var written = new List<string>();
         foreach (var (rel, full, content) in plan)
         {
@@ -204,15 +223,25 @@ sealed class Draft
     /// (Snapshot makes one when the user pauses). widget.json keeps this draft's id. Returns its path.
     public string WriteLive(string path, string text)
     {
-        var rel = SafePath(path) ?? throw new DraftException(Shell.Strings.WsBadFile);
+        var rel = SafePath(path) is { } ok && Holds(ok) ? ok : throw new DraftException(BadFile);
         var full = Path.GetFullPath(Path.Combine(WidgetDir, rel));
         if (!full.StartsWith(Path.GetFullPath(WidgetDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new DraftException($"{path}: outside");
-        var content = rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) ? SetIdAndName(text, WidgetId, null) : text;
+        var content = KeepId(rel, text);
         long size = FolderBytes() + Encoding.UTF8.GetByteCount(content) - (File.Exists(full) ? new FileInfo(full).Length : 0);
-        if (size > MaxBytes) throw new DraftException(Shell.Strings.DraftTooBig);
+        if (size > Limit) throw new DraftException(TooBig);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, content, new UTF8Encoding(false));
         return rel;
+    }
+
+    /// widget.json (theme.json) keeps this draft's id, whatever was written.
+    string KeepId(string rel, string text)
+    {
+        if (!rel.Equals(MainFile, StringComparison.OrdinalIgnoreCase)) return text;
+        if (!IsTheme) return SetIdAndName(text, WidgetId, null);
+        // half typed, it stays as it is: the check says what's wrong
+        try { ManifestText.Check(text); return ManifestText.SetString(text, "id", WidgetId); }
+        catch (InvalidDataException) { return text; }
     }
 
     public long FolderBytes() => Directory.EnumerateFiles(WidgetDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);

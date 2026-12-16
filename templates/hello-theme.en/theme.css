@@ -1,0 +1,39 @@
+/* A theme made from scratch, built on none of the built-in ones.
+   Colours, corners and padding are mostly in theme.json's appearance; the rest goes here.
+   This is the standard for a theme: with these variables set, every widget follows it. */
+:root {
+  color-scheme: dark; /* dark for a dark card, light for a light one */
+
+  /* colours */
+  --w-fg-muted: #a3adba; /* secondary text: labels, notes */
+  --w-fg-faint: #4a535f; /* very faint text, ticks */
+  --w-on-accent: #0c1626; /* text on the accent colour */
+  --w-warn: #ffc56b; /* warnings */
+  --w-danger: #ff8a7a; /* danger */
+  --w-border: rgba(255, 255, 255, 0.09); /* the card's outline */
+  --w-rule: rgba(255, 255, 255, 0.1); /* dividers */
+  --w-track: rgba(255, 255, 255, 0.12); /* the empty part of bars and rings */
+  --w-control-bg: rgba(255, 255, 255, 0.06); /* inputs' background */
+  --w-hover: rgba(255, 255, 255, 0.08); /* background under the pointer */
+
+  /* fonts */
+  --w-font-fallback: "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", sans-serif; /* body text; the next one when a font is missing */
+  --w-font-title: var(--w-font); /* headings */
+  --w-font-num: "Segoe UI", sans-serif; /* figures */
+  --w-num-weight: 400; /* weight of figures */
+  --w-display-weight: 300; /* weight of the one big number */
+  --w-display-tracking: -0.02em; /* its letter spacing */
+
+  /* shadow: it has to fade out within 20px, or the window cuts it off */
+  --w-shadow:
+    0 calc(1px / var(--w-size-scale)) calc(3px / var(--w-size-scale)) rgba(0, 0, 0, 0.14),
+    0 calc(3px / var(--w-size-scale)) calc(10px / var(--w-size-scale)) rgba(0, 0, 0, 0.16);
+}
+
+/* the card itself is body. For a texture: body { background: url(paper.png), var(--w-bg); } */
+
+/* shared parts: check boxes, buttons, inputs, progress bars */
+.w-check { border-radius: 50%; }
+.w-btn { border-radius: 8px; }
+.w-input { border-radius: 8px; }
+.w-bar { height: 4px; border-radius: 99px; }

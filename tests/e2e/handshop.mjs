@@ -1,4 +1,4 @@
-// The workshop by hand (人工工坊, 2.0): opened from the control center's sidebar; a widget written
+// The workshop by hand (手搓工坊, 2.0): opened from the control center's sidebar; a widget written
 // in the code editor (each pause goes into the folder and the preview loads it again, a longer one
 // or Ctrl+S keeps a version), the property panel and the 組件 tab writing into the same files, files
 // added and taken away, put on the desktop, a draft taken by the AI workshop, "手工改" on a built-in;
@@ -70,16 +70,16 @@ const enter = async (pg) => {
   await pg.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
 };
 
-// ── the sidebar: 人工工坊 under AI 工坊 ──
-check(await cc.eval(`(() => { const ai = document.querySelector('.nav-ai'), h = document.querySelector('.nav-hand'); return !!ai && !!h && !!(ai.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && h.innerText.includes('人工工坊'); })()`),
-  "側欄 AI 工坊下面有「人工工坊」");
+// ── the sidebar: 手搓工坊 under AI 工坊 ──
+check(await cc.eval(`(() => { const ai = document.querySelector('.nav-ai'), h = document.querySelector('.nav-hand'); return !!ai && !!h && !!(ai.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && h.innerText.includes('手搓工坊'); })()`),
+  "側欄 AI 工坊下面有「手搓工坊」");
 await mouse(cc, ".nav-hand");
 const HAND = "workshop.fullwidget.local/index.html?hand=1";
 let ws = await p.page(HAND, { ready: "typeof call === 'function' && !!S && HAND && !!document.querySelector('.start-card')" });
 const call = (pg, m, params) => pg.eval(`call(${JSON.stringify(m)}, ${JSON.stringify(params ?? null)})`);
 await sleep(300);
 check(await ws.eval(`document.getElementById('mode').hidden && !!document.getElementById('hand-name') && document.querySelector('.start-card h1').textContent === '寫一個組件'`),
-  "打開的是人工工坊：寫一個組件，沒有 AI 的模式");
+  "打開的是手搓工坊：寫一個組件，沒有 AI 的模式");
 
 // ── a widget, written by hand ──
 await ws.eval(`document.getElementById('hand-name').focus()`);
@@ -216,7 +216,7 @@ const aiPage = await until("the AI workshop", async () => {
 }, 20000);
 await call(aiPage, "ws.open", { id });
 await until("taken", () => ws.eval(`!S.draft && /另一個工坊/.test(document.getElementById('toast').textContent)`));
-check((await aiPage.eval("S.draft && S.draft.id")) === id, "AI 工坊打開了這個草稿：人工工坊這邊放下它，說一聲");
+check((await aiPage.eval("S.draft && S.draft.id")) === id, "AI 工坊打開了這個草稿：手搓工坊這邊放下它，說一聲");
 await call(aiPage, "ws.closeDraft");
 aiPage.close();
 
@@ -306,7 +306,7 @@ await cc.call("app.snapGap", { gap: 24 });
 await until("saved", async () => p.config().snapGap === 24, 5000);
 check((await cc.state()).snapGap === 24, "改成 24：存進設定");
 await ws.eval(`loadScreen().then(() => { showOnStage(); return true; })`);
-check(await ws.eval("A.gap") === 24, "人工工坊拿到新的間距");
+check(await ws.eval("A.gap") === 24, "手搓工坊拿到新的間距");
 H = await ws.eval("H");
 todo = H.cards.find((c) => c.key === todo.key);
 a = onPage(todo.x + todo.w / 2, todo.y + todo.h / 2);
@@ -410,7 +410,7 @@ let mark = p.log().length;
 await mouse(ws, "#b-submit");
 const over = await p.page("desk.fullwidget.local", { timeout: 20000, ready: `document.querySelectorAll('.card').length === ${H.cards.length} && !!document.querySelector('#bar [data-id=back]')` });
 await p.waitLog(/Workshop: out of the way/, mark, 5000);
-check(await over.eval(`document.querySelector('#bar [data-id=back]').textContent.includes('回到人工工坊')`), "蓋在螢幕上看：工坊讓開，上面是「回到人工工坊」");
+check(await over.eval(`document.querySelector('#bar [data-id=back]').textContent.includes('回到手搓工坊')`), "蓋在螢幕上看：工坊讓開，上面是「回到手搓工坊」");
 await sleep(500);
 const shown = await over.eval(`[...document.querySelectorAll('.card')].map((c) => [c.offsetLeft, c.offsetTop, c.offsetWidth, c.offsetHeight])`);
 const want = H.cards.map((c) => [c.x, c.y, c.w, c.h]);
@@ -422,7 +422,7 @@ if (H.cards.some((c) => c.widget === "fullwidget.weather")) {
 }
 await over.eval(`document.querySelector('#bar [data-id=back]').click(), true`);
 await p.waitLog(/Workshop: back/, mark, 10000);
-check(await ws.eval(`built === 'hdesk' && H.cards.length === ${H.cards.length}`), "回到人工工坊，接著排");
+check(await ws.eval(`built === 'hdesk' && H.cards.length === ${H.cards.length}`), "回到手搓工坊，接著排");
 
 // ── applied: a new layout, the desktop as it was kept ──
 const layoutsBefore = (await cc.state()).layouts.length;

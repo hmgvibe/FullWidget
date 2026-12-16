@@ -6,7 +6,7 @@ using Xunit;
 
 namespace FullWidget.Tests;
 
-/// The workshop by hand (人工工坊, App.Handshop.cs): widget.json changed from its 組件 tab
+/// The workshop by hand (手搓工坊, App.Handshop.cs): widget.json changed from its 組件 tab
 /// (Workshop/ManifestText.cs), files written as they're typed (Draft.WriteLive), and a widget's
 /// widget.json made plain JSON for the website's widget host (DeskPreview.PlainJson).
 public class HandshopTests

@@ -1,0 +1,18 @@
+{
+  "id": "{{id}}",
+  "name": "{{name}}",
+  "description": "从零开始做的主题",
+  "version": "1.0.0",
+  "author": "",
+  "appearance": {
+    "style": "transparent",
+    "background": "#1e232b",
+    "backgroundOpacity": 0.94,
+    "textColor": "#eef1f5",
+    "accentColor": "#8fb8ff",
+    "fontFamily": "",
+    "radius": 14,
+    "padding": 16,
+    "shadow": true
+  }
+}

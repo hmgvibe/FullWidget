@@ -7,7 +7,7 @@ using FullWidget.Windows;
 
 namespace FullWidget;
 
-/// The workshop by hand (人工工坊): the same window as the AI workshop (Windows/WorkshopWindow.cs,
+/// The workshop by hand (手搓工坊): the same window as the AI workshop (Windows/WorkshopWindow.cs,
 /// with Hand), without the AI. A widget is written in a code editor beside the same live preview
 /// and property panel; a desk is arranged by dragging widgets on a picture of the screen, where
 /// they run as they would (ui/workshop/stage.html). Nothing on the desktop changes until the desk
@@ -38,7 +38,7 @@ sealed partial class App
         return handshop;
     }
 
-    /// "人工工坊" (the control center's sidebar): the start page, or "desk" to arrange one.
+    /// "手搓工坊" (the control center's sidebar): the start page, or "desk" to arrange one.
     public void OpenHandshop(string? what = null) => ShowHandshop().StartHand(what);
 
     /// "手工改": the workshop by hand on this widget (a copy of a built-in or market one).

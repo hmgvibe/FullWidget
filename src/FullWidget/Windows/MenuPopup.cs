@@ -90,6 +90,7 @@ sealed class MenuPopup : Form
         };
         watch = new PageWatch("Menu", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
         watch.Attach(core);
+        await UiAccent.AttachAsync(core);
         core.Navigate($"https://{Host}/index.html");
     }
 

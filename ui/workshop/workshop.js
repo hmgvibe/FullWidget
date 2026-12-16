@@ -1,7 +1,8 @@
 "use strict";
 /* FullWidget AI workshop (Windows/WorkshopWindow.cs). The host sends "state" on every change and
    events as things happen; the widget itself runs in a window the host lays over #stage. The same
-   page is the workshop by hand (?hand=1, hand.js): no AI, a code editor and a desk to arrange. */
+   page is the workshop by hand (?hand=1, hand.js): no AI, a code editor and a desk to arrange.
+   Both design themes from scratch too (theme.js). */
 
 // the bridge to FullWidget; now and then it comes a moment after the page starts (see connect below)
 let host = window.chrome && window.chrome.webview;
@@ -11,14 +12,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 let S = null;          // the host's state
 let seq = 0;
 const pending = new Map();
-/** The workshop by hand (人工工坊): this page without the AI (hand.js). */
+/** The workshop by hand (手搓工坊): this page without the AI (hand.js). */
 const HAND = /[?&]hand=1\b/.test(location.search);
 const STORE = HAND ? "hs" : "ws";
 const ui = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
 ui.tab ||= "props";
 ui.mode ||= "free";
-ui.what = ui.what === "desk" ? "desk" : "widget"; // the start page: make a widget, or arrange the whole desk
-const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ tab: ui.tab, mode: ui.mode, what: ui.what })); } catch { } };
+ui.what = ["desk", "theme"].includes(ui.what) ? ui.what : "widget"; // the start page: make a widget, arrange the whole desk, or design a theme
+const remember = () => { try { localStorage.setItem(STORE, JSON.stringify({ tab: ui.tab, mode: ui.mode, what: ui.what, backdrop: ui.backdrop })); } catch { } };
 
 let built = null;      // the draft the columns were built for
 let picked = null;     // what the picker sent last
@@ -144,13 +145,46 @@ function toast(text, action, fn) {
 let coverOn = false;
 function cover(on) { if (on !== coverOn) { coverOn = on; call("ws.cover", { on }).catch(() => {}); } }
 
+/** Puts each segmented control's block under its chosen button. The pages draw a control anew when it
+    changes, so where its block was is kept here, by what its buttons do: a new block slides on from
+    there, and one drawn in the middle of a slide carries on with it. */
+const marks = new Map(); // → { on, x, w, from, anim }
+const MARK_MS = 300, MARK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // --slide
 function placeMarks() {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelectorAll(".seg").forEach((s) => {
-    const on = s.querySelector("button.on");
     const mark = s.querySelector(".seg-mark");
     if (!mark) return;
+    const on = s.querySelector("button.on"), what = (b) => JSON.stringify({ ...b.dataset });
+    const key = [...s.querySelectorAll("button")].map(what).join(), was = marks.get(key);
     mark.style.opacity = on ? "1" : "0";
-    if (on) { mark.style.width = on.offsetWidth + "px"; mark.style.transform = `translateX(${on.offsetLeft - 3}px)`; }
+    if (!on) { marks.delete(key); return; }
+    const x = on.offsetLeft, w = on.offsetWidth;
+    if (!w) return; // not shown yet
+    mark.style.width = w + "px";
+    mark.style.transform = `translateX(${x}px)`;
+    const now = { on: what(on), x, w, mark };
+    marks.set(key, now);
+    if (!was || still) return;
+    // how far the last slide has come: null once it's over
+    const done = was.anim ? was.anim.effect.getComputedTiming().progress : null;
+    const slide = (from, at) => {
+      const anim = mark.animate([{ transform: `translateX(${from.x}px)`, width: from.w + "px" }, { transform: `translateX(${x}px)`, width: w + "px" }], { duration: MARK_MS, easing: MARK_EASE });
+      anim.currentTime = at;
+      Object.assign(now, { from, anim });
+    };
+    if (was.on === now.on) {
+      if (done === null) return; // the same choice: in its place, a wider window or other words included
+      if (was.mark === mark) { Object.assign(now, { from: was.from, anim: was.anim }); return; }
+      slide(was.from, was.anim.currentTime);
+      return;
+    }
+    slide(done === null ? { x: was.x, w: was.w } : { x: was.from.x + (was.x - was.from.x) * done, w: was.from.w + (was.w - was.from.w) * done }, 0);
+    // the words change colour as the block passes, not before it gets there
+    const left = [...s.querySelectorAll("button")].find((b) => what(b) === was.on);
+    const muted = getComputedStyle(s).getPropertyValue("--muted"), ink = getComputedStyle(s).getPropertyValue("--accent-ink");
+    on.animate([{ color: muted }, { color: ink }], { duration: 150, easing: "ease-out" });
+    if (left) left.animate([{ color: ink }, { color: muted }], { duration: 150, easing: "ease-out" });
   });
 }
 
@@ -168,7 +202,7 @@ function setHtml(el, html) {
 
 function render() {
   if (!S) return;
-  document.title = t(HAND ? "FullWidget 人工工坊" : "FullWidget AI 工坊");
+  document.title = t(HAND ? "FullWidget 手搓工坊" : "FullWidget AI 工坊");
   const d = S.draft;
   if (HAND && !d) return handRender();
   const desk = !d && view === "desk" && !!D;
@@ -183,7 +217,14 @@ function render() {
   for (const [b, w] of [["b-undo", "復原"], ["b-redo", "重做"]]) { $(b).title = t(w); $(b).setAttribute("aria-label", t(w)); }
   // the desk: no versions to step through; look at it over the screen, and apply it
   $("b-undo").hidden = $("b-redo").hidden = desk;
-  const sub = $("b-submit"), ins = $("b-install");
+  const sub = $("b-submit"), ins = $("b-install"), save = $("b-save");
+  // a theme: 保存 keeps it on the Themes page, 套用主題 puts it on the desktop
+  const theme = !desk && (d ? isTheme(d) : ui.what === "theme");
+  const saved = theme && !!d && d.theme.saved, worn = theme && !!d && d.theme.inUse;
+  save.hidden = !theme;
+  save.disabled = !d || saved;
+  save.textContent = t(saved ? "已保存" : "保存");
+  save.title = theme ? t(saved ? "「主題」頁裏的就是現在的樣子" : worn ? "存到「主題」頁；桌面正在用它，會一起更新" : "存到控制中心的「主題」頁，桌面不變") : "";
   if (desk) {
     sub.dataset.a = "deskLook";
     sub.textContent = t("在桌面上看看");
@@ -196,8 +237,8 @@ function render() {
     sub.textContent = t("投稿…");
     sub.disabled = !d;
     ins.dataset.a = "install";
-    ins.textContent = d && d.installed ? t("更新桌面上的") : t("放上桌面");
-    ins.disabled = !d;
+    ins.textContent = theme ? t(worn ? "使用中" : "套用主題") : d && d.installed ? t("更新桌面上的") : t("放上桌面");
+    ins.disabled = !d || worn;
   }
   if (!d) {
     if (desk) { if (built !== "desk") buildDesk(); renderDesk(); }
@@ -224,13 +265,13 @@ function showStart(request) {
   const main = $("main");
   main.className = "start";
   const desk = ui.what === "desk";
-  const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "做一個組件"], ["desk", "排整個桌面"]].map(([v, l]) =>
+  const what = `<div class="seg what" role="tablist"><span class="seg-mark"></span>${[["widget", "做一個組件"], ["desk", "排整個桌面"], ["theme", "設計主題"]].map(([v, l]) =>
     `<button role="tab" aria-selected="${ui.what === v}" data-a="what" data-v="${v}" class="${ui.what === v ? "on" : ""}">${t(l)}</button>`).join("")}</div>`;
   const next = `<span class="grow">${t(ui.mode === "api" ? "API 模式：FullWidget 直接問你設定的 AI 服務。" : "免費模式：下一步會產生提示詞，複製到 DeepSeek、千問或任何 AI 聊天裏。")}</span>`;
   // a desk being arranged: back to it, and where a widget made for it goes
   const back = D ? `<button class="back-desk" data-a="deskBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(t("回到正在排的「{name}」", { name: D.plan ? D.plan.name : t("桌面") }))}</button>` : "";
   const forDesk = !desk && D && D.plan && request ? `<p class="for-desk">${esc(t("做好、按「放上桌面」後，它會放進「{name}」，在 AI 排的位置。", { name: D.plan.name }))}</p>` : "";
-  main.innerHTML = desk ? `<div class="start-card">
+  main.innerHTML = ui.what === "theme" ? themeStartAi(back + what, next, request) : desk ? `<div class="start-card">
       ${back}${what}
       <h1>${t("想要什麼樣的桌面？")}</h1>
       <p>${t("說一句話，AI 挑組件、填設定、選主題，FullWidget 看著你的桌布排好，不擋人臉。先在這裏和螢幕上看，滿意了再套用，存成新的佈局方案。")}</p>
@@ -262,8 +303,9 @@ const delBtn = (x) => `<button class="del" data-a="deleteDraft" data-id="${x.id}
 function renderRecent() {
   const box = $("recent-box");
   if (!box) return;
-  box.innerHTML = S.drafts.length ? `<h3 class="lab" style="margin:10px 0 0;font-size:12px;color:var(--muted)">${t("之前的草稿")}</h3><div class="recent">${S.drafts.map((x) =>
-    `<div class="recent-row"><button data-a="open" data-id="${x.id}"><span>${esc(x.name)}${x.installed ? ` <span class="tag">${t("在桌面上")}</span>` : ""}</span><small>${esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}</div>` : "";
+  const mine = S.drafts.filter((x) => isTheme(x) === (ui.what === "theme"));
+  box.innerHTML = mine.length ? `<h3 class="lab" style="margin:10px 0 0;font-size:12px;color:var(--muted)">${t("之前的草稿")}</h3><div class="recent">${mine.map((x) =>
+    `<div class="recent-row"><button data-a="open" data-id="${x.id}"><span>${esc(x.name)}${x.installed ? ` <span class="tag">${t(isTheme(x) ? "在主題頁" : "在桌面上")}</span>` : ""}</span><small>${esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}</div>` : "";
 }
 
 /** The three columns, built once per draft; their parts are filled in as things change. */
@@ -299,7 +341,7 @@ function renderChat() {
   if (!box || !S.draft) return;
   const d = S.draft;
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  let html = d.chat.length ? "" : `<div class="hello">${d.from ? t("這是「{name}」的副本：改它不會動到原來的組件，原組件之後的更新也不會跟過來。", { name: esc(d.fromName) }) + "<br><br>" : ""}${t(d.fresh
+  let html = d.chat.length ? "" : isTheme(d) ? themeHello(d) : `<div class="hello">${d.from ? t("這是「{name}」的副本：改它不會動到原來的組件，原組件之後的更新也不會跟過來。", { name: esc(d.fromName) }) + "<br><br>" : ""}${t(d.fresh
     ? "<b>說說你想要什麼。</b>中間是組件現在的樣子（FullWidget 的範本），AI 寫好後會換成你要的。"
     : "<b>想改哪裏？</b>直接說，或者按「選取」點組件裏的一個地方：顏色、大小、間距在右邊直接改，不用問 AI。")}</div>`;
   for (const m of d.chat) {
@@ -346,7 +388,7 @@ function renderComposer() {
   const ask = $("ask");
   const keep = ask ? ask.value : "";
   const api = ui.mode === "api";
-  const html = `<textarea class="area" id="ask" placeholder="${esc(t(S.draft.fresh ? "描述你想要的組件…" : "想改什麼？例如：字大一點、加一個設定可以選城市"))}">${esc(keep)}</textarea>
+  const html = `<textarea class="area" id="ask" placeholder="${esc(t(isTheme(S.draft) ? (S.draft.fresh ? "描述你想要的主題…" : "想改什麼？例如：底色暖一點、數字用等寬字體") : S.draft.fresh ? "描述你想要的組件…" : "想改什麼？例如：字大一點、加一個設定可以選城市"))}">${esc(keep)}</textarea>
     <div class="row"><span class="hint">${api ? (S.ai.ready ? esc([S.ai.providerName && t(S.ai.providerName), S.ai.model].filter(Boolean).join(" · ")) : t("還沒設定 AI 服務")) : t("Ctrl+Enter 複製提示詞")}</span>
       ${api ? (asking ? `<button class="btn" data-a="stop">${t("停止")}</button>` : `<button class="btn primary" data-a="send"${S.ai.ready ? "" : " disabled"}>${t("送出")}</button>`)
         : `<button class="btn quiet" data-a="paste">${t("貼上回覆…")}</button><button class="btn primary" data-a="copy">${t("複製提示詞")}</button>`}
@@ -368,6 +410,7 @@ function renderStage() {
   const status = checking ? `<button class="check busy" data-a="problems"><i></i>${t("檢查中")}</button>`
     : probs.length ? `<button class="check bad" data-a="problems"><i></i>${t("{n} 個問題", { n: probs.length })}</button>`
     : `<button class="check ok" data-a="problems"><i></i>${t("沒有發現問題")}</button>`;
+  if (isTheme(S.draft)) return renderThemeStage(bar, status);
   bar.innerHTML = `<button class="tool${picking ? " on" : ""}" data-a="pick" title="${esc(t(HAND ? "點組件裏的一個地方，在右邊改它的顏色、字和間距。拖一個框選一塊，按住 Ctrl 多選。" : "點組件裏的一個地方，在右邊改它，或告訴 AI 改它。拖一個框選一塊，按住 Ctrl 多選。"))}">
       <svg viewBox="0 0 24 24"><path d="M4 4l7 17 2.5-7.5L21 11z"/></svg>${t("選取")}</button>
     <button class="tool" data-a="reload" title="${esc(t("重新載入"))}"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -427,20 +470,25 @@ function numRow(label, prop, value, unit = "px", step = 1) {
 function renderSide() {
   const tabs = $("tabs"), pane = $("pane");
   if (!tabs || !S.draft) return;
-  const d = S.draft;
+  const d = S.draft, theme = isTheme(d);
+  if (theme ? ui.tab === "props" || ui.tab === "widget" || (HAND && ui.tab === "files") : ui.tab === "style") ui.tab = theme ? "style" : "props";
   if (HAND && ui.tab === "files") ui.tab = "widget";
   if (!HAND && ui.tab === "widget") ui.tab = "files";
-  tabs.innerHTML = (HAND ? [["props", "屬性"], ["widget", "組件"], ["versions", "版本"]] : [["props", "屬性"], ["versions", "版本"], ["files", "檔案"]]).map(([k, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? "on" : ""}">${t(l)}${k === "versions" ? ` <span class="num" style="color:var(--faint);font-size:12px">${d.versions.length}</span>` : ""}</button>`).join("");
+  // another tab or draft: what setHtml put there last is gone
+  const here = d.id + " " + ui.tab;
+  if (pane.__here !== here) { pane.__here = here; pane.__html = null; }
+  tabs.innerHTML = (theme ? [["style", "樣式"], ["versions", "版本"], ...(HAND ? [] : [["files", "檔案"]])] : HAND ? [["props", "屬性"], ["widget", "組件"], ["versions", "版本"]] : [["props", "屬性"], ["versions", "版本"], ["files", "檔案"]]).map(([k, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? "on" : ""}">${t(l)}${k === "versions" ? ` <span class="num" style="color:var(--faint);font-size:12px">${d.versions.length}</span>` : ""}</button>`).join("");
   if (ui.tab === "versions") {
     pane.innerHTML = `<div class="versions">${d.versions.map((v) => `<label class="ver${v.n === d.current ? " on" : v.n > d.current ? " after" : ""}">
         <input type="checkbox" data-a="cmp" data-n="${v.n}"${compareSel.has(v.n) ? " checked" : ""} aria-label="${esc(t("選來比較"))}">
-        <span style="min-width:0"><b>${t("版本 {n}", { n: v.n })}</b> · ${esc(t(KIND[v.kind] || v.kind))}<small title="${esc(v.note || "")}">${esc(v.note || "")}</small></span>
+        <span style="min-width:0"><b>${t("版本 {n}", { n: v.n })}</b> · ${esc(t(theme && v.kind === "edit" ? "樣式頁" : KIND[v.kind] || v.kind))}<small title="${esc(v.note || "")}">${esc(theme && v.kind === "edit" ? themeNote(v.note) : v.note || "")}</small></span>
         <span style="text-align:right"><span class="when">${time(v.time)}</span><br>${v.n === d.current ? `<span class="tag">${t("現在")}</span>` : `<button class="link" data-a="restore" data-n="${v.n}">${t("回到這版")}</button>`}</span>
       </label>`).join("")}</div>
       <div class="row-btns">${comparing ? `<button class="btn small" data-a="compareEnd">${t("結束比較")}</button>` : `<button class="btn small" data-a="compare"${compareSel.size === 2 ? "" : " disabled"}>${t("並排比較選中的兩個")}</button>`}</div>
-      <p class="fine">${t(HAND ? "打字停下來一會兒、按 Ctrl+S、在屬性面板或組件頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。" : "每次 AI 改、貼上回覆或在屬性面板改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。")}</p>`;
+      <p class="fine">${t(theme ? (HAND ? "打字停下來一會兒、按 Ctrl+S、在樣式頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。" : "每次 AI 改、貼上回覆或在樣式頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。") : HAND ? "打字停下來一會兒、按 Ctrl+S、在屬性面板或組件頁改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。" : "每次 AI 改、貼上回覆或在屬性面板改，都存成一個版本。回到舊版本後再改，後面的版本就不要了。")}</p>`;
     return;
   }
+  if (ui.tab === "style") { renderStyleTab(pane); return; }
   if (ui.tab === "widget") { renderWidgetTab(pane); return; }
   if (ui.tab === "files") {
     pane.innerHTML = `<div class="files">${d.files.map((f) => `<button data-a="file" data-path="${esc(f)}"><span>${esc(f)}</span></button>`).join("")}</div>
@@ -844,7 +892,7 @@ async function setStyle(prop, value) {
 async function start(text) {
   text = (text || "").trim();
   if (!text) { $("start-text")?.focus(); return; }
-  const r = await api("ws.new", { request: text });
+  const r = await api("ws.new", { request: text, kind: ui.what === "theme" ? "theme" : undefined });
   if (!r) return;
   if (ui.mode === "api") { send(text); return; }
   await copyPrompt(text);
@@ -885,7 +933,7 @@ document.addEventListener("click", (e) => {
     case "desk": startDesk($("start-text").value); break;
     case "open": api("ws.open", { id: a.dataset.id }); break;
     case "drafts": toggleMenu(a); break;
-    case "newDraft": built = null; view = "start"; ui.what = "widget"; remember(); if (HAND) handFlush().then(() => S.draft ? api("ws.closeDraft") : render()); else S.draft ? api("ws.closeDraft") : render(); break;
+    case "newDraft": case "newTheme": built = null; view = "start"; ui.what = act === "newTheme" ? "theme" : "widget"; remember(); if (HAND) handFlush().then(() => S.draft ? api("ws.closeDraft") : render()); else S.draft ? api("ws.closeDraft") : render(); break;
     case "deskBack": built = null; view = "desk"; S.draft ? api("ws.closeDraft") : render(); break;
     case "reportAi": closeMenu(); api("ws.report"); break;
     case "deskNew": closeDesk(); built = null; view = "start"; ui.what = "desk"; remember(); S.draft ? api("ws.closeDraft") : render(); break;
@@ -929,6 +977,7 @@ document.addEventListener("click", (e) => {
     case "folder": api("ws.folder"); break;
     case "delete": sheetDelete(S.draft); break;
     case "deleteDraft": { const x = S.drafts.find((y) => y.id === a.dataset.id); if (x) sheetDelete(x); break; }
+    case "themeSave": (HAND ? handFlush() : Promise.resolve()).then(saveTheme); break;
     case "install": (HAND ? handFlush() : Promise.resolve()).then(() => install(false)); break;
     case "submit": sheetSubmit(); break;
     case "settings": closeSheet(); api("ws.settings"); break;
@@ -968,9 +1017,9 @@ function toggleMenu(btn) {
   m.style.left = r.left + "px";
   m.style.top = r.bottom + 6 + "px";
   const desk = HAND ? handMenuDesk() : D ? `<button data-a="deskBack" class="${!S.draft && view === "desk" ? "on" : ""}">${esc(t("排桌面：{name}", { name: D.plan ? D.plan.name : t("還沒排好") }))}<small>${t("正在排")}</small></button><hr>` : "";
-  m.innerHTML = `${desk}${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}<small>${x.installed ? t("在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
-    ${S.drafts.length ? "<hr>" : ""}${HAND ? `<button data-a="newDraft">＋ ${t("寫一個新的組件")}</button><button data-a="h-deskNew">＋ ${t("排一個新的桌面")}</button>`
-      : `<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button><hr><button data-a="reportAi">${t("回報 AI 做出的不當內容…")}</button>`}`;
+  m.innerHTML = `${desk}${S.drafts.map((x) => `<div class="menu-row"><button data-a="open" data-id="${x.id}" class="${S.draft && S.draft.id === x.id ? "on" : ""}">${esc(x.name)}${isTheme(x) ? ` <span class="tag">${t("主題")}</span>` : ""}<small>${x.installed ? t(isTheme(x) ? "在主題頁" : "在桌面上") : esc(new Date(x.updated).toLocaleDateString(LANG))}</small></button>${delBtn(x)}</div>`).join("")}
+    ${S.drafts.length ? "<hr>" : ""}${HAND ? `<button data-a="newDraft">＋ ${t("寫一個新的組件")}</button><button data-a="h-deskNew">＋ ${t("排一個新的桌面")}</button><button data-a="newTheme">＋ ${t("設計一個新的主題")}</button>`
+      : `<button data-a="newDraft">＋ ${t("做一個新的組件")}</button><button data-a="deskNew">＋ ${t("排一個新的桌面")}</button><button data-a="newTheme">＋ ${t("設計一個新的主題")}</button><hr><button data-a="reportAi">${t("回報 AI 做出的不當內容…")}</button>`}`;
   m.hidden = false;
   cover(true);
 }
@@ -1018,8 +1067,8 @@ function sheetPaste() {
 function sheetProblems() {
   const probs = S.problems || [];
   openSheet(`<div class="sheet-head"><h2>${t(probs.length ? "檢查發現的問題" : "沒有發現問題")}</h2>
-      <div class="meta">${t("每次改完，FullWidget 會看 widget.json，再讓組件跑三秒，收集它的錯誤。")}</div></div>
-    <div class="sheet-body">${probs.length ? `<ul class="rules-list">${probs.map((p) => `<li class="no">✗ <span>${esc(p)}</span></li>`).join("")}</ul>` : `<p>${t("widget.json 沒問題，組件跑起來也沒有錯誤。")}</p>`}</div>
+      <div class="meta">${t(isTheme(S.draft) ? "獨立的主題要自己把標準裏的值都設好。每次改完，FullWidget 會照標準看一遍：顏色看不看得清、線條有沒有設、有沒有連到外面。" : "每次改完，FullWidget 會看 widget.json，再讓組件跑三秒，收集它的錯誤。")}</div></div>
+    <div class="sheet-body">${probs.length ? `<ul class="rules-list">${probs.map((p) => `<li class="no">✗ <span>${esc(p)}</span></li>`).join("")}</ul>` : `<p>${t(isTheme(S.draft) ? "標準裏的值都有了，字和線都看得清楚。" : "widget.json 沒問題，組件跑起來也沒有錯誤。")}</p>`}</div>
     ${foot(probs.length ? (HAND ? `<button class="btn primary" data-a="sheetClose">${t("好")}</button>` : ui.mode === "api" ? `<button class="btn quiet" data-a="sheetClose">${t("關閉")}</button><button class="btn primary" data-a="fix">${t("讓 AI 修正")}</button>`
       : `<button class="btn quiet" data-a="sheetClose">${t("關閉")}</button><button class="btn primary" data-a="copyFix">${t("複製修正用的提示詞")}</button>`) : `<button class="btn primary" data-a="sheetClose">${t("好")}</button>`)}`);
   document.querySelectorAll("#sheet [data-a=fix], #sheet [data-a=copyFix]").forEach((b) => b.addEventListener("click", closeSheet));
@@ -1034,7 +1083,7 @@ function sheetFile(r) {
 /** Deleting a draft (the open one, or one from a list), once asked. */
 function sheetDelete(x) {
   const box = openSheet(`<div class="sheet-head"><h2>${t("刪除「{name}」？", { name: esc(x.name) })}</h2></div>
-    <div class="sheet-body"><p>${t(x.installed ? "草稿和它的所有版本、對話都會刪掉。桌面上的組件不受影響。" : "草稿和它的所有版本、對話都會刪掉，不能復原。")}</p></div>
+    <div class="sheet-body"><p>${t(x.installed ? (isTheme(x) ? "草稿和它的所有版本、對話都會刪掉。主題頁裏的主題不受影響。" : "草稿和它的所有版本、對話都會刪掉。桌面上的組件不受影響。") : "草稿和它的所有版本、對話都會刪掉，不能復原。")}</p></div>
     ${foot(`<button class="btn quiet" data-a="sheetClose">${t("取消")}</button><button class="btn primary" data-s="del">${t("刪除")}</button>`)}`);
   box.querySelector("[data-s=del]").onclick = () => {
     closeSheet();
@@ -1052,6 +1101,7 @@ function sheetAiMissing() {
 }
 
 async function install(confirmed) {
+  if (isTheme(S.draft)) return installTheme();
   let r;
   try { r = await call("ws.install", { confirmed }); } catch (e) { return toast(e.message); }
   if (r && r.ask) {
@@ -1076,9 +1126,11 @@ async function install(confirmed) {
 }
 
 async function sheetSubmit() {
+  const theme = isTheme(S.draft);
+  if (HAND) await handFlush();
   const gh = (() => { try { return localStorage.getItem("gh") || ""; } catch { return ""; } })();
   const box = openSheet(`<div class="sheet-head"><h2>${t("投稿到 FullWidget 市場")}</h2>
-      <div class="meta">${t("投稿要一個 GitHub 帳號：匯出 .fwz，照投稿說明開一個 pull request。")}</div></div>
+      <div class="meta">${t(theme ? "投稿要一個 GitHub 帳號：匯出 .fwtheme，照投稿說明開一個 pull request。" : "投稿要一個 GitHub 帳號：匯出 .fwz，照投稿說明開一個 pull request。")}</div></div>
     <div class="sheet-body">
       <label class="lab" for="gh">${t("你的 GitHub 帳號")}</label>
       <input class="field wide" id="gh" value="${esc(gh)}" placeholder="octocat" spellcheck="false" autocomplete="off">
@@ -1086,7 +1138,7 @@ async function sheetSubmit() {
       <h3 style="font-size:12px;color:var(--muted);margin:14px 0 4px">${t("照市場的規則檢查")}</h3>
       <ul class="rules-list" id="gh-rules"></ul>
     </div>
-    ${foot(`<button class="btn quiet" data-s="guide">${t("投稿說明")}</button><button class="btn primary" data-s="export">${t("匯出 .fwz…")}</button>`)}`);
+    ${foot(`<button class="btn quiet" data-s="guide">${t("投稿說明")}</button><button class="btn primary" data-s="export">${t(theme ? "匯出 .fwtheme…" : "匯出 .fwz…")}</button>`)}`);
   const check = async () => {
     const v = $("gh").value.trim();
     try { localStorage.setItem("gh", v); } catch { }

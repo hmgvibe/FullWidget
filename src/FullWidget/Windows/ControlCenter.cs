@@ -78,6 +78,8 @@ sealed class ControlCenter : Form
             };
             watch = new PageWatch("Control center", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
             watch.Attach(core);
+            await UiAccent.AttachAsync(core);
+            if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html");
         }
         catch (Exception ex)

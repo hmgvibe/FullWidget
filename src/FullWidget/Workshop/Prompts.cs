@@ -14,9 +14,17 @@ static class Prompts
 
     /// What every request starts with: the guide, the types, the rules. In free mode it goes at
     /// the top of the text the user copies; through the API it is the system message.
-    public static string Basics()
+    /// theme: what's made is a theme from scratch (templates/ai/theme.md, the standard it meets).
+    public static string Basics(bool theme = false)
     {
         var sb = new StringBuilder();
+        if (theme)
+        {
+            sb.AppendLine("You are helping someone design a theme for FullWidget, a desktop widget app for Windows: the look of every widget on their desktop. Read this guide, then do what they ask.");
+            sb.AppendLine();
+            sb.AppendLine(ReadOr(Path.Combine(Paths.TemplatesDir, "ai", "theme.md"), ""));
+            return sb.ToString();
+        }
         sb.AppendLine("You are helping someone make a widget for FullWidget, a desktop widget app for Windows. Read this guide, then do what they ask.");
         sb.AppendLine();
         sb.AppendLine(ReadOr(Path.Combine(Paths.TemplatesDir, "ai", "guide.md"), ""));
@@ -41,14 +49,17 @@ static class Prompts
         _ => "Traditional Chinese (zh-TW)",
     };
 
-    static void HowToAnswer(StringBuilder sb, Answer answer, bool fresh, string lang)
+    static void HowToAnswer(StringBuilder sb, Answer answer, bool fresh, string lang, bool theme)
     {
         sb.AppendLine("## How to answer");
         sb.AppendLine();
         sb.AppendLine($"Say in a sentence or two what you did, in {Language(lang)}. Then the files:");
         if (answer == Answer.WholeFiles)
         {
-            sb.AppendLine(fresh
+            sb.AppendLine(theme
+                ? (fresh ? "- Both files, in full" : "- Each file you change, in full (the whole file, not just the changed part)") +
+                  ", each in its own fenced code block that names the file after the language: ```json theme.json and ```css theme.css." + (fresh ? "" : " Leave out files you don't change.")
+                : fresh
                 ? "- Every file of the widget, in full, each in its own fenced code block that names the file after the language, like ```json widget.json, ```html index.html, ```css style.css, ```js main.js."
                 : "- Each file you change, in full (the whole file, not just the changed part), each in its own fenced code block that names the file after the language, like ```js main.js. Leave out files you don't change.");
         }
@@ -56,7 +67,7 @@ static class Prompts
         {
             sb.AppendLine("- For each change, the file's name on a line of its own, then a search/replace block:");
             sb.AppendLine();
-            sb.AppendLine("main.js");
+            sb.AppendLine(theme ? "theme.css" : "main.js");
             sb.AppendLine("<<<<<<< SEARCH");
             sb.AppendLine("(lines exactly as they are in the file now, enough to be found once)");
             sb.AppendLine("=======");
@@ -65,12 +76,14 @@ static class Prompts
             sb.AppendLine();
             sb.AppendLine("- A new file: its name, then a block with an empty SEARCH part.");
         }
-        sb.AppendLine("- Keep the id in widget.json as it is. Write the widget's own text in " + Language(lang) + ".");
+        sb.AppendLine(theme
+            ? "- Keep the id in theme.json as it is. Write the theme's name and description in " + Language(lang) + "."
+            : "- Keep the id in widget.json as it is. Write the widget's own text in " + Language(lang) + ".");
     }
 
-    static void Files(StringBuilder sb, IReadOnlyDictionary<string, string> files)
+    static void Files(StringBuilder sb, IReadOnlyDictionary<string, string> files, bool theme)
     {
-        sb.AppendLine("## The widget's files now");
+        sb.AppendLine(theme ? "## The theme's files now" : "## The widget's files now");
         sb.AppendLine();
         foreach (var (path, text) in files.OrderBy(f => Order(f.Key)).ThenBy(f => f.Key, StringComparer.Ordinal))
         {
@@ -83,34 +96,36 @@ static class Prompts
         }
     }
 
-    static int Order(string path) => path.ToLowerInvariant() switch { "widget.json" => 0, "index.html" => 1, "style.css" => 2, "main.js" => 3, _ => 4 };
+    static int Order(string path) => path.ToLowerInvariant() switch { "widget.json" or "theme.json" => 0, "index.html" => 1, "style.css" => 2, "main.js" => 3, _ => 4 };
 
     /// A request about the widget: make it (fresh: the files are only the template), or change it.
-    public static string Request(string request, IReadOnlyDictionary<string, string> files, bool fresh, Answer answer, string lang)
+    public static string Request(string request, IReadOnlyDictionary<string, string> files, bool fresh, Answer answer, string lang, bool theme = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine(fresh ? "## What to make" : "## What to change");
         sb.AppendLine();
         sb.AppendLine(request.Trim());
         sb.AppendLine();
-        if (fresh) sb.AppendLine("Start from the files below (FullWidget's template) and replace whatever doesn't fit.");
-        Files(sb, files);
-        HowToAnswer(sb, answer, fresh, lang);
+        if (fresh) sb.AppendLine(theme
+            ? "The files below are a plain placeholder that shows every variable to set. Keep their structure, not their look: replace every value with your design's."
+            : "Start from the files below (FullWidget's template) and replace whatever doesn't fit.");
+        Files(sb, files, theme);
+        HowToAnswer(sb, answer, fresh, lang, theme);
         return sb.ToString();
     }
 
     /// The problems FullWidget found after the last answer, to fix.
-    public static string Fix(IEnumerable<string> problems, IReadOnlyDictionary<string, string> files, Answer answer, string lang)
+    public static string Fix(IEnumerable<string> problems, IReadOnlyDictionary<string, string> files, Answer answer, string lang, bool theme = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine("## Fix these problems");
         sb.AppendLine();
-        sb.AppendLine("FullWidget checked the widget after your last answer and found:");
+        sb.AppendLine($"FullWidget checked the {(theme ? "theme" : "widget")} after your last answer and found:");
         sb.AppendLine();
         foreach (var p in problems) sb.AppendLine("- " + p);
         sb.AppendLine();
-        Files(sb, files);
-        HowToAnswer(sb, answer, fresh: false, lang);
+        Files(sb, files, theme);
+        HowToAnswer(sb, answer, fresh: false, lang, theme);
         return sb.ToString();
     }
 
@@ -147,11 +162,11 @@ static class Prompts
             sb.AppendLine("```");
         }
         sb.AppendLine();
-        Files(sb, files);
-        HowToAnswer(sb, answer, fresh: false, lang);
+        Files(sb, files, theme: false);
+        HowToAnswer(sb, answer, fresh: false, lang, theme: false);
         return sb.ToString();
     }
 
     /// Free mode: everything in one text to copy into any AI chat.
-    public static string ForCopy(string request) => Basics() + "\n---\n\n" + request;
+    public static string ForCopy(string request, bool theme = false) => Basics(theme) + "\n---\n\n" + request;
 }

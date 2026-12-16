@@ -204,10 +204,10 @@ static class Strings
     public static string DeskApply => T("套用", "应用", "Apply");
     public static string DeskBack => T("回到控制中心", "回到控制中心", "Back to the Control Center");
     public static string DeskBackToWorkshop => T("回到 AI 工坊", "回到 AI 工坊", "Back to the AI Workshop");
-    public static string DeskBackToHandshop => T("回到人工工坊", "回到人工工坊", "Back to the Workbench");
+    public static string DeskBackToHandshop => T("回到手搓工坊", "回到手搓工坊", "Back to the Workbench");
 
     // ── the workshop by hand (App.Handshop.cs) ──
-    public static string Handshop => T("人工工坊", "人工工坊", "Workbench");
+    public static string Handshop => T("手搓工坊", "手搓工坊", "Workbench");
     public static string DeskHandName => T("我排的桌面", "我排的桌面", "My desk");
     public static string DeskHandCopy => T("{0}（新排法）", "{0}（新排法）", "{0} (new)");
     public static string DeskHandLookText => T("虛線框是你排的組件，現在桌面上的組件不會動。", "虚线框是你排的组件，现在桌面上的组件不会动。", "Dashed outlines are the widgets you arranged; the ones on your desktop stay as they are.");
@@ -216,6 +216,42 @@ static class Strings
     public static string WsBadFile => T("檔名只能用英文字母、數字、- 和 _，副檔名是 .html、.css、.js、.json、.svg、.md 或 .txt", "文件名只能用英文字母、数字、- 和 _，扩展名是 .html、.css、.js、.json、.svg、.md 或 .txt", "A file name may use letters, digits, - and _, ending in .html, .css, .js, .json, .svg, .md or .txt");
     public static string WsFileThere => T("已經有這個檔案了", "已经有这个文件了", "There is a file by that name already");
     public static string WsCantRemove => T("widget.json 和組件的入口頁不能刪", "widget.json 和组件的入口页不能删", "widget.json and the widget's entry page can't be deleted");
+
+    // ── themes designed in the workshops (Windows/WorkshopWindow.Theme.cs, Workshop/ThemeRules.cs) ──
+    public static string WsThemeName => T("我的主題", "我的主题", "My theme");
+    public static string DraftThemeTooBig => T("主題會超過 10 MB，沒有寫進去", "主题会超过 10 MB，没有写进去", "The theme would be over 10 MB, so nothing was written");
+    public static string WsBadThemeFile => T("檔名只能用英文字母、數字、- 和 _，副檔名是 .css、.json、.svg、.md 或 .txt", "文件名只能用英文字母、数字、- 和 _，扩展名是 .css、.json、.svg、.md 或 .txt", "A file name may use letters, digits, - and _, ending in .css, .json, .svg, .md or .txt");
+    public static string WsCantRemoveTheme => T("theme.json 和 theme.css 不能刪", "theme.json 和 theme.css 不能删", "theme.json and theme.css can't be deleted");
+    public static string ThemeJsonBad => T("theme.json：{0}", "theme.json：{0}", "theme.json: {0}");
+    public static string ThemeHasBase => T("theme.json 寫了 base「{0}」：這裏做的是從零開始的主題，把 base 拿掉", "theme.json 写了 base“{0}”：这里做的是从零开始的主题，把 base 拿掉", "theme.json has a base (\"{0}\"): a theme made here stands on its own, so take base out");
+    public static string ThemeBadColor => T("theme.json 的 {0} 要寫成 #rrggbb", "theme.json 的 {0} 要写成 #rrggbb", "theme.json: {0} has to look like #rrggbb");
+    public static string ThemeBadNumber => T("theme.json 的 {0} 要是 {1} 到 {2} 的數字", "theme.json 的 {0} 要是 {1} 到 {2} 的数字", "theme.json: {0} has to be a number from {1} to {2}");
+    public static string ThemeBadValue => T("theme.json 的 {0} 只能是 {1}", "theme.json 的 {0} 只能是 {1}", "theme.json: {0} can only be {1}");
+    public static string ThemeUnknownKey => T("theme.json 的 appearance 裏沒有「{0}」這一項", "theme.json 的 appearance 里没有“{0}”这一项", "theme.json: appearance has no \"{0}\"");
+    public static string ThemeMissingColors => T("theme.json 的 appearance 還沒寫：{0}", "theme.json 的 appearance 还没写：{0}", "theme.json: appearance still needs {0}");
+    public static string ThemeBraces => T("{0} 的大括號沒有成對，後面的樣式會失效", "{0} 的大括号没有成对，后面的样式会失效", "{0}: its braces don't match, so the rules after that don't work");
+    public static string ThemeOutside => T("{0} 連到外面的網址 {1}：字體和圖片要放進主題裏", "{0} 连到外面的网址 {1}：字体和图片要放进主题里", "{0} points to an outside address, {1}: fonts and pictures go inside the theme");
+    public static string ThemeNoFile => T("{0} 用到的 {1} 不在主題裏", "{0} 用到的 {1} 不在主题里", "{0} uses {1}, which isn't in the theme");
+    public static string ThemeEndless => T("{0} 有無限循環的動畫（infinite）：組件整天開著，會一直耗電", "{0} 有无限循环的动画（infinite）：组件整天开着，会一直耗电", "{0} has an endless animation (infinite): widgets run all day and it would keep using power");
+    public static string ThemeReserved => T("{0} 設了 {1}：這個由 FullWidget 給，拿掉它{2}", "{0} 设了 {1}：这个由 FullWidget 给，拿掉它{2}", "{0} sets {1}, which FullWidget gives: take it out{2}");
+    public static string ThemeReservedJson => T("，改 theme.json 的 {0}", "，改 theme.json 的 {0}", " and change {0} in theme.json");
+    public static string ThemeLightMissing => T("淺色卡片還要在 :root 設好：{0}。預設值是給深色卡片的白線，在淺色上看不見", "浅色卡片还要在 :root 设好：{0}。默认值是给深色卡片的白线，在浅色上看不见", "A light card also has to set, in :root: {0}. Their defaults are white lines for a dark card and can't be seen on a light one");
+    public static string ThemeScheme => T("{0}色卡片要在 :root 寫 color-scheme: {1}", "{0}色卡片要在 :root 写 color-scheme: {1}", "A {0} card needs color-scheme: {1} in :root");
+    public static string ThemeSchemeLight => T("淺", "浅", "light");
+    public static string ThemeSchemeDark => T("深", "深", "dark");
+    public static string ThemeShadowCut => T("--w-shadow 伸到卡片外 {0}px：超過 20px 的部分會被視窗切平，縮小偏移或模糊", "--w-shadow 伸到卡片外 {0}px：超过 20px 的部分会被窗口切平，缩小偏移或模糊", "--w-shadow reaches {0}px out of the card: what goes past 20px is cut off straight by the window, so make its offset or blur smaller");
+    public static string ThemeLinesHidden => T("{0} 和卡片幾乎同色，看不見：深色卡片用淺色的線，淺色卡片用深色的線", "{0} 和卡片几乎同色，看不见：深色卡片用浅色的线，浅色卡片用深色的线", "{0} can't be told from the card: use light lines on a dark card and dark ones on a light card");
+    public static string ThemeLowContrast => T("{0}看不清楚：對比只有 {1}，至少要 {2}", "{0}看不清楚：对比只有 {1}，至少要 {2}", "{0} is hard to see: the contrast is {1} and has to be at least {2}");
+    public static string ThemePairText => T("卡片上的文字（textColor）", "卡片上的文字（textColor）", "Text on the card (textColor)");
+    public static string ThemePairMuted => T("卡片上的次要文字（--w-fg-muted）", "卡片上的次要文字（--w-fg-muted）", "Secondary text on the card (--w-fg-muted)");
+    public static string ThemePairOnAccent => T("強調色上面的字（--w-on-accent）", "强调色上面的字（--w-on-accent）", "Text on the accent colour (--w-on-accent)");
+    public static string ThemePairAccent => T("卡片上的強調色（accentColor）", "卡片上的强调色（accentColor）", "The accent colour on the card (accentColor)");
+    public static string ThemeClearCard => T("卡片幾乎透明（backgroundOpacity {0}），字會直接落在桌布上：設 --w-text-shadow，或把不透明度調到 0.4 以上", "卡片几乎透明（backgroundOpacity {0}），字会直接落在壁纸上：设 --w-text-shadow，或把不透明度调到 0.4 以上", "The card is almost clear (backgroundOpacity {0}), so text lies right on the wallpaper: set --w-text-shadow, or raise the opacity to 0.4 or more");
+    public static string MarketThemeId => T("id 要寫成「你的 GitHub 帳號.主題名」，不能用 fullwidget.、user.、my. 開頭", "id 要写成“你的 GitHub 账号.主题名”，不能用 fullwidget.、user.、my. 开头", "The id must look like <github-name>.<theme>, not starting with fullwidget., user. or my.");
+    public static string MarketThemeFont => T("帶了字體就要附上它的授權檔（例如 fonts/OFL.txt）", "带了字体就要附上它的授权文件（例如 fonts/OFL.txt）", "Fonts must come with their licence file (such as fonts/OFL.txt)");
+    public static string MarketThemeFileKind => T("{0}：主題裏只放 CSS、字體、圖片和說明", "{0}：主题里只放 CSS、字体、图片和说明", "{0}: a theme holds CSS, fonts, pictures and text only");
+    public static string MarketThemeSize => T("太大（{0} MB，最多 10 MB）", "太大（{0} MB，最多 10 MB）", "Too large ({0} MB, at most 10 MB)");
+    public static string MarketThemeContent => T("{0} 用 content: 放了字：審核時會看有沒有改掉組件的文字", "{0} 用 content: 放了字：审核时会看有没有改掉组件的文字", "{0} puts words in with content: the reviewer will look at whether it changes a widget's text");
 
     // ── one sentence, a whole desk (App.DeskAi.cs) ──
     public static string DeskAiName => T("AI 排的桌面", "AI 排的桌面", "AI desk");

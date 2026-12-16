@@ -183,12 +183,14 @@ public class ThemeTests
     {
         UseSourceThemes();
         var shadows = new Dictionary<string, string>();
-        string? Shadow(string css) => System.Text.RegularExpressions.Regex.Match(css, @"--w-shadow:\s*([^;]+);") is { Success: true } m ? m.Groups[1].Value : null;
+        string? Shadow(string css) => System.Text.RegularExpressions.Regex.Match(css, @"--w-shadow:\s*([^;]+);") is { Success: true } m ? System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"\s+", " ") : null;
         shadows["base.css"] = Shadow(File.ReadAllText(Path.Combine(Paths.SdkDir, "base.css")))!;
         foreach (var dir in Directory.GetDirectories(Paths.ThemesDir))
             if (Shadow(File.ReadAllText(Path.Combine(dir, "theme.css"))) is { } s) shadows[Path.GetFileName(dir)] = s;
         foreach (var size in new[] { "soft", "strong" })
             shadows["editor " + size] = Shadow(ThemeStudio.EditorCss(new ThemeInfo { Id = "my.x", Editor = new() { ["shadowSize"] = Json.Element(size) } }))!;
+        shadows["the theme template"] = Shadow(File.ReadAllText(Path.Combine(Paths.TemplatesDir, "hello-theme", "theme.css")))!;
+        foreach (var (size, shadow) in Workshop.ThemeRules.Shadows) shadows["workshop " + size] = shadow;
         Assert.Contains("instrument", shadows.Keys);
         Assert.Contains("paper", shadows.Keys);
         foreach (var (name, s) in shadows)

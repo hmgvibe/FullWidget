@@ -134,7 +134,19 @@ await until("the clock back", async () => (await shown(W.clock)) === true);
 
 // ── a layout deleted: the rules forget it ──
 console.log("== a layout deleted");
-await cc.call("layout.delete", { id: L.games });
+// deleted in the list of layouts: its row goes at once, the others stay as they are
+await cc.eval(`openSheet("layoutManage")`);
+const rowsNow = () => cc.eval(`[...document.querySelectorAll('#sheet .lay-row')].map((r) => r.dataset.key.slice(4))`);
+const rowsBefore = await rowsNow();
+await cc.eval(`document.querySelector('#sheet .lay-name[data-id="${L.calm}"]').value = "being typed"`);
+const del = `document.querySelector('#sheet [data-action="sheetLayoutDelete"][data-id="${L.games}"]')`;
+await cc.eval(`${del}.focus(), ${del}.click()`);
+check((await rowsNow()).length === rowsBefore.length, "one press only asks");
+await cc.eval(`${del}.click()`);
+await until("the row gone", async () => !(await rowsNow()).includes(L.games), 3000);
+check((await rowsNow()).join() === rowsBefore.filter((x) => x !== L.games).join(), "a layout deleted leaves the open list at once, only it", await rowsNow());
+check(await cc.eval(`document.querySelector('#sheet .lay-name[data-id="${L.calm}"]').value === "being typed" && document.getElementById("sheet").contains(document.activeElement)`), "a name being typed in another row stays, and so does the keyboard's place");
+await cc.eval(`document.querySelector('#sheet .lay-name[data-id="${L.calm}"]').value = "calm", closeSheet()`);
 S = await until("forgotten", async () => { const s = await cc.state(); return !s.automation.rules.find((r) => r.id === "game").then.layout && s; });
 check(await cc.eval(`document.querySelector('[data-key="a-game-layout"]') == null`), "the rule shows no layout (deleted, not waiting to be picked)");
 for (const r of S.automation.rules) await cc.call("rule.delete", { id: r.id });

@@ -63,7 +63,7 @@ if (host) {
       if (!S) try { sessionStorage.removeItem("fw-reload"); } catch { /* fine */ }
       S = msg.d;
       LANG = S.lang || "zh-TW";
-      try { render(); } catch (err) { console.error(err); loadFailed(); }
+      try { render(); dropLayoutRows(); } catch (err) { console.error(err); loadFailed(); }
       offerStable();
     } else if (msg.ev === "stateError") {
       if (S) toast(t("沒有成功：{msg}", { msg: msg.d })); else loadFailed();
@@ -353,6 +353,25 @@ function sheetLayoutManage() {
       <button class="btn primary" data-action="sheetCancel">${t("完成")}</button></div>`;
 }
 
+/** A layout that's gone leaves the open list at once. Only its row goes: the list isn't drawn
+    again, so a name being typed in another row stays. */
+function dropLayoutRows() {
+  if (!sheet || sheet.kind !== "layoutManage") return;
+  const there = new Set((S.layouts || []).map((l) => "lay-" + l.id));
+  if (!there.size) return closeSheet();
+  for (const row of document.querySelectorAll("#sheet .lay-row:not(.leaving)")) {
+    if (there.has(row.dataset.key)) continue;
+    const focused = row.contains(document.activeElement), next = row.nextElementSibling || row.previousElementSibling;
+    row.classList.add("leaving");
+    row.inert = true;
+    if (focused) (next?.querySelector(".btn.danger") || document.querySelector("#sheet .sheet-foot .btn.primary"))?.focus({ preventScroll: true });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { row.remove(); continue; }
+    const h = row.offsetHeight, gap = parseFloat(getComputedStyle(row.parentElement).rowGap) || 0;
+    row.animate([{ height: h + "px", marginBottom: 0, opacity: 1 }, { height: 0, marginBottom: -gap + "px", opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" })
+      .finished.finally(() => row.remove());
+  }
+}
+
 // ───────────────────────── desks (.fwdesk, App.Desks.cs) ─────────────────────────
 
 /** Where to start: export this desktop, or import one. */
@@ -568,7 +587,7 @@ function editor(i, name) {
         <button class="btn quiet" data-action="reload">${t("重新載入")}</button>
         <button class="btn quiet" data-action="duplicate">${t("複製一份")}</button>
         <button class="btn quiet" data-action="aiEdit" title="${esc(t(i.builtin ? "在 AI 工坊裏複製一份來改" : "在 AI 工坊裏改它"))}">${t("用 AI 改")}</button>
-        <button class="btn quiet" data-action="handEdit" title="${esc(t(i.builtin ? "在人工工坊裏複製一份，自己改程式碼" : "在人工工坊裏改它的程式碼"))}">${t("手工改")}</button>
+        <button class="btn quiet" data-action="handEdit" title="${esc(t(i.builtin ? "在手搓工坊裏複製一份，自己改程式碼" : "在手搓工坊裏改它的程式碼"))}">${t("手工改")}</button>
         <button class="btn quiet" data-action="power" data-id="${i.id}" title="${esc(t("從桌面拿走，設定都保留"))}">${t("關閉")}</button>
         <button class="btn quiet danger" data-action="remove">${t("移除")}</button>
       </div>
@@ -838,7 +857,9 @@ function pageAdd() {
   if (ui.cat && !cats.some(([c]) => c === ui.cat)) ui.cat = null;
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length ? S.catalog.filter((m) => words.every((w) => m.search.includes(w))) : null;
-  let n = 0;
+  // making one's own comes first: the AI workshop's card and the workbench's, then the widgets
+  const make = !found && (!ui.cat || ui.cat === "other");
+  let n = make ? 2 : 0;
   let body;
   if (found) {
     body = found.length ? found.map((m) => card(m, n++)).join("")
@@ -856,15 +877,15 @@ function pageAdd() {
         <button class="btn quiet small" data-action="openFolder" data-which="widgets">${t("打開組件目錄")}</button></div>
       ${S.problems.map((p) => `<div class="problem"><span class="num">${esc(p.folder)}</span><span>${esc(p.message)}</span></div>`).join("")}
     </section>` : "";
-  const ai = found || (ui.cat && ui.cat !== "other") ? "" : `<article class="card dev ai-card" data-key="c-ai" style="--i:${n}">
+  const ai = !make ? "" : `<article class="card dev ai-card" data-key="c-ai" style="--i:0">
       <div class="card-top"><div><h3>${t("用 AI 做一個")}</h3><div class="by">${t("AI 工坊")}</div></div></div>
       <p>${t("用一般的話描述想要的組件，AI 寫好在工坊裏跑起來，可以接著改，滿意了放上桌面。")}</p>
       <div class="card-foot wrap"><button class="btn primary small" data-action="workshop">${t("打開 AI 工坊")}</button></div>
     </article>`;
-  const dev = found || (ui.cat && ui.cat !== "other") ? "" : `<article class="card dev" data-key="c-dev" style="--i:${n}">
+  const dev = !make ? "" : `<article class="card dev" data-key="c-dev" style="--i:1">
       <div class="card-top"><div><h3>${t("自己寫一個組件")}</h3><div class="by">HTML / CSS / JS</div></div></div>
-      <p>${t("在人工工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
-      <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開人工工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
+      <p>${t("在手搓工坊裏從範本開始寫，旁邊馬上看到效果；也可以新建一個資料夾，用你自己的編輯器寫。")}</p>
+      <div class="card-foot wrap"><button class="btn primary small" data-action="handshop">${t("打開手搓工坊")}</button><button class="btn small" data-action="create">${t("新建組件")}</button>
         <button class="btn small" data-action="guide">${t("開發文檔")}</button>
         ${S.developer ? "" : `<button class="btn quiet small" data-action="rescan" title="${esc(t("放進新的組件資料夾後按這裏"))}">${t("重新掃描")}</button>`}</div>
     </article>`;
@@ -882,7 +903,7 @@ function pageAdd() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${t("新建組件…")}</span></button>
       </div></div>
     <div class="cats" data-key="cats">${chips}</div>
-    <div class="gallery scroll stagger" data-key="gallery">${problems}${body}${ai}${dev}</div>`;
+    <div class="gallery scroll stagger" data-key="gallery">${problems}${ai}${dev}${body}</div>`;
 }
 
 function permName(p) {
@@ -1258,6 +1279,16 @@ document.addEventListener("scroll", () => placeModelPick(), true);
 window.addEventListener("resize", () => placeModelPick());
 
 /** Settings: a card for each part, and beside them an index of the parts that follows the scrolling. */
+/** FullWidget's own colour (Windows/UiAccent.cs): some that go well with graphite, Windows' own, or any. */
+const ACCENTS = [["#7de2c4", "薄荷"], ["#7cc7ff", "天藍"], ["#9db2ff", "靛藍"], ["#c3a8ff", "薰衣草"], ["#ff9fc6", "櫻粉"], ["#ffa07e", "珊瑚"], ["#ffd071", "琥珀"], ["#aedd7c", "青草"], ["#dfe4ea", "月白"]];
+function accentCtl() {
+  const now = S.uiAccent || ACCENTS[0][0], sys = now === "system";
+  return `<div class="accents" role="radiogroup" aria-label="${esc(t("主題色"))}">${ACCENTS.map(([c, name]) =>
+      `<button class="ac-dot${c === now ? " on" : ""}" role="radio" aria-checked="${c === now}" data-action="accent" data-v="${c}" style="--c:${c}" title="${esc(t(name))}" aria-label="${esc(t(name))}"></button>`).join("")}</div>
+    <div class="ac-more"><button class="chip${sys ? " on" : ""}" aria-pressed="${sys}" data-action="accent" data-v="system"><i class="ac-sys" style="background:${esc(S.systemAccent)}"></i>${t("跟隨 Windows")}</button>
+      ${control({ key: "uiAccent", type: "color" }, sys ? S.systemAccent : now, "app")}</div>`;
+}
+
 function pageSettings() {
   const langs = [["auto", "跟隨系統"], ["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"]];
   const restart = S.lowResource !== S.lowResourceActive
@@ -1265,6 +1296,7 @@ function pageSettings() {
   const sections = [
     ["general", "一般", `
         ${row("語言", "介面、組件裏的文字和日期格式。", control({ key: "language", type: "select", options: langs }, S.language, "app"), { key: "lang" })}
+        ${row("主題色", "控制中心、兩個工坊、開發文檔和選單的顏色，不影響桌面上的組件。太暗的顏色會自動調亮，保證看得清楚。", accentCtl(), { key: "accent", stack: true, mark: !!S.uiAccent })}
         ${S.autostartBlocked
           ? row("開機自動啟動", "已在 Windows 的「啟動」設定裏關掉，要到那裏打開。", `<button class="btn small" data-action="startupSettings">${t("打開設定")}</button>`, { key: "auto" })
           : row("開機自動啟動", "登入 Windows 後自動打開 FullWidget。", control({ key: "autostart", type: "toggle", label: "開機自動啟動" }, S.autostart, "app"), { key: "auto" })}
@@ -1272,7 +1304,7 @@ function pageSettings() {
     ["desktop", "桌面", `
         ${row("隱藏全部組件", "暫時收起所有組件；它們會停止更新，不佔用處理器。", control({ key: "hideAll", type: "toggle", label: "隱藏全部組件" }, S.hideAll, "app"), { key: "hide" })}
         ${row("鎖定位置", "一次鎖定或解鎖所有組件。", `<button class="btn small" data-action="lockAll" data-on="true">${t("全部鎖定")}</button><button class="btn small" data-action="lockAll" data-on="false">${t("全部解鎖")}</button>`, { key: "lock" })}
-        ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。人工工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
+        ${row("組件間距", "拖動組件對齊時，組件之間和離螢幕邊緣留的距離。手搓工坊排桌面、換螢幕重排時也照這個。已經放好的組件不會移動。",
           control({ key: "snapGap", type: "range", min: 0, max: 40, step: 2, unit: "px" }, S.snapGap ?? 12, "app"),
           { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}`],
     ["perf", "效能", `
@@ -1685,6 +1717,7 @@ const KEY_GROUPS = [
   { sel: ".layouts", items: ".lay", dir: "h", roving: true },
   { sel: ".seg", items: "button", dir: "h", roving: true },
   { sel: ".cats", items: ".chip", dir: "h", roving: true },
+  { sel: ".accents", items: ".ac-dot", dir: "h", roving: true },
   { sel: ".pick-list", items: ".pick-row", dir: "v" },
   { sel: ".gallery", items: ".card", dir: "grid" },
   { sel: ".themes", items: ".theme-slot", dir: "grid", to: (i) => i.querySelector(".theme") },
@@ -1864,6 +1897,7 @@ function commit(scope, key, value, id = ui.sel) {
     case "auto": return api("automation.on", { on: value });
     case "app":
       if (key === "language") return api("app.language", { lang: value });
+      if (key === "uiAccent") return api("app.uiAccent", { color: value });
       if (key === "snapGap") return api("app.snapGap", { gap: value }); // null: back to 12
       return api(`app.${key}`, { on: value });
   }
@@ -2087,6 +2121,7 @@ function onAction(a) {
       break;
     case "import": api("package.import"); break;
     case "create": openSheet("create", {}); break;
+    case "accent": api("app.uiAccent", { color: a.dataset.v }); break;
     case "guide": api("app.guide"); break;
     case "startupSettings": api("app.startupSettings"); break;
     case "pluginGuide": api("app.guide", { doc: "plugin" }); break;
@@ -2448,10 +2483,13 @@ function onSheetAction(a) {
         return;
       }
       const l = (S.layouts || []).find((x) => x.id === a.dataset.id);
-      api("layout.delete", { id: a.dataset.id }).then(() => {
+      if (a.dataset.busy) return; // not disabled: the keyboard would lose its place
+      a.dataset.busy = "1";
+      call("layout.delete", { id: a.dataset.id }).then(() => {
         if (l) toast(t("已刪除「{name}」", { name: l.name }));
-        if (!(S.layouts || []).some((x) => x.id !== a.dataset.id)) closeSheet();
-      });
+        S.layouts = (S.layouts || []).filter((x) => x.id !== a.dataset.id); // the host's new state follows
+        dropLayoutRows();
+      }).catch((e) => { delete a.dataset.busy; toast(t("沒有成功：{msg}", { msg: e.message })); });
       break;
     }
     case "sheetShortcuts": closeSheet(); go("settings"); break;

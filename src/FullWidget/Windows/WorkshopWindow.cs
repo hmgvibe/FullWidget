@@ -21,12 +21,14 @@ namespace FullWidget.Windows;
 /// "排整個桌面" happens here too: a sentence, the AI's plan drawn over a picture of the screen,
 /// another sentence to change it, a look over the real screen, and applying it (App.DeskAi.cs).
 ///
-/// The same window is the workshop by hand (人工工坊, Hand, App.Handshop.cs): a code editor where
+/// The same window is the workshop by hand (手搓工坊, Hand, App.Handshop.cs): a code editor where
 /// the conversation is, the files written as they are typed and the preview reloaded, a version
 /// made whenever the user pauses; and a desk arranged by dragging widgets on a picture of the
 /// screen (ui/workshop/stage.html, on a host of its own so the widgets running there are kept in
 /// by its CSP, as on the desk preview).
-sealed class WorkshopWindow : Form
+///
+/// Both design themes too (設計主題): WorkshopWindow.Theme.cs.
+sealed partial class WorkshopWindow : Form
 {
     const string Host = "workshop.fullwidget.local";
     public const string StageHost = "stage.fullwidget.local";
@@ -100,18 +102,17 @@ sealed class WorkshopWindow : Form
                 if (!a.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
                 else ready = false;
             };
-            if (Hand)
+            // the stage a desk is arranged on (by hand) or a theme is shown on, and the widgets in it: nowhere else
+            core.AddWebResourceRequestedFilter($"https://{StageHost}/*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += OnStageResource;
+            core.FrameNavigationStarting += (_, a) =>
             {
-                // the stage a desk is arranged on, and the widgets in it: nowhere else
-                core.AddWebResourceRequestedFilter($"https://{StageHost}/*", CoreWebView2WebResourceContext.All);
-                core.WebResourceRequested += OnStageResource;
-                core.FrameNavigationStarting += (_, a) =>
-                {
-                    if (!a.Uri.StartsWith($"https://{StageHost}/", StringComparison.OrdinalIgnoreCase) && !a.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
-                };
-            }
+                if (!a.Uri.StartsWith($"https://{StageHost}/", StringComparison.OrdinalIgnoreCase) && !a.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
+            };
             watch = new PageWatch(Hand ? "Handshop" : "Workshop", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
             watch.Attach(core);
+            await UiAccent.AttachAsync(core);
+            if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html{(Hand ? "?hand=1" : "")}");
         }
         catch (Exception ex) { Log.Error("Workshop failed to load", ex); }
@@ -199,7 +200,12 @@ sealed class WorkshopWindow : Form
         switch (method)
         {
             case "ws.state": return State();
-            case "ws.new": return Opened(await NewDraftAsync(Req(p, "request")));
+            case "ws.new": return Opened(Str(p, "kind") == Draft.ThemeKind ? NewThemeDraft(NameFrom(Req(p, "request"))) : await NewDraftAsync(Req(p, "request")));
+
+            // a theme made from scratch (WorkshopWindow.Theme.cs)
+            case "ws.newTheme": return Opened(NewThemeDraft(Str(p, "name") ?? ""));
+            case "ws.themeEdit": EditTheme(Req(p, "key"), p.TryGetProperty("value", out var tv) ? tv : default); return null;
+            case "ws.themeBack": ThemeBack(); return null;
 
             // by hand: a widget written in the code editor (the preview and property panel as above)
             case "ws.newHand": return Opened(NewHandDraft(Str(p, "name")));
@@ -247,6 +253,7 @@ sealed class WorkshopWindow : Form
             case "ws.open": OpenDraft(Req(p, "id")); return null;
             case "ws.closeDraft": CloseDraft(); return null;
             case "ws.rename":
+                if (Current.IsTheme) { EditTheme("name", JsonSerializer.SerializeToElement(Req(p, "name"))); return null; }
                 Current.Name = Req(p, "name").Trim() is { Length: > 0 } n ? (n.Length > 40 ? n[..40] : n) : Current.Name;
                 Current.Save();
                 Push();
@@ -274,10 +281,10 @@ sealed class WorkshopWindow : Form
             {
                 var d = Current;
                 string text = Str(p, "kind") == "fix" && LastProblems.Count > 0
-                    ? Prompts.ForCopy(Prompts.Fix(LastProblems, d.TextFilesNow(), Prompts.Answer.WholeFiles, Strings.Lang))
-                    : On(p, "pointed") && lastPointed != null
+                    ? Prompts.ForCopy(Prompts.Fix(LastProblems, d.TextFilesNow(), Prompts.Answer.WholeFiles, Strings.Lang, d.IsTheme), d.IsTheme)
+                    : On(p, "pointed") && lastPointed != null && !d.IsTheme
                     ? Prompts.ForCopy(Prompts.PointAt(Req(p, "request"), lastPointed, d.TextFilesNow(), Prompts.Answer.WholeFiles, Strings.Lang))
-                    : Prompts.ForCopy(Prompts.Request(Req(p, "request"), d.TextFilesNow(), Fresh(d), Prompts.Answer.WholeFiles, Strings.Lang));
+                    : Prompts.ForCopy(Prompts.Request(Req(p, "request"), d.TextFilesNow(), Fresh(d), Prompts.Answer.WholeFiles, Strings.Lang, d.IsTheme), d.IsTheme);
                 if (Str(p, "kind") != "fix") d.AddChat(new ChatMessage { Role = "user", Text = Req(p, "request") });
                 Clipboard.SetText(text);
                 Push();
@@ -315,9 +322,9 @@ sealed class WorkshopWindow : Form
             case "ws.compareEnd": EndCompare(); return null;
 
             // done
-            case "ws.install": CommitHand(); return Install(On(p, "confirmed"));
+            case "ws.install": CommitHand(); return Current.IsTheme ? InstallTheme(On(p, "confirmed"), On(p, "use")) : Install(On(p, "confirmed"));
             case "ws.marketCheck": return MarketCheck(Str(p, "github"));
-            case "ws.export": return Export(Str(p, "github"));
+            case "ws.export": CommitHand(); return Current.IsTheme ? ExportThemeDraft(Str(p, "github")) : Export(Str(p, "github"));
             case "ws.report": App.ReportAiContent(); return null;
             case "ws.contributing":
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(app.Market.ContributingUri.ToString()) { UseShellExecute = true });
@@ -355,6 +362,7 @@ sealed class WorkshopWindow : Form
         asking?.Cancel();
         CommitHand();
         ClosePreviews();
+        themeCompare = null;
         draft = null;
         pickOn = false;
         pickSelector = null;
@@ -412,7 +420,7 @@ sealed class WorkshopWindow : Form
     public void Edit(WidgetManifest m)
     {
         bool own = app.Config.Data.OwnWidgets.Contains(m.Id, StringComparer.OrdinalIgnoreCase);
-        if (Draft.All().FirstOrDefault(d => d.WidgetId.Equals(m.Id, StringComparison.OrdinalIgnoreCase)) is { } mine) { OpenDraft(mine.Id); return; }
+        if (Draft.All().FirstOrDefault(d => !d.IsTheme && d.WidgetId.Equals(m.Id, StringComparison.OrdinalIgnoreCase)) is { } mine) { OpenDraft(mine.Id); return; }
         Draft d;
         if (own && !m.Builtin)
         {
@@ -432,6 +440,7 @@ sealed class WorkshopWindow : Form
 
     List<string> DeclaredPermissions(Draft d)
     {
+        if (d.IsTheme) return new();
         try { return Catalog.Load(d.WidgetDir, builtin: false).Permissions.Where(Permissions.IsKnown).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); }
         catch (InvalidDataException) { return new(); }
     }
@@ -505,6 +514,7 @@ sealed class WorkshopWindow : Form
     async Task ReloadAsync()
     {
         if (draft == null) { ClosePreviews(); return; }
+        if (draft.IsTheme) { checks++; ClosePreviews(); ReloadTheme(); return; }
         checks++; // a check of the page before this one doesn't count
         EndCompare();
         preview?.Close();
@@ -553,6 +563,7 @@ sealed class WorkshopWindow : Form
     void Compare(int a, int b)
     {
         var d = Current;
+        if (d.IsTheme) { CompareTheme(a, b); return; }
         preview?.Close();
         preview = null;
         compareA?.Close(); compareB?.Close();
@@ -567,6 +578,13 @@ sealed class WorkshopWindow : Form
 
     void EndCompare()
     {
+        if (themeCompare != null)
+        {
+            themeCompare = null;
+            Push();
+            Post("compare", null);
+            return;
+        }
         if (compareA == null && compareB == null) return;
         compareA?.Close(); compareB?.Close();
         compareA = compareB = null;
@@ -593,6 +611,7 @@ sealed class WorkshopWindow : Form
             problems.AddRange(failed);
         }
         if (files.Count == 0) throw new BridgeException(problems.FirstOrDefault() ?? Strings.NothingInReply);
+        Keep(d, files, problems);
         var written = d.Write(files, "paste", parsed.Prose.Length > 0 ? parsed.Prose : null);
         d.AddChat(new ChatMessage { Role = "ai", Text = parsed.Prose.Length > 0 ? parsed.Prose : string.Join("、", written), Version = d.Current });
         Push();
@@ -601,6 +620,13 @@ sealed class WorkshopWindow : Form
         if (problems.Count > 0) d.AddChat(new ChatMessage { Role = "note", Text = string.Join("\n", problems) });
         Push();
         return new { written, problems };
+    }
+
+    /// What an answer brought that this draft may not hold (a page or a script for a theme) is left out.
+    static void Keep(Draft d, Dictionary<string, string> files, List<string> problems)
+    {
+        foreach (var f in files.Keys.Where(f => !d.Holds(f)).ToList()) files.Remove(f);
+        if (files.Count == 0) throw new BridgeException(problems.FirstOrDefault() ?? Strings.NothingInReply);
     }
 
     /// While the AI answers, the versions stay as they are: its answer goes on top of the one it started from.
@@ -628,9 +654,9 @@ sealed class WorkshopWindow : Form
         d.AddChat(new ChatMessage { Role = "user", Text = request });
         Push();
         bool fresh = Fresh(d);
-        string prompt = fix && LastProblems.Count > 0 ? Prompts.Fix(LastProblems, d.TextFilesNow(), Prompts.Answer.WholeFiles, Strings.Lang)
+        string prompt = fix && LastProblems.Count > 0 ? Prompts.Fix(LastProblems, d.TextFilesNow(), Prompts.Answer.WholeFiles, Strings.Lang, d.IsTheme)
             : pointed != null ? Prompts.PointAt(request, pointed, d.TextFilesNow(), Prompts.Answer.Edits, Strings.Lang)
-            : Prompts.Request(request, d.TextFilesNow(), fresh, fresh ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang);
+            : Prompts.Request(request, d.TextFilesNow(), fresh, fresh ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang, d.IsTheme);
         if (picture != null && app.AiCanSee() && ai.Screenshots) prompt += "\n\nA picture of that part of the widget is attached.";
         bool wholeFiles = fresh;
         int total = 0;
@@ -642,7 +668,7 @@ sealed class WorkshopWindow : Form
                 Push();
             }
             Post("thinking", new { attempt });
-            var messages = new List<AiMessage> { new("system", Prompts.Basics()), new("user", prompt, attempt == 0 ? picture : null) };
+            var messages = new List<AiMessage> { new("system", Prompts.Basics(d.IsTheme)), new("user", prompt, attempt == 0 ? picture : null) };
             AiAnswer answer;
             try { answer = await AiClient.ChatAsync(url, model, key, messages, piece => app.Post(() => Post("stream", piece)), ct); }
             catch (OperationCanceledException) { d.AddChat(new ChatMessage { Role = "note", Text = Strings.WsStopped }); Push(); return new { stopped = true }; }
@@ -657,6 +683,7 @@ sealed class WorkshopWindow : Form
                 foreach (var (k, v) in edited) files[k] = v;
                 failed = f;
             }
+            foreach (var f in files.Keys.Where(f => !d.Holds(f)).ToList()) files.Remove(f);
             if (files.Count == 0 || failed.Count > 0)
             {
                 // an edit that didn't fit: once more with what went wrong, then whole files
@@ -664,7 +691,7 @@ sealed class WorkshopWindow : Form
                 LastProblems = files.Count == 0 && failed.Count == 0 ? new() { Strings.NothingInReply } : failed;
                 if (attempt == MaxFixes) break;
                 wholeFiles = wholeFiles || attempt >= 1;
-                prompt = Prompts.Fix(LastProblems, d.TextFilesNow(), wholeFiles ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang);
+                prompt = Prompts.Fix(LastProblems, d.TextFilesNow(), wholeFiles ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang, d.IsTheme);
                 continue;
             }
             var written = d.Write(files, attempt == 0 ? "ai" : "fix", parsed.Prose.Length > 0 ? parsed.Prose : request);
@@ -675,7 +702,7 @@ sealed class WorkshopWindow : Form
             if (d != draft) return null;
             if (LastProblems.Count == 0) break;
             if (attempt == MaxFixes) break;
-            prompt = Prompts.Fix(LastProblems, d.TextFilesNow(), wholeFiles ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang);
+            prompt = Prompts.Fix(LastProblems, d.TextFilesNow(), wholeFiles ? Prompts.Answer.WholeFiles : Prompts.Answer.Edits, Strings.Lang, d.IsTheme);
         }
         if (LastProblems.Count > 0) d.AddChat(new ChatMessage { Role = "note", Text = Strings.WsStillWrong + "\n" + string.Join("\n", LastProblems) });
         Push();
@@ -703,7 +730,8 @@ sealed class WorkshopWindow : Form
         if (selector != null) pickSelector = selector;
         if (preview == null) return;
         if (!on) { await preview.ExecuteAsync("window.__fwPick && window.__fwPick.stop()"); return; }
-        var script = File.ReadAllText(Path.Combine(Paths.WorkshopUiDir, "pick.js"));
+        var script = File.ReadAllText(Path.Combine(Paths.WorkshopUiDir, "pick.js"))
+            .Replace(UiAccent.Default, UiAccent.Now.Accent).Replace("125,226,196", UiAccent.Now.Rgb.Replace(' ', ','));
         await preview.ExecuteAsync(script.Replace("__TOKEN__", preview.Preview!.PickToken));
         // picked again after a change: the same element, its new values
         if (selector != null) await preview.ExecuteAsync($"window.__fwPick.select({JsonSerializer.Serialize(selector)})");
@@ -836,6 +864,11 @@ sealed class WorkshopWindow : Form
     {
         var d = Current;
         string? id = github is { Length: > 0 } ? github.Trim().ToLowerInvariant() + "." + d.WidgetId[(d.WidgetId.IndexOf('.') + 1)..] : null;
+        if (d.IsTheme)
+        {
+            var t = ThemeRules.Market(d.WidgetDir, id ?? "github-name." + d.WidgetId[(d.WidgetId.IndexOf('.') + 1)..]);
+            return new { id, refused = t.Refused, asked = t.Asked };
+        }
         var r = MarketRules.Check(d.WidgetDir, id ?? "github-name." + d.WidgetId[(d.WidgetId.IndexOf('.') + 1)..]);
         return new { id, refused = r.Refused, asked = r.Asked };
     }
@@ -898,6 +931,7 @@ sealed class WorkshopWindow : Form
         try { rel = d.WriteLive(path, text); }
         catch (Draft.DraftException ex) { throw new BridgeException(ex.Message); }
         handDirty.Add(rel);
+        if (d.IsTheme) { ReloadTheme(); return; }
         if (rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) || preview == null || compareA != null) { Push(); _ = ReloadAsync(); return; }
         pageErrors.Clear();
         Post("preview", new { ok = true });
@@ -919,7 +953,7 @@ sealed class WorkshopWindow : Form
     {
         var d = Current;
         CommitHand();
-        var rel = Draft.SafePath(path) ?? throw new BridgeException(Strings.WsBadFile);
+        var rel = Draft.SafePath(path) is { } ok && d.Holds(ok) ? ok : throw new BridgeException(d.IsTheme ? Strings.WsBadThemeFile : Strings.WsBadFile);
         if (File.Exists(Path.Combine(d.WidgetDir, rel))) throw new BridgeException(Strings.WsFileThere);
         try { d.Write(new Dictionary<string, string> { [rel] = "" }, "hand", "＋ " + rel); }
         catch (Draft.DraftException ex) { throw new BridgeException(ex.Message); }
@@ -932,8 +966,9 @@ sealed class WorkshopWindow : Form
         var d = Current;
         CommitHand();
         var rel = Draft.SafePath(path) ?? throw new BridgeException(Strings.WsBadFile);
+        if (d.IsTheme && rel.ToLowerInvariant() is "theme.json" or "theme.css") throw new BridgeException(Strings.WsCantRemoveTheme);
         string entry = "index.html";
-        try { entry = Catalog.Load(d.WidgetDir, false).Entry; } catch (InvalidDataException) { }
+        if (!d.IsTheme) try { entry = Catalog.Load(d.WidgetDir, false).Entry; } catch (InvalidDataException) { }
         if (rel.Equals("widget.json", StringComparison.OrdinalIgnoreCase) || rel.Equals(entry, StringComparison.OrdinalIgnoreCase)) throw new BridgeException(Strings.WsCantRemove);
         if (!File.Exists(Path.Combine(d.WidgetDir, rel))) return;
         d.Write(new Dictionary<string, string>(), "hand", "－ " + rel, remove: new[] { rel });
@@ -946,6 +981,7 @@ sealed class WorkshopWindow : Form
     void EditManifest(JsonElement p)
     {
         var d = Current;
+        if (d.IsTheme) throw new BridgeException(Strings.NoDraft);
         NotWhileAnswering();
         CommitHand();
         var path = Path.Combine(d.WidgetDir, "widget.json");
@@ -1026,11 +1062,12 @@ sealed class WorkshopWindow : Form
     string? StageFile(string rel)
     {
         if (rel is "" or "stage.html") return Path.Combine(Paths.WorkshopUiDir, "stage.html");
-        if (rel is "stage.js" or "stage.css") return Path.Combine(Paths.WorkshopUiDir, rel);
+        if (rel is "stage.js" or "stage.css" or "themestage.html" or "themestage.js" or "themestage.css" or "sample.js") return Path.Combine(Paths.WorkshopUiDir, rel);
         if (rel == "host/widget-host.js") return Path.Combine(Paths.SiteDir, "widget-host.js");
         string root, rest;
         var parts = rel.Split('/', 3);
         if (parts[0] == "sdk" && parts.Length > 1) { root = Paths.SdkDir; rest = rel["sdk/".Length..]; }
+        else if (parts[0] == "draft" && rel.Split('/', 4) is { Length: 4 } q && DraftThemeRoot(q[1], q[2]) is { } theme) { root = theme; rest = q[3]; }
         else if (parts[0] == "widgets" && parts.Length == 3 && app.Catalog.Find(parts[1]) is { } m) { root = m.Dir; rest = parts[2]; }
         else if (parts[0] == "themes" && parts.Length == 3 && Themes.Find(parts[1]) is { Builtin: false } t) { root = t.Dir; rest = parts[2]; }
         else return null;
@@ -1050,9 +1087,10 @@ sealed class WorkshopWindow : Form
         if (draft is { } d)
         {
             WidgetManifest? m = null;
-            try { m = Catalog.Load(d.WidgetDir, false); } catch (InvalidDataException) { }
+            if (!d.IsTheme) try { m = Catalog.Load(d.WidgetDir, false); } catch (InvalidDataException) { }
             cur = new
             {
+                kind = d.Kind, theme = d.IsTheme ? ThemeState(d) : null,
                 id = d.Id, name = d.Name, widgetId = d.WidgetId, from = d.From,
                 // what widget.json says, for the workshop by hand's 組件 panel
                 widget = m == null ? null : new
@@ -1068,7 +1106,7 @@ sealed class WorkshopWindow : Form
                 current = d.Current, canUndo = d.CanUndo, canRedo = d.CanRedo,
                 chat = d.Chat().Select(c => new { role = c.Role, text = c.Text, time = c.Time.ToUnixTimeMilliseconds(), version = c.Version, tokens = c.Tokens }),
                 files = d.TextFilesNow().Keys.OrderBy(k => k),
-                permissions = DeclaredPermissions(d), grants = d.Grants, installed = d.Installed,
+                permissions = DeclaredPermissions(d), grants = d.Grants, installed = d.IsTheme ? Themes.Find(d.WidgetId) != null : d.Installed,
                 size = m != null ? new { width = m.Size.Width, height = m.Size.Height } : null,
                 bytes = d.FolderBytes(),
             };
@@ -1077,7 +1115,7 @@ sealed class WorkshopWindow : Form
         {
             lang = Strings.Lang,
             hand = Hand,
-            drafts = Draft.All().Select(x => new { id = x.Id, name = x.Name, updated = x.Updated.ToUnixTimeMilliseconds(), installed = x.Installed }),
+            drafts = Draft.All().Select(x => new { id = x.Id, name = x.Name, updated = x.Updated.ToUnixTimeMilliseconds(), installed = x.IsTheme ? Themes.Find(x.WidgetId) != null : x.Installed, kind = x.Kind }),
             draft = cur,
             ai = new
             {
@@ -1090,7 +1128,7 @@ sealed class WorkshopWindow : Form
             theme = previewTheme ?? app.Config.Data.ThemeId,
             problems = LastProblems,
             pending = draft != null ? Pending(draft) : new List<string>(),
-            compare = compareA != null,
+            compare = compareA != null || themeCompare != null,
         };
     }
 
