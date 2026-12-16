@@ -32,6 +32,19 @@ Desktop widgets for Windows — [English below](#english).
 - `sdk/` 和 `templates/` 以 [MIT](sdk/LICENSE) 授權：自己寫的組件可以用任何授權，包括不開源。
 - **名字和 logo**：「FullWidget」這個名字和 logo 不在上面的授權範圍內。修改過的版本請改用別的名字和圖標，不要讓人以為是官方版本。
 
+## Code signing policy（程式簽章政策）
+
+GitHub 上發佈的 `FullWidget.exe` 和 `FullWidget.dll` 由 SignPath 簽章（正在申請，通過前發佈的版本沒有簽章）：
+
+- 免費簽章服務由 [SignPath.io](https://about.signpath.io/) 提供，證書由 [SignPath Foundation](https://signpath.org/) 提供。
+- 只簽由這個儲存庫的原始碼、經 GitHub Actions 建置出來的檔案；每次發佈都要由核准者手動批准。
+- 成員和角色：
+  - 提交與審核（Committers and reviewers）：[hmgvibe](https://github.com/hmgvibe)
+  - 核准（Approvers）：[hmgvibe](https://github.com/hmgvibe)
+- 隱私：見下面的[隱私](#隱私)一節。
+
+Microsoft Store 版由 Microsoft Store 簽章。
+
 ## 隱私
 
 除非你自己要求，或是你放上桌面的組件需要，FullWidget 不會把任何資料傳到網路上。沒有統計、沒有追蹤、沒有帳號。會連網的只有：
@@ -77,6 +90,16 @@ The installer and the `full` zip need nothing else; the smaller zip also needs t
 **Removing it:** uninstall the Store version under Windows Settings → Apps; its widgets and settings go with it. Installed with the installer, uninstall it under Windows Settings → Apps; your widgets and settings stay. From a zip: quit FullWidget, run `FullWidget.exe --cleanup` from a command prompt (takes it out of startup and the .fwz file type), then delete the app folder. Data is in `%AppData%\FullWidget` and `%LocalAppData%\FullWidget`.
 
 **License:** FullWidget is licensed under the [GNU GPL 3.0](LICENSE): use, change and share it freely, but modified versions you distribute must also be GPL 3.0 with their source. `sdk/` and `templates/` are [MIT](sdk/LICENSE), so your own widgets can use any license, closed ones included. The name "FullWidget" and its logo are not covered by these licenses: please give modified versions another name and icon.
+
+### Code signing policy
+
+The `FullWidget.exe` and `FullWidget.dll` released on GitHub are signed with SignPath (applied for; releases before that are unsigned). Free code signing is provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Only files built from this repository by GitHub Actions are signed, and every release is approved by hand.
+
+- Committers and reviewers: [hmgvibe](https://github.com/hmgvibe)
+- Approvers: [hmgvibe](https://github.com/hmgvibe)
+- Privacy: see [Privacy](#privacy) below.
+
+The Microsoft Store version is signed by the Microsoft Store.
 
 ### Privacy
 
