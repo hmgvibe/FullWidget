@@ -104,7 +104,7 @@ jobs:
           - ``FullWidget-*-win-x64.zip``：需要 [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) / needs the .NET 9 Desktop Runtime
           - ``FullWidget-*-win-x64-full.zip``：不用另外安裝 / runs without installing anything
 
-          [Privacy](https://github.com/${{ github.repository }}#privacy)
+          [Code signing policy](https://github.com/${{ github.repository }}#code-signing-policy) · [Privacy](https://github.com/${{ github.repository }}#privacy)
           "@
           # a preview (v2.0.0-preview.1) is a pre-release: only previews and the copies that asked for them look at it
           $extra = @()
