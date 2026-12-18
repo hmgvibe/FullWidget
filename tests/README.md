@@ -34,6 +34,7 @@ node tests/e2e/ui-accent.mjs         # 主題色：控制中心、兩個工坊�
 node tests/e2e/startup.mjs           # 自動切換開著、讀真的網路照樣啟動；啟動失敗時按「確定」後程式真的結束
 node tests/e2e/lunar.mjs             # 農曆（sdk/lunar.js）：和香港天文台的日期比對、1901–2100 每一天；倒數日和月曆的 2027 春節；日期欄的年份
 node tests/e2e/calculator.mjs        # 計算機：輸入法打的全形符號、不認得的字元、焦點不在輸入框時打字
+node tests/e2e/recyclebin.mjs        # 回收站：只查本機固定磁碟、第一次讀取寫進記錄、同時查詢都有回應（issue #7）
 ```
 
 - e2e 要 Node 22 以上。跑的時候組件會出現在桌面上，跑完自己關掉。
