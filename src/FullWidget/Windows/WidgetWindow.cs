@@ -1006,6 +1006,7 @@ sealed class WidgetWindow : NativeWindow
     /// Serves the widget's own files plus the SDK under /__fw/, from disk, on the widget's origin.
     void OnResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
+        using var doing = Watchdog.Doing($"{Manifest.Id} loads {e.Request.Uri}");
         var env = app.Env!;
         try
         {
@@ -1267,7 +1268,9 @@ sealed class WidgetWindow : NativeWindow
         {
             // files dropped on the page come along as objects carrying their paths
             var files = e.AdditionalObjects?.OfType<CoreWebView2File>().Select(f => f.Path).ToList();
-            var result = await app.Bridge.HandleAsync(this, mEl.GetString()!, p, files);
+            Task<object?> call;
+            using (Watchdog.Doing($"{Manifest.Id} calls {mEl.GetString()}")) call = app.Bridge.HandleAsync(this, mEl.GetString()!, p, files);
+            var result = await call;
             if (hasId) Reply(new { id, r = result });
         }
         catch (Exception ex)

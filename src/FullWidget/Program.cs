@@ -15,6 +15,7 @@ static class Program
     ///   --wait-pid=N      wait for process N to exit first (used when restarting)
     ///   --apply-update=DIR   (the new version, unpacked) replace the copy in DIR with this one, then start it
     ///   --cleanup         remove autostart and the .fwz file type, then quit (before deleting the app)
+    ///   --dump=PID --dump-file=FILE   write a dump of process PID (the UI watchdog asks for one, Shell/Watchdog.cs)
     ///   FILE.fwz          install a widget package
     ///   FILE.fwtheme      install a theme
     ///   FILE.fwdesk       import a desk
@@ -23,8 +24,8 @@ static class Program
     {
         string? dataDir = null, command = null;
         bool cleanup = false;
-        int? waitPid = null;
-        string? applyTo = null;
+        int? waitPid = null, dumpPid = null;
+        string? applyTo = null, dumpFile = null;
         foreach (var arg in args)
         {
             // A desk, e.g. from double-clicking a .fwdesk file.
@@ -55,8 +56,12 @@ static class Program
                 case "cleanup": cleanup = true; break;
                 case "apply-update": applyTo = value.Trim('"'); break;
                 case "wait-pid": waitPid = int.TryParse(value, out var p) ? p : null; break;
+                case "dump": dumpPid = int.TryParse(value, out var d) ? d : null; break;
+                case "dump-file": dumpFile = value.Trim('"'); break;
             }
         }
+
+        if (dumpPid is int dp && dumpFile != null) return Watchdog.WriteDump(dp, dumpFile);
 
         if (waitPid is int pid)
         {
@@ -88,13 +93,15 @@ static class Program
 
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); // must precede any control
-        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        var ui = new UiContext(); // WinForms' own, which also tells the UI watchdog what runs
+        SynchronizationContext.SetSynchronizationContext(ui);
         Application.ThreadException += (_, e) => Log.Error("Unhandled UI exception", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
 
         Log.Info($"Starting FullWidget {App.Version} (pid {Environment.ProcessId}), data: {Paths.DataDir}");
         if (Paths.MovedFromOldName) Log.Info("Moved the data folders over from DeskWidgets");
         using var app = new App(key, dataDir, command);
+        Watchdog.Start(ui);
         Application.Run(app);
         return 0;
     }

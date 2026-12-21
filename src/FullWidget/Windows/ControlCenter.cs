@@ -290,7 +290,9 @@ sealed class ControlCenter : Form
         }
         try
         {
-            var result = await bridge.HandleAsync(method, p);
+            Task<object?> call;
+            using (Watchdog.Doing($"the control center calls {method}")) call = bridge.HandleAsync(method, p);
+            var result = await call;
             if (hasId) Reply(new { id, r = result });
         }
         catch (Exception ex)

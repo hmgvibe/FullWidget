@@ -1582,6 +1582,11 @@ sealed partial class App : ApplicationContext
                     break;
                 }
                 case "edit": SetEditMode(Arg(1) == "on"); break;
+#if DEBUG
+                case "test-hang": // for testing the UI watchdog: "test-hang 8" keeps the UI thread busy for 8 s
+                    using (Watchdog.Doing("test-hang")) Thread.Sleep(TimeSpan.FromSeconds(double.Parse(Arg(1), System.Globalization.CultureInfo.InvariantCulture)));
+                    break;
+#endif
                 case "identify": Target().Identify(); break;
                 case "autostart": AutoStart.Enabled = Arg(1) == "on"; Config.SaveSoon(); break; // for testing (the Store copy switches its startup task)
                 case "dump-state": // for UI development: the control center's state as JSON
@@ -1682,6 +1687,7 @@ sealed partial class App : ApplicationContext
     {
         if (exiting) return;
         exiting = true;
+        Watchdog.Stop(); // closing every window keeps the UI thread busy, as it should
         Log.Info("Exiting");
         // A watchdog: the process ends once the message loop does, a moment from now. If the quit
         // gets lost (a loop of someone else's swallowing it), nothing would end it and the next
