@@ -279,17 +279,61 @@ sealed class WidgetBridge(App app)
         throw new BridgeException($"permission denied: add \"network:{u.Host}\" to permissions in widget.json");
     }
 
+    // 60 s: long enough that widgets starting together (or one reopened) share an answer, short
+    // enough that a refresh the user asks for still sees fresh data. At most 64 answers of 1 MB.
+    static readonly FetchShare Shared = new(TimeSpan.FromSeconds(60), 64, 1_000_000);
+
+    /// Where a request really goes to the network; tests put their own here.
+    internal static Func<HttpRequestMessage, Task<HttpResponseMessage>> Send = req => Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+    // for tests/e2e/fetch-cache.mjs: log each real request, and (to compare) turn sharing off
+    static readonly bool LogFetches = Environment.GetEnvironmentVariable("FULLWIDGET_LOG_FETCH") == "1";
+    static readonly bool NoShare = Environment.GetEnvironmentVariable("FULLWIDGET_NO_FETCH_SHARE") == "1";
+
     /// widget.fetch for a widget: only to the hosts it declared and the user allowed. Also for a
     /// widget that runs without a window of its own, on the screen a desk is arranged on
     /// (Windows/WorkshopWindow.cs), with the permissions the installed widget has.
     public static async Task<object> FetchAsync(WidgetManifest m, List<string> allowed, JsonElement p)
     {
-        Uri uri = CheckUrl(m, allowed, Req(p, "url"));
+        Uri uri = CheckUrl(m, allowed, Req(p, "url")); // always first: sharing never skips it
         string method = (Str(p, "method") ?? "GET").ToUpperInvariant();
         string? body = Str(p, "body");
         bool base64 = Str(p, "as") == "base64";
         var headers = p.TryGetProperty("headers", out var h) && h.ValueKind == JsonValueKind.Object ? h : default;
 
+        Task<FetchResult> Load() => SendAsync(m, allowed, uri, method, body, base64, headers);
+        // only a plain GET is shared: anything else may change something on the other side
+        if (NoShare || method != "GET" || !string.IsNullOrEmpty(body)) return ToWire(await Load());
+
+        // a redirect may lead to a host this widget is not allowed: every hop is checked again
+        bool Allows(FetchResult r)
+        {
+            try { foreach (var hop in r.Hops) CheckUrl(m, allowed, hop); return true; }
+            catch (BridgeException) { return false; }
+        }
+        return ToWire(await Shared.GetAsync(ShareKey(uri, base64, headers), Load, Allows));
+    }
+
+    /// Everything that can change the answer: the url, how the body is returned and the headers.
+    static string ShareKey(Uri uri, bool base64, JsonElement headers)
+    {
+        var sb = new StringBuilder().Append("GET ").Append(uri.AbsoluteUri).Append(base64 ? " base64" : " text");
+        if (headers.ValueKind == JsonValueKind.Object)
+            foreach (var kv in headers.EnumerateObject()
+                .Select(x => (Name: x.Name.ToLowerInvariant(), Value: x.Value.ValueKind == JsonValueKind.String ? x.Value.GetString() ?? "" : x.Value.ToString()))
+                .OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.Value, StringComparer.Ordinal))
+                sb.Append('\n').Append(kv.Name).Append(':').Append(kv.Value);
+        return sb.ToString();
+    }
+
+    static object ToWire(FetchResult r) => new
+    {
+        url = r.Url, status = r.Status, statusText = r.StatusText, ok = r.Ok,
+        headers = r.Headers, body = r.Body, encoding = r.Encoding,
+    };
+
+    static async Task<FetchResult> SendAsync(WidgetManifest m, List<string> allowed, Uri uri, string method, string? body, bool base64, JsonElement headers)
+    {
+        var hops = new List<string> { uri.ToString() };
         for (int hop = 0; hop < 6; hop++)
         {
             using var req = new HttpRequestMessage(new HttpMethod(method), uri);
@@ -307,11 +351,13 @@ sealed class WidgetBridge(App app)
                 req.Content.Headers.TryAddWithoutValidation("Content-Type", contentType ?? "text/plain; charset=utf-8");
             }
 
-            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+            if (LogFetches) Log.Info($"fetch: {method} {uri}");
+            using var resp = await Send(req);
             int status = (int)resp.StatusCode;
             if (status is >= 300 and < 400 && resp.Headers.Location is { } loc)
             {
                 uri = CheckUrl(m, allowed, new Uri(uri, loc).ToString());
+                hops.Add(uri.ToString());
                 if (status == 303 || (status is 301 or 302 && method == "POST")) { method = "GET"; body = null; }
                 continue;
             }
@@ -321,16 +367,8 @@ sealed class WidgetBridge(App app)
                 .GroupBy(x => x.Key.ToLowerInvariant())
                 .ToDictionary(g => g.Key, g => string.Join(", ", g.SelectMany(x => x.Value)));
             string text = base64 ? Convert.ToBase64String(bytes) : Decode(bytes, resp.Content.Headers.ContentType?.CharSet);
-            return new
-            {
-                url = uri.ToString(),
-                status,
-                statusText = resp.ReasonPhrase ?? "",
-                ok = resp.IsSuccessStatusCode,
-                headers = outHeaders,
-                body = text,
-                encoding = base64 ? "base64" : "text",
-            };
+            return new FetchResult(uri.ToString(), status, resp.ReasonPhrase ?? "", resp.IsSuccessStatusCode,
+                outHeaders, text, base64 ? "base64" : "text", hops.ToArray());
         }
         throw new BridgeException("too many redirects");
     }
