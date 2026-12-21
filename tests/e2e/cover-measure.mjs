@@ -2,6 +2,8 @@
 //   node tests/e2e/cover-measure.mjs [rounds=3] [settleSec=15] [measureSec=60]
 // Conditions per round: a visible, b covered by a maximized ordinary window, c full-screen window
 // (the existing pause). Sums CPU time of FullWidget.exe and every descendant (by parent chain).
+// Whatever is open on this screen would cover desktop-layer widgets already (and since ST-13 they'd
+// stop drawing under it), so the widgets go on the top layer and the window in b is always on top.
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
@@ -44,7 +46,9 @@ public static class G { [DllImport("user32.dll")] public static extern IntPtr Ge
 "@
 $s = New-Object Text.StringBuilder 100; [void][G]::GetWindowText([G]::GetForegroundWindow(), $s, 100); $s.ToString()`]).toString().trim();
 
-const probe = async (host) => {
+// a paused page (c) doesn't answer, or closes its connection: that is its answer
+const probe = (host) => probeOnce(host).catch((e) => ({ noAnswer: String(e.message || e) }));
+const probeOnce = async (host) => {
   const page = await p.page(host, { timeout: 5000 });
   const run = page.eval(`new Promise((res) => { let raf = 0, tm = 0; const t0 = performance.now();
     let id = 0, on = true; const f = () => { raf++; if (on) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f);
@@ -57,7 +61,9 @@ const probe = async (host) => {
 
 await p.start();
 for (const w of WIDGETS) p.cmd("add " + w);
-await sleep(4000);
+await sleep(3000);
+for (const w of WIDGETS) p.cmd(`layer ${w} top`);
+await sleep(2000);
 const winsFile = path.join(p.dir, "windows.json");
 p.cmd(`dump-windows ${winsFile}`); await sleep(1500);
 const wins = JSON.parse(fs.readFileSync(winsFile, "utf8"));
@@ -75,7 +81,7 @@ try {
       stopCover();
       if (cond !== "a") {
         const mark = p.log().length;
-        cover = spawn("powershell", ["-NoProfile", "-STA", "-File", path.join(HERE, "cover-window.ps1"), cond === "b" ? "max" : "full"], { stdio: "ignore", windowsHide: true });
+        cover = spawn("powershell", ["-NoProfile", "-STA", "-File", path.join(HERE, "cover-window.ps1"), cond === "b" ? "maxtop" : "full"], { stdio: "ignore", windowsHide: true });
         await sleep(4000);
         console.log(`  [${round}${cond}] foreground: "${fgInfo()}"`, cond === "c" ? "| log: " + (p.log().slice(mark).match(/Full-screen app.*/)?.[0] ?? "no full-screen line") : "");
       } else await sleep(4000);
@@ -91,7 +97,7 @@ try {
   // probes last, so their own rAF/timers never touch the CPU rounds
   for (const cond of ["a", "b", "c"]) {
     stopCover();
-    if (cond !== "a") { cover = spawn("powershell", ["-NoProfile", "-STA", "-File", path.join(HERE, "cover-window.ps1"), cond === "b" ? "max" : "full"], { stdio: "ignore", windowsHide: true }); }
+    if (cond !== "a") { cover = spawn("powershell", ["-NoProfile", "-STA", "-File", path.join(HERE, "cover-window.ps1"), cond === "b" ? "maxtop" : "full"], { stdio: "ignore", windowsHide: true }); }
     await sleep(8000);
     console.log("PROBE", cond, JSON.stringify({ clock: await probe(widgetHost("fullwidget.clock")), flip: await probe(widgetHost("fullwidget.flipclock")) }));
   }

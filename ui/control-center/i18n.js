@@ -258,6 +258,8 @@ const PHRASES = [
   ["效能", "性能", "Performance"],
   ["全螢幕時暫停", "全屏时暂停", "Pause for full screen"],
   ["玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", "玩游戏、看全屏视频或演示时，那个屏幕上的组件会隐藏并停止更新。", "While a game, video or slideshow fills a screen, widgets there hide and stop updating."],
+  ["被其他視窗蓋住時暫停", "被其他窗口盖住时暂停", "Pause when covered"],
+  ["組件被其他程式的視窗完全蓋住時停止繪製，省下電腦資源；計時、聲音和提醒照常，視窗一移開就馬上回來。", "组件被其他程序的窗口完全盖住时停止绘制，节省电脑资源；计时、声音和提醒照常，窗口一移开就马上回来。", "While another app's window covers a widget entirely, it stops drawing to save power. Timers, sound and reminders keep going, and it's back as soon as the window moves away."],
   ["低資源模式", "低资源模式", "Low-resource mode"],
   ["關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", "关闭 GPU 加速并降低内存目标，约省 15 MB；复杂动画会改由处理器绘制。", "Turns off GPU acceleration and lowers memory use by about 15 MB; heavy animations are drawn by the processor."],
   ["開發者模式", "开发者模式", "Developer mode"],

@@ -168,6 +168,7 @@ function pageSettings() {
           { key: "gap", mark: S.snapGap != null && S.snapGap !== 12, reset: S.snapGap != null && S.snapGap !== 12 ? at("app", "snapGap") : "" })}`],
     ["perf", "效能", `
         ${row("全螢幕時暫停", "玩遊戲、看全螢幕影片或簡報時，那個螢幕上的組件會隱藏並停止更新。", control({ key: "pauseFullscreen", type: "toggle", label: "全螢幕時暫停" }, S.pauseFullscreen, "app"), { key: "pausefs" })}
+        ${row("被其他視窗蓋住時暫停", "組件被其他程式的視窗完全蓋住時停止繪製，省下電腦資源；計時、聲音和提醒照常，視窗一移開就馬上回來。", control({ key: "pauseCovered", type: "toggle", label: "被其他視窗蓋住時暫停" }, S.pauseCovered, "app"), { key: "pausecv" })}
         ${row("低資源模式", "關閉 GPU 加速並降低記憶體目標，約省 15 MB；複雜動畫會改由處理器繪製。", control({ key: "lowResource", type: "toggle", label: "低資源模式" }, S.lowResource, "app") , { key: "low" })}
         ${restart}`],
     ["keys", "快捷鍵", `

@@ -77,7 +77,8 @@ sealed partial class App : ApplicationContext
             foreach (var w in BottomUp(windows.Values)) w.SettleDesktopLayer();
         });
         wake = new Shell.Wake(OnWake);
-        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); showDesktop.Check(); wake.Tick(); WatchScreens(); };
+        Covers = new Shell.CoverWatch(() => windows.Values, () => Config.Data.PauseWhenCovered);
+        fullscreenWatch.Tick += (_, _) => { WatchFullscreen(); Covers.Check(); showDesktop.Check(); wake.Tick(); WatchScreens(); };
         fullscreenWatch.Start();
         _ = StartAsync(startupCommand);
     }
@@ -181,6 +182,16 @@ sealed partial class App : ApplicationContext
         Config.Data.PauseOnFullscreen = on;
         Config.SaveSoon();
         WatchFullscreen();
+    }
+
+    /// Widgets under another app's window stop drawing (Shell/CoverWatch.cs).
+    public Shell.CoverWatch? Covers { get; private set; }
+
+    public void SetPauseWhenCovered(bool on)
+    {
+        Config.Data.PauseWhenCovered = on;
+        Config.SaveSoon();
+        if (!on) Covers?.UncoverAll();
     }
 
     /// The gap widgets are lined up with (AppConfig.SnapGap), in DIP; null puts back the default.
@@ -422,6 +433,7 @@ sealed partial class App : ApplicationContext
         autoTimer.Stop();
         glanceWatch.Stop();
         showDesktop?.Dispose();
+        Covers?.Dispose();
         wake.Dispose();
         StopHotReload();
         foreach (var p in pendingPackages.Values) Packages.Cancel(p);

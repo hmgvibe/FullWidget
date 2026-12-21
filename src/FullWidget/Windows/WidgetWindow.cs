@@ -193,7 +193,7 @@ sealed class WidgetWindow : NativeWindow
             controller = c;
             c.DefaultBackgroundColor = Color.Transparent;
             UpdateWebBounds();
-            c.IsVisible = !hidden;
+            c.IsVisible = Drawing;
 
             var web = Web = c.CoreWebView2;
             bool dev = Developer;
@@ -757,6 +757,21 @@ sealed class WidgetWindow : NativeWindow
     /// Hidden for any reason: such widgets get no system updates.
     public bool IsHidden => hidden;
 
+    bool covered;
+
+    /// Another app's window covers the whole card (Shell/CoverWatch.cs): the page stops drawing
+    /// but keeps running (timers, sound, notifications), and the window stays where it is, so it
+    /// is there at once when uncovered. Called up (一瞥, the notes shortcut), it draws anyway.
+    public void SetCovered(bool on)
+    {
+        if (covered == on || closing) return;
+        covered = on;
+        ApplyVisibility();
+    }
+
+    /// Shown, and not covered unless called up: what the web view should draw.
+    bool Drawing => !hidden && !(covered && !peeking && !glancing);
+
     /// Its page is loaded and running, so it can answer the health check's ping (Shell/ChannelHealth.cs).
     public bool CanAnswer => pageReady && !closing && !hidden && Preview == null && Web != null;
 
@@ -776,7 +791,13 @@ sealed class WidgetWindow : NativeWindow
     {
         bool hide = HideNow;
         if (Handle == IntPtr.Zero) { hidden = hide; return; } // Create shows it or not
-        if (hidden == hide || closing) return;
+        if (closing) return;
+        if (hidden == hide)
+        {
+            // only whether it's covered may have changed
+            if (controller != null && Preview == null && controller.IsVisible != Drawing) controller.IsVisible = Drawing;
+            return;
+        }
         hidden = hide;
         if (hide)
         {
@@ -787,7 +808,7 @@ sealed class WidgetWindow : NativeWindow
         else
         {
             if (Web?.IsSuspended == true) Web.Resume();
-            if (controller != null) controller.IsVisible = true;
+            if (controller != null) controller.IsVisible = Drawing;
             ShowNoActivate();
         }
     }
@@ -866,6 +887,7 @@ sealed class WidgetWindow : NativeWindow
 
             case WM_MOVE:
                 controller?.NotifyParentWindowPositionChanged();
+                if (covered) app.Covers?.Forget(this); // it may have come out from under the window: draw, look again
                 break;
 
             case WM_ACTIVATE:

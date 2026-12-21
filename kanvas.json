@@ -125,7 +125,7 @@
     {
       "id": "ST-05",
       "title": "widget.fetch 共用快取",
-      "state": "review",
+      "state": "done",
       "group": "ST",
       "at": "2026-12-20T00:33:26Z",
       "by": "claude-code",
@@ -175,7 +175,7 @@
     {
       "id": "ST-07",
       "title": "量「被蓋住時暫停」值不值得",
-      "state": "review",
+      "state": "done",
       "group": "ST",
       "at": "2026-12-20T00:33:26Z",
       "by": "claude-code",
@@ -205,7 +205,7 @@
     {
       "id": "ST-08",
       "title": "一次拆完大檔案",
-      "state": "review",
+      "state": "done",
       "group": "ST",
       "deps": ["ST-02", "ST-03"],
       "at": "2026-12-20T00:33:26Z",
@@ -233,7 +233,7 @@
       "title": "發佈 2.2",
       "state": "todo",
       "group": "ST",
-      "deps": ["ST-01", "ST-02", "ST-03", "ST-04", "ST-05", "ST-06", "ST-07", "ST-08", "ST-10", "ST-11", "ST-12"],
+      "deps": ["ST-01", "ST-02", "ST-03", "ST-04", "ST-05", "ST-06", "ST-07", "ST-08", "ST-10", "ST-11", "ST-12", "ST-13"],
       "at": "2026-12-20T00:33:26Z",
       "by": "claude-code",
       "desc": "版本號、發佈文案、網站更新，打包發佈 2.2。"
@@ -484,11 +484,27 @@
     {
       "id": "ST-13",
       "title": "被最大化視窗完全蓋住時暫停組件",
-      "state": "proposed",
+      "state": "done",
       "group": "ST",
       "at": "2026-12-21T07:40:20Z",
       "by": "claude-code",
-      "desc": "ST-07 量到：7 個會動的組件被最大化視窗完全蓋住時，CPU 和看得到時一樣（約一個核心的 3.5–3.9%），全螢幕暫停只剩 0.4%。\n\n**做法**\n- 沿用現有每 1.5 秒的全螢幕檢查：組件的卡片被一個看得見、不透明、不是我們自己的視窗完全蓋住時，算作被蓋住。連續兩次（約 3 秒）才暫停，一露出來就馬上恢復。\n- 暫停時不隱藏視窗，只讓 WebView2 知道自己看不見（畫面更新停下來），避免露出時閃一下。\n- 番茄鐘、計時器、鬧鐘、白噪音這類一定要繼續跑的組件，只停畫面，計時照走。\n- 設定裡加一個開關，跟「全螢幕時暫停」放在一起，預設開。\n\n**完成的樣子**：用 tests/e2e/cover-measure.mjs 重量，被蓋住時降到接近全螢幕暫停的水準；露出時組件馬上顯示正確的時間和數值；番茄鐘被蓋住期間照常倒數、到時間照常提醒。"
+      "desc": "ST-07 量到：7 個會動的組件被最大化視窗完全蓋住時，CPU 和看得到時一樣（約一個核心的 3.5–3.9%），全螢幕暫停只剩 0.4%。\n\n**做法**\n- 沿用現有每 1.5 秒的全螢幕檢查：組件的卡片被一個看得見、不透明、不是我們自己的視窗完全蓋住時，算作被蓋住。連續兩次（約 3 秒）才暫停，一露出來就馬上恢復。\n- 暫停時不隱藏視窗，只讓 WebView2 知道自己看不見（畫面更新停下來），避免露出時閃一下。\n- 番茄鐘、計時器、鬧鐘、白噪音這類一定要繼續跑的組件，只停畫面，計時照走。\n- 設定裡加一個開關，跟「全螢幕時暫停」放在一起，預設開。\n\n**完成的樣子**：用 tests/e2e/cover-measure.mjs 重量，被蓋住時降到接近全螢幕暫停的水準；露出時組件馬上顯示正確的時間和數值；番茄鐘被蓋住期間照常倒數、到時間照常提醒。",
+      "notes": [
+        {
+          "at": "2026-12-21T08:03:59Z",
+          "by": "claude-code",
+          "text": "Plan: 我自己做。沿用每 1.5 秒的全螢幕檢查，判斷每個組件的卡片是否被上層一個看得見、不透明的視窗完全蓋住；連續兩次才暫停，一露出就恢復。暫停只讓 WebView2 知道看不見（不隱藏視窗）。設定加開關，預設開。做完用 cover-measure 重量。"
+        },
+        {
+          "at": "2026-12-21T08:48:34Z",
+          "by": "claude-code",
+          "text": "**Result**: covered widgets now drop to about the same level as the full-screen pause. Seven moving widgets, three rounds of 60 s each, as a share of one core:\n\n| Condition | Before (ST-07) | Now |\n|---|---|---|\n| Visible | 3.5% | 1.9% |\n| Fully covered by a maximized window | 3.9% | **0.65%** |\n| Full-screen pause | 0.4% | 0.54% |\n\n- While covered, the GPU process falls to 0. Page frame updates (rAF) go from about 140 per second to 0, and timers slow to about once a second without stopping.\n- The visible condition is lower than in ST-07 because less else was running on the machine this time. Compare within a column.\n\n**What changed**\n- New `Shell/CoverWatch.cs`. It runs with the existing check every 1.5 s. A widget counts as covered when one window above it takes in its whole card, and that window is visible, opaque and not ours. Invisible, minimized and see-through windows don't count, nor windows on other virtual desktops or the desktop itself. The corners of a non-maximized window are left out so a widget there isn't caught by mistake.\n- A widget is covered only after being seen covered on two checks in a row (about 3 s), so a window just passing over doesn't make it flicker.\n- **It comes back at once**: while widgets are covered, FullWidget listens for events from the covering window. When it is minimized, closed, moved, hidden or the foreground changes, the widgets draw again straight away, not at the next check. Measured: back within 700 ms of minimizing or closing.\n- Only drawing stops while covered. The window stays where it is, and timers, sound and notifications carry on (the pomodoro keeps counting down). Glance and the notes shortcut make a covered widget draw again.\n- A new switch in Settings, \"被其他視窗蓋住時暫停\" (pause when covered by another window), sits right under \"全螢幕時暫停\" (pause for full screen), with zh-CN and English text. It is on by default.\n- app.log records when widgets are covered, with the window's class name and program (never its title).\n\n**Verification**\n- Unit tests: 234 pass, including 7 new `CoverWatchTests`.\n- New e2e `tests/e2e/cover.mjs`, 13 checks, all pass. It confirms that widgets don't stop as soon as a window arrives but do stop after a few seconds, that the pomodoro keeps counting down, that minimizing, closing or turning the setting off brings them back within 700 ms, and that the setting is saved.\n- All 28 e2e tests pass.\n- `tests/e2e/cover-measure.mjs` remeasured the numbers above. To keep the windows you have open on screen out of the way, the widgets in both tests now sit on the top layer under an always-on-top cover window.\n\n**Finding along the way**: on this machine, the window you keep open on screen covers the desktop-layer widgets most of the time, so in everyday use they will mostly be paused, which is the point."
+        }
+      ],
+      "started": {
+        "at": "2026-12-21T08:03:59Z",
+        "by": "claude-code"
+      }
     }
   ]
 }

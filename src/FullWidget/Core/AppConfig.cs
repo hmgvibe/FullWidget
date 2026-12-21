@@ -26,6 +26,8 @@ sealed class AppConfig
     public bool HideAll { get; set; }
     /// While a full-screen app (game, video, slideshow) covers a monitor, its widgets hide and stop.
     public bool PauseOnFullscreen { get; set; } = true;
+    /// While another app's window covers a widget entirely, the widget stops drawing (it keeps running).
+    public bool PauseWhenCovered { get; set; } = true;
     /// The room left between widgets, and between a widget and the screen's edges, when they're
     /// lined up: dragged in arrange mode, arranged by hand in the workshop, or rearranged for
     /// another screen. In DIP; Gap is what's used.
