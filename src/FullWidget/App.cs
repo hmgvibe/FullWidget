@@ -170,6 +170,13 @@ sealed partial class App : ApplicationContext
         return rect.Contains(screen) ? screen : null;
     }
 
+    /// The user closed the first-start hint in the control center: it never comes back.
+    public void DismissFirstRunHint()
+    {
+        Config.Data.FirstRunHint = false;
+        Config.SaveSoon();
+    }
+
     public void SetPauseOnFullscreen(bool on)
     {
         Config.Data.PauseOnFullscreen = on;
@@ -266,8 +273,11 @@ sealed partial class App : ApplicationContext
             {
                 CreateDefaultLayout();
                 Config.Data.FirstRunDone = true;
+                Config.Data.FirstRunHint = true;
                 Config.SaveSoon();
                 tray.Balloon(Strings.FirstRun);
+                // the icon is usually hidden in the overflow on Windows 11: open the control center
+                Post(() => OpenControlCenter(page: "mine"));
             }
             // a preview's first start next to a stable FullWidget: ask whether to copy its settings
             if (OfferCopyFromStable) Post(() => OpenControlCenter(page: "settings"));

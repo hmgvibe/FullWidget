@@ -11,6 +11,9 @@ sealed class AppConfig
     /// What a file without the number is taken to be: 1.x always wrote it, as 1.
     public int Version { get; set; } = 1;
     public bool FirstRunDone { get; set; }
+    /// Set on the very first start only: the control center shows how to keep the tray icon on the
+    /// taskbar until the user closes that hint. A config from an earlier version doesn't have it.
+    public bool FirstRunHint { get; set; }
     /// "auto" follows Windows.
     public string Language { get; set; } = "auto";
     /// The colour of FullWidget's own windows (Windows/UiAccent.cs): null = its mint, "system" =

@@ -1656,7 +1656,10 @@ function render() {
   $("edit-switch").setAttribute("aria-checked", String(S.editMode));
   document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === ui.page));
 
-  morph($("main"), `<div data-key="page-${ui.page}" style="display:contents">${PAGES[ui.page]()}</div>`);
+  morph($("main"), `${S.firstRunHint ? `<div class="hint" data-key="first-run-hint" role="note">
+      <div class="hint-text"><b>${t("讓 FullWidget 留在工作列")}</b><span>${t("把時鐘旁 ^ 裡的 FullWidget 圖示拖到工作列，或在 Windows 設定 › 個人化 › 工作列 › 其他系統匣圖示 裡打開它")}</span></div>
+      <button class="btn small" data-action="hintDone">${t("知道了")}</button>
+    </div>` : ""}<div data-key="page-${ui.page}" style="display:contents">${PAGES[ui.page]()}</div>`);
   placeMarks();
   keyNavRefresh();
   if (modelPick) {
@@ -2239,6 +2242,7 @@ function onAction(a) {
       }).catch(() => {});
       break;
     case "backupRestore": api("backup.pick").then((r) => { if (r) openSheet("restore", r); }).catch(() => {}); break;
+    case "hintDone": S.firstRunHint = false; render(); api("app.hintDone").catch(() => {}); break;
     case "copyStable": api("preview.inspectStable").then((r) => { if (r) openSheet("restore", r); }).catch(() => {}); break;
     case "backupFolder": api("backup.folder"); break;
     case "updateCheck": api("app.updateCheck").catch(() => {}); break;
