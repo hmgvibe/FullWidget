@@ -209,7 +209,8 @@ await cc.eval(`(() => { const n = document.querySelector('[data-key="rule-${game
 await until("the name kept", async () => (await rules())[0].name === "打機");
 await click(`[data-key="rule-${gameId}"] .rule-tools .switch`);
 await until("off", async () => (await rules())[0].on === false);
-check(await cc.eval(`document.querySelector('[data-key="rule-${gameId}"]').classList.contains('off')`), "the card looks off");
+// (the name's save, sent a moment later, can come back after the switch's and show it on for an instant)
+check(await until("the card off", async () => await cc.eval(`document.querySelector('[data-key="rule-${gameId}"]').classList.contains('off')`), 3000).catch(() => false), "the card looks off");
 await click(`[data-key="rule-${gameId}"] .au-del`);
 check((await rules()).length === 2, "one click only asks");
 await click(`[data-key="rule-${gameId}"] .au-del`);
