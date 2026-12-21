@@ -231,7 +231,7 @@
     {
       "id": "ST-09",
       "title": "發佈 2.2",
-      "state": "doing",
+      "state": "review",
       "group": "ST",
       "deps": ["ST-01", "ST-02", "ST-03", "ST-04", "ST-05", "ST-06", "ST-07", "ST-08", "ST-10", "ST-11", "ST-12", "ST-13"],
       "at": "2026-12-20T00:33:26Z",
@@ -242,6 +242,16 @@
           "at": "2026-12-21T20:54:47Z",
           "by": "claude-code",
           "text": "Plan: 版本號 2.2.0、發佈文案、網站改成 2.2，做成一個提交給你看；合併 main、推送、打 v2.2.0 標籤要你點頭才做；發佈草稿、商店、B 站由你來。"
+        },
+        {
+          "at": "2026-12-21T21:33:31Z",
+          "by": "claude-code",
+          "text": "2026-12-22：v2.2.0 已在 GitHub 發佈（Latest），main 推送到 23a035e，官網已顯示 2.2、下載指向 v2.2.0。商店套件 dist/FullWidget-2.2.0-x64.msix 已打包，等使用者上傳 Partner Center；B 站動態由使用者發。"
+        },
+        {
+          "at": "2026-12-21T21:56:14Z",
+          "by": "claude-code",
+          "text": "2.2.0 已發佈：GitHub Release（Latest）、官網、main；商店和 B 站由使用者完成（2026-12-22）。"
         }
       ],
       "started": {
