@@ -391,6 +391,16 @@ static class PlanLayout
         return (Math.Round(w), Math.Round(h));
     }
 
+    /// The least a card of this widget is made when it has to give way (Arrange shrinks it): the size
+    /// "s" would give it, never more than the card itself. A widget's content only grows with the
+    /// card ("grow"), it never shrinks below its own size, so the layout shrinks no further than the
+    /// smallest size a plan asks for; below that, the first-run form or the empty hint is cut off.
+    public static (double MinW, double MinH) FloorOf(SizeSpec s, double cardW, double cardH, double screenW, double screenH)
+    {
+        var (w, h) = SizeOf(s, "s", screenW, screenH);
+        return (Math.Min(cardW, Math.Max(s.MinWidth, w)), Math.Min(cardH, Math.Max(s.MinHeight, h)));
+    }
+
     /// The size of a box a model drew for a widget: within what the widget allows and the screen;
     /// its own size when it can't be resized.
     public static (double W, double H) SizeOfBox(SizeSpec s, double w, double h, double screenW, double screenH)

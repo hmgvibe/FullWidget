@@ -21,7 +21,9 @@ body:hover .edit { opacity: 1; }
 .stamp { display: none; }
 @container (max-height: 110px) { .dots { display: none; } }
 
-.setup { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem 0.6rem; align-content: center; overflow-y: auto; scrollbar-width: none; }
+/* "safe": when the form is taller than the card, it starts at the top and scrolls, instead of
+   centring and pushing its first row out of reach */
+.setup { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem 0.6rem; align-content: safe center; overflow-y: auto; scrollbar-width: none; }
 .setup .actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.4rem; }
 .setup input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(var(--w-invert, 1)); opacity: 0.6; }
 .setup select.w-input { padding: 5px 4px; min-width: 0; }
@@ -29,6 +31,15 @@ body:hover .edit { opacity: 1; }
 .setup .pair select { flex: 1; }
 .setup .lunar select { flex: 1.1; }
 .setup .lunar select + select { flex: 1; }
+/* short cards (a desk the AI arranged puts it at 80%): the buttons go beside the date, three rows */
+@container (max-height: 160px) {
+  .setup { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.3rem 0.45rem; }
+  .setup #f-title, .setup .pair { grid-column: 2 / -1; }
+  .setup .actions { grid-column: auto; }
+  .setup > span:empty { display: none; }
+  .setup .when { grid-column: 1 / 3; }
+  .setup .w-input { padding-block: 3px; }
+}
 
 /* ── 玻璃上的字: the number is the whole widget ── */
 html[data-theme="type"] .dots { display: none; }

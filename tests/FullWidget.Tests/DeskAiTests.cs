@@ -369,6 +369,69 @@ public class DeskAiTests(ITestOutputHelper output)
         Assert.Equal(Math.Round(683 * 300 / 900.0), wh);
     }
 
+    // ───────────────────────── never smaller than the content needs ─────────────────────────
+
+    static readonly string WidgetsDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../..", "widgets"));
+
+    /// Every built-in widget's real "size" (widgets/*/widget.json).
+    static List<(string Folder, SizeSpec Size)> BuiltinSizes() => Directory.GetDirectories(WidgetsDir)
+        .Select(d => (Folder: Path.GetFileName(d), Manifest: Path.Combine(d, "widget.json")))
+        .Where(x => File.Exists(x.Manifest))
+        .Select(x => (x.Folder, JsonSerializer.Deserialize<WidgetManifest>(File.ReadAllText(x.Manifest), Json.File)!.Size))
+        .ToList();
+
+    [Fact]
+    public void Layout_BuiltinSizesStayWithinTheirMinimum()
+    {
+        var sizes = BuiltinSizes();
+        Assert.True(sizes.Count >= 38, $"only {sizes.Count} widgets found in {WidgetsDir}");
+        foreach (var (folder, spec) in sizes)
+        {
+            Assert.True(spec.MinWidth <= spec.Width && spec.MinHeight <= spec.Height, $"{folder}: its minimum is bigger than its own size");
+            // whatever the AI asks for, on a big screen and a small one, in all three sizes
+            foreach (var (sw, sh) in new[] { (1920.0, 1032.0), (1366.0, 720.0) })
+                foreach (var size in new[] { "s", "m", "l" })
+                {
+                    var (w, h) = PlanLayout.SizeOf(spec, size, sw, sh);
+                    Assert.True(w >= spec.MinWidth && h >= spec.MinHeight, $"{folder} at \"{size}\" on {sw}×{sh} is {w} × {h}, less than its minimum");
+                }
+        }
+        // whether each one's content fits at its minimum and at "s" is checked on screen: tests/e2e/widget-fit.mjs
+    }
+
+    [Fact]
+    public void Layout_FloorIsTheSmallSize()
+    {
+        var spec = new SizeSpec { Width = 300, Height = 150, MinWidth = 160, MinHeight = 80, MaxWidth = 900, MaxHeight = 500 };
+        // "s" is 240 × 120: a card of any size is shrunk no further
+        Assert.Equal((240.0, 120.0), PlanLayout.FloorOf(spec, 300, 150, 1920, 1032));
+        Assert.Equal((240.0, 120.0), PlanLayout.FloorOf(spec, 390, 195, 1920, 1032));
+        // a card that is itself the small one, or smaller (a screen's limit), is its own floor
+        Assert.Equal((240.0, 120.0), PlanLayout.FloorOf(spec, 240, 120, 1920, 1032));
+        Assert.Equal((200.0, 100.0), PlanLayout.FloorOf(spec, 200, 100, 1920, 1032));
+        // the widget's own minimum still counts, and one that can't be resized stays as it is
+        var tall = new SizeSpec { Width = 300, Height = 150, MinWidth = 280, MinHeight = 140, MaxWidth = 900, MaxHeight = 500 };
+        Assert.Equal((280.0, 140.0), PlanLayout.FloorOf(tall, 300, 150, 1920, 1032));
+        var fixedSize = new SizeSpec { Width = 300, Height = 150, Resizable = false };
+        Assert.Equal((300.0, 150.0), PlanLayout.FloorOf(fixedSize, 300, 150, 1920, 1032));
+    }
+
+    [Fact]
+    public void Layout_CrowdedCardsAreShrunkOnlyToTheSmallSize()
+    {
+        // twelve countdowns at "m" on a small screen: more than fit, so they shrink, but never below
+        // what "s" would be (and a card that still doesn't fit is left crowded instead)
+        var spec = new SizeSpec { Width = 280, Height = 180, MinWidth = 180, MinHeight = 110, MaxWidth = 700, MaxHeight = 500, Grow = 1 };
+        double w = 1366, h = 720;
+        var (cw, ch) = PlanLayout.SizeOf(spec, "m", w, h);
+        var (fw, fh) = PlanLayout.FloorOf(spec, cw, ch, w, h);
+        var cards = Enumerable.Range(0, 12).Select(i => new PlanLayout.Card(cw, ch, fw, fh, i % 9)).ToList();
+        var rects = PlanLayout.Arrange(cards, w, h, new List<R>(), null, null, out _);
+        foreach (var r in rects)
+            Assert.True(r.W >= fw - 0.5 && r.H >= fh - 0.5, $"{r} is smaller than the small size {fw} × {fh}");
+        Assert.Contains(rects, r => r.W < cw); // and some did shrink
+    }
+
     // ───────────────────────── what the AI is told ─────────────────────────
 
     static DeskPrompts.Facts Facts(WallLook? wall = null, bool picture = false) => new(1920, 1032, 1,

@@ -348,7 +348,8 @@ sealed partial class App
                 // no place given: the calmest corner or edge nothing else uses
                 int ninth = w.Region != null ? Array.IndexOf(DeskPlans.Regions, w.Region) : FreeNinth(used, look);
                 used.Add(ninth);
-                cards.Add(new PlanLayout.Card(cw, ch, e.Size.MinWidth, e.Size.MinHeight, ninth));
+                var (floorW, floorH) = PlanLayout.FloorOf(e.Size, cw, ch, W, H);
+                cards.Add(new PlanLayout.Card(cw, ch, floorW, floorH, ninth));
                 shown.Add((w, e));
             }
             var avoid = plan.Avoid.Select(r => Array.IndexOf(DeskPlans.Regions, r)).Where(i => i >= 0).ToList();
