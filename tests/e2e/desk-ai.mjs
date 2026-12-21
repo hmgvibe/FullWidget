@@ -86,6 +86,8 @@ const PLAN = {
 };
 
 // ── the stand-in wallpaper: a landscape with a portrait Windows ships with (Settings' account page) ──
+// It's made the size of the main screen, with the face just below where the clock goes (the
+// top-right corner of the work area), so the pomodoro has to move whatever the screen's size.
 const PORTRAIT = "C:\\Windows\\SystemApps\\MicrosoftWindows.Client.Photon_cw5n1h2txyewy\\Public\\wsxpacks\\Account\\assets\\assets\\images\\portrait-lighting.png";
 const p = new Profile("desk-ai").reset();
 const wallPic = path.join(p.dir, "face-wall.jpg");
@@ -93,8 +95,10 @@ const withFace = fs.existsSync(PORTRAIT);
 if (withFace) {
   execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Drawing;
     $bg = [System.Drawing.Image]::FromFile('${path.join(ROOT, "build", "preview-photos", "3-green-hills.jpg")}');
-    $c = New-Object System.Drawing.Bitmap 1920, 1080; $g = [System.Drawing.Graphics]::FromImage($c); $g.InterpolationMode = 'HighQualityBicubic';
-    $g.DrawImage($bg, 0, 0, 1920, 1080); $f = [System.Drawing.Image]::FromFile('${PORTRAIT}'); $g.DrawImage($f, 1340, 260, 420, 420);
+    Add-Type -AssemblyName System.Windows.Forms; $s = [System.Windows.Forms.Screen]::PrimaryScreen; $b = $s.Bounds; $w = $s.WorkingArea;
+    $c = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($c); $g.InterpolationMode = 'HighQualityBicubic';
+    $g.DrawImage($bg, 0, 0, $b.Width, $b.Height); $f = [System.Drawing.Image]::FromFile('${PORTRAIT}');
+    $g.DrawImage($f, $w.Right - $b.X - 370, $w.Top - $b.Y + 173, 420, 420);
     $g.Dispose(); $c.Save('${wallPic}', [System.Drawing.Imaging.ImageFormat]::Jpeg); $c.Dispose(); $bg.Dispose(); $f.Dispose()`]);
 } else fs.copyFileSync(path.join(ROOT, "build", "preview-photos", "3-green-hills.jpg"), wallPic);
 const wallState = path.join(p.dir, "wallpaper-state.json");

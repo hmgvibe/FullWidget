@@ -508,6 +508,9 @@ static class PlanLayout
             xs.UnionWith(new[] { f.Right + Gap, f.X - Gap - w });
             ys.UnionWith(new[] { f.Bottom + Gap, f.Y - Gap - h });
         }
+        // the cards already in this ninth: a card that has to make way stays in line with one of
+        // them (a row or a column), not just as near its corner as it gets
+        var mates = placed.Where(o => WallLooks.NinthOf(o.Cx, o.Cy, W, H) == c.Ninth).ToList();
         DeskLayout.RectD? best = null;
         double bestScore = double.MaxValue;
         foreach (var x in xs)
@@ -522,12 +525,23 @@ static class PlanLayout
                     int dc = Math.Abs(n % 3 - c.Ninth % 3), dr = Math.Abs(n / 3 - c.Ninth / 3);
                     score += 4000 + (used[n] ? 1500 : 0) + (dc + dr) * 300 + (detail != null ? detail[n] * 600 : 0) + (avoid?.Contains(n) == true ? 900 : 0);
                 }
+                else if (mates.Count > 0 && !mates.Any(o => InLine(r, o))) score += Unaligned;
                 if (score >= bestScore || !Fits(r, placed, blocked, W, H)) continue;
                 best = r;
                 bestScore = score;
             }
         return best;
     }
+
+    /// What a place out of line with every card already in its ninth costs, in DIP of distance:
+    /// beside the card in its corner beats a nearer place that lines up with nothing.
+    const double Unaligned = 240;
+
+    /// Two cards in one row (top, bottom or middle level) or one column (left, right or middle).
+    static bool InLine(DeskLayout.RectD a, DeskLayout.RectD b) =>
+        Near(a.Y, b.Y) || Near(a.Bottom, b.Bottom) || Near(a.Cy, b.Cy) || Near(a.X, b.X) || Near(a.Right, b.Right) || Near(a.Cx, b.Cx);
+
+    static bool Near(double a, double b) => Math.Abs(a - b) < 0.5;
 
     /// The cards of a middle ninth (top, bottom, left, right, centre) centred as a group along
     /// the screen's middle, when that keeps them free (not the ones a model placed itself).

@@ -326,6 +326,26 @@ public class DeskAiTests(ITestOutputHelper output)
         Assert.All(rects, r => Assert.False(r.Near(face, 0), $"{r} on the face"));
     }
 
+    /// A face just below the clock in the top-right corner of a wide screen: the pomodoro, which
+    /// wanted to go under the clock, moves into the clock's row, not to a nearer place below and
+    /// to its left that lines up with nothing.
+    [Fact]
+    public void Layout_AMovedCardStaysInLineWithTheOneInItsCorner()
+    {
+        double w = 2352, h = 1080;
+        var plan = Parse(Sentences[0].Answer);
+        var face = new R(2137.5, 211.5, 102, 132);
+        var rects = PlanLayout.Arrange(Cards(plan, w, h), w, h, new List<R> { face }, null, null, out int crowded);
+        foreach (var (r, i) in rects.Select((r, i) => (r, i))) output.WriteLine($"{plan.Widgets[i].Id,-22} {plan.Widgets[i].Region,-12} {r}");
+        Assert.Equal(0, crowded);
+        var (clock, pomodoro) = (rects[0], rects[1]);
+        Assert.Equal(w - 16, clock.Right, 0);
+        Assert.Equal(16, clock.Y, 1);
+        Assert.Equal(clock.Y, pomodoro.Y, 1);             // in the clock's row
+        Assert.Equal(clock.X - 16, pomodoro.Right, 0);    // right beside it
+        Assert.All(rects, r => Assert.False(r.Near(face, 0), $"{r} on the face"));
+    }
+
     [Fact]
     public void Layout_AFullCornerSpillsIntoAnEmptyCalmNinth()
     {
