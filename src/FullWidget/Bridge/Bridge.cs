@@ -18,6 +18,9 @@ sealed class WidgetBridge(App app)
 {
     const int MaxFetchBytes = 8 * 1024 * 1024;
 
+    /// Calls that touch the disk, the system or the network run here: off the UI thread, with a time limit.
+    readonly BridgeDispatcher calls = new();
+
     static readonly HttpClient Http = CreateHttp();
 
     static HttpClient CreateHttp()
@@ -40,7 +43,7 @@ sealed class WidgetBridge(App app)
     /// `files`: paths of files the page sent along (dropped on it), for "shell.paths".
     public async Task<object?> HandleAsync(WidgetWindow w, string method, JsonElement p, IReadOnlyList<string>? files = null)
     {
-        string id = w.Cfg.Id;
+        string id = w.Cfg.Id, who = w.Manifest.Id;
         switch (method)
         {
             case "ready": w.OnPageReady(); return null;
@@ -77,11 +80,15 @@ sealed class WidgetBridge(App app)
                 return app.Monitor.Subscribe(w, topics, (int)(Num(p, "interval") ?? 1000));
             case "system.unsubscribe": app.Monitor.Unsubscribe(w); return null;
             case "system.history": Require(w, "system"); return app.Monitor.History();
-            case "system.info": Require(w, "system"); return Providers.SystemInfo.Info();
-            case "system.adapters": Require(w, "system"); return Providers.SystemInfo.Adapters();
+            case "system.info": Require(w, "system"); return await calls.Run(who, method, Providers.SystemInfo.Info);
+            case "system.adapters": Require(w, "system"); return await calls.Run(who, method, Providers.SystemInfo.Adapters);
             case "system.ping":
+            {
                 Require(w, "system");
-                return await Providers.SystemInfo.PingAsync(id, Req(p, "host"), (int)(Num(p, "timeout") ?? 1500));
+                string host = Req(p, "host");
+                int timeout = (int)(Num(p, "timeout") ?? 1500);
+                return await calls.RunAsync(who, method, () => Providers.SystemInfo.PingAsync(id, host, timeout));
+            }
 
             case "audio.get": Require(w, "audio"); return app.Audio.State();
             case "audio.set":
@@ -90,26 +97,31 @@ sealed class WidgetBridge(App app)
             case "audio.subscribe": Require(w, "audio"); return app.Audio.Subscribe(w);
             case "audio.unsubscribe": app.Audio.Unsubscribe(w); return null;
 
-            case "media.get": Require(w, "media"); return await app.Media.GetAsync();
-            case "media.subscribe": Require(w, "media"); return await app.Media.SubscribeAsync(w);
+            // Windows' media session API starts on the UI thread; a time limit, for when Windows never answers
+            case "media.get": Require(w, "media"); return await calls.Limit(who, method, app.Media.GetAsync);
+            case "media.subscribe": Require(w, "media"); return await calls.Limit(who, method, () => app.Media.SubscribeAsync(w));
             case "media.unsubscribe": app.Media.Unsubscribe(w); return null;
-            case "media.lyrics": Require(w, "media"); return await app.Media.LyricsAsync();
+            case "media.lyrics": Require(w, "media"); return await calls.Limit(who, method, app.Media.LyricsAsync, TimeSpan.FromSeconds(30));
             case "media.control":
+            {
                 Require(w, "media");
-                return await app.Media.ControlAsync(Req(p, "action"), Num(p, "position"));
+                string action = Req(p, "action");
+                double? position = Num(p, "position");
+                return await calls.Limit(who, method, () => app.Media.ControlAsync(action, position));
+            }
 
             // a folder the user chose in a "folder" setting; choosing it is the permission
             case "files.list":
             {
-                string key = Req(p, "key");
-                return await Providers.FolderFiles.ListAsync(Providers.FolderFiles.Root(w, app, key), key,
-                    p.TryGetProperty("recursive", out var rec) && rec.ValueKind == JsonValueKind.True);
+                string key = Req(p, "key"), root = Providers.FolderFiles.Root(w, app, key);
+                bool recursive = p.TryGetProperty("recursive", out var rec) && rec.ValueKind == JsonValueKind.True;
+                return await calls.RunAsync(who, method, () => Providers.FolderFiles.ListAsync(root, key, recursive), TimeSpan.FromSeconds(30));
             }
             case "files.info":
             {
                 string root = Providers.FolderFiles.Root(w, app, Req(p, "key"));
                 string full = Providers.FolderFiles.Resolve(root, Req(p, "path")) ?? throw new BridgeException("no such picture in the folder");
-                return await Task.Run(() => Providers.FolderFiles.Info(full));
+                return await calls.Run(who, method, () => Providers.FolderFiles.Info(full));
             }
             case "files.pick":
             {
@@ -124,12 +136,24 @@ sealed class WidgetBridge(App app)
             }
 
             // built-in widgets only: these change the PC or delete files for good
-            case "recycle.query": RequireBuiltin(w); return await PowerActions.RecycleBinAsync();
-            case "recycle.empty": RequireBuiltin(w); return await PowerActions.EmptyRecycleBinAsync();
-            case "recycle.open": RequireBuiltin(w); PowerActions.OpenRecycleBin(); return null;
-            case "power.do": RequireBuiltin(w); PowerActions.Do(Req(p, "action")); return null;
+            // the Recycle Bin has its own time limit (15 s) for the query; emptying a big one takes a while
+            case "recycle.query": RequireBuiltin(w); return await calls.RunAsync(who, method, PowerActions.RecycleBinAsync, TimeSpan.FromSeconds(20));
+            case "recycle.empty": RequireBuiltin(w); return await calls.RunAsync(who, method, PowerActions.EmptyRecycleBinAsync, TimeSpan.FromMinutes(2));
+            case "recycle.open": RequireBuiltin(w); return await calls.Run(who, method, () => { PowerActions.OpenRecycleBin(); return (object?)null; }, BridgeDispatcher.On.Shell);
+            case "power.do":
+            {
+                RequireBuiltin(w);
+                string action = Req(p, "action");
+                return await calls.Run(who, method, () => { PowerActions.Do(action); return (object?)null; });
+            }
 
-            case "net.fetch": return await FetchAsync(w, p);
+            // the requests have a 20 s limit of their own; looking up the proxy and the name comes before that
+            case "net.fetch":
+            {
+                var (m, allowed) = (w.Manifest, w.Allowed);
+                var q = p.Clone();
+                return await calls.RunAsync(who, method, () => FetchAsync(m, allowed, q), TimeSpan.FromSeconds(30));
+            }
 
             case "notify.show":
                 Require(w, "notify");
@@ -141,13 +165,20 @@ sealed class WidgetBridge(App app)
                 app.Notifier.Cancel(id, Str(p, "tag"));
                 return null;
 
+            // the shell loads other programs' extensions (icons, context handlers), which can hang
             case "shell.launch":
+            {
                 Require(w, "shell.launch");
-                Launcher.Launch(Req(p, "path"));
-                return null;
+                string path = Req(p, "path");
+                return await calls.Run(who, method, () => { Launcher.Launch(path); return (object?)null; }, BridgeDispatcher.On.Shell);
+            }
             case "shell.info":
+            {
                 Require(w, "shell.launch");
-                return Launcher.Info(Req(p, "path"), (int)(Num(p, "size") ?? 64));
+                string path = Req(p, "path");
+                int size = (int)(Num(p, "size") ?? 64);
+                return await calls.Run(who, method, () => Launcher.Info(path, size), BridgeDispatcher.On.Shell);
+            }
             case "shell.pick":
                 Require(w, "shell.launch");
                 return Launcher.Pick(Str(p, "type") == "folder" ? "folder" : "file", Str(p, "filter"), Str(p, "title"));
@@ -192,9 +223,19 @@ sealed class WidgetBridge(App app)
                 return Launcher.ConvertChinese(Str(p, "text") ?? "", Str(p, "to") != "simplified");
 
             case "shell.open":
+            {
                 Require(w, "shell.open");
-                OpenUrl(Req(p, "target"));
-                return null;
+                string target = Req(p, "target");
+                return await calls.Run(who, method, () => { OpenUrl(target); return (object?)null; }, BridgeDispatcher.On.Shell);
+            }
+#if DEBUG
+            // for testing the dispatcher (tests/e2e/dispatcher.mjs): a call that takes `ms`, limited to `limit` ms
+            case "test.hang":
+            {
+                int ms = (int)(Num(p, "ms") ?? 1000);
+                return await calls.Run(who, method, () => { Thread.Sleep(ms); return (object?)"done"; }, limit: TimeSpan.FromMilliseconds(Num(p, "limit") ?? 2000));
+            }
+#endif
 
             default: throw new BridgeException($"unknown method '{method}'");
         }
@@ -237,8 +278,6 @@ sealed class WidgetBridge(App app)
             throw new BridgeException(NotAllowedYet($"network:{u.Host}"));
         throw new BridgeException($"permission denied: add \"network:{u.Host}\" to permissions in widget.json");
     }
-
-    static Task<object> FetchAsync(WidgetWindow w, JsonElement p) => FetchAsync(w.Manifest, w.Allowed, p);
 
     /// widget.fetch for a widget: only to the hosts it declared and the user allowed. Also for a
     /// widget that runs without a window of its own, on the screen a desk is arranged on
