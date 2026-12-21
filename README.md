@@ -19,6 +19,17 @@ Desktop widgets for Windows — [English below](#english).
 
 **資料放在哪：** 設定和組件保存的內容在 `%AppData%\FullWidget`；Store 版有自己的資料夾，在「設定 → 資料位置」可以打開。想把資料和程式放在一起（例如放在隨身碟）：在 `FullWidget.exe` 旁邊建一個名為 `portable` 的空檔案，資料就會存在旁邊的 `data` 資料夾。
 
+**記憶體用量：** 在 Windows 11 上實測，數字是工作管理員「記憶體」欄（私人工作集）加總 FullWidget.exe 和它啟動的所有 msedgewebview2.exe；啟動後等 20 秒，三次取中位數（用的是時鐘、天氣、日曆、待辦、系統監控、網速、便利貼等常見組件，20 個都不重複）。其他程式自己的 WebView2 不算在內。
+
+| 組件數 | 記憶體 |
+|---|---|
+| 0 | 約 12 MB |
+| 5 | 約 163 MB |
+| 10 | 約 207 MB |
+| 20 | 約 258 MB |
+
+數字會隨組件種類和電腦而不同，只當參考；想重新量，執行 `node tests/e2e/memory.mjs`。
+
 **自己寫組件：** 控制中心側欄的「手搓工坊」：左邊寫 HTML、CSS 和 JavaScript，旁邊馬上跑起來，顏色、大小和間距點選了就能調；那裏也能用拖的排一整套桌面，看滿意了再套用，或者從零設計一套主題。想用自己的編輯器：右鍵系統匣圖標 →「添加組件」→「新建組件…」，或在控制中心「添加組件」頁右上角按「新建組件…」。說明在「開發文檔」。
 
 **2.0 的新功能怎麼用：** AI 工坊、一句話排桌面、桌面方案、自己的主題、自動切換和一瞥，見[使用說明](docs/使用說明.md)（[简体](docs/使用说明.md)）；想用 CSS 做主題，見[主題製作指南](docs/主題製作指南.md)。
@@ -82,6 +93,17 @@ The installer and the `full` zip need nothing else; the smaller zip also needs t
 **First start of the GitHub version:** the app isn't code-signed, so Windows may show "Windows protected your PC". Click "More info" → "Run anyway"; it won't ask again.
 
 **Where data goes:** settings and what widgets save live in `%AppData%\FullWidget`; the Store version has its own folder, which Settings → Data location opens. To keep data next to the app (on a USB stick, say), create an empty file named `portable` next to `FullWidget.exe`; data then goes into the `data` folder beside it.
+
+**Memory use:** measured on Windows 11 as Task Manager's Memory column (private working set), adding FullWidget.exe and every msedgewebview2.exe it started; 20 seconds after start, median of three runs (the widgets are common ones: clock, weather, calendar, to-do, system monitor, network speed, notes and so on). WebView2 processes of other programs are not counted.
+
+| Widgets | Memory |
+|---|---|
+| 0 | about 12 MB |
+| 5 | about 163 MB |
+| 10 | about 207 MB |
+| 20 | about 258 MB |
+
+Numbers vary with the kind of widgets and the PC, so take them as a guide; to measure again, run `node tests/e2e/memory.mjs`.
 
 **Make your own widget:** open the Workbench in the Control Center's sidebar: write HTML, CSS and JavaScript on the left and it runs beside them as you type; colors, sizes and spacing can be picked and changed without code. A whole desk can be arranged there too, by dragging, and applied once it looks right. To use your own editor: right-click the tray icon → Add widget → New widget…, or press New widget… at the top right of the Control Center's Add widgets page. See the Developer guide.
 

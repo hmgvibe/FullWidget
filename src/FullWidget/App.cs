@@ -209,6 +209,9 @@ sealed partial class App : ApplicationContext
     {
         try
         {
+            // how long each stage takes, for the one "Startup:" line in the log
+            var sinceLaunch = DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             // a backup the user chose to restore, unpacked before the restart (Core/Backup.cs)
             var restored = Backup.ApplyStaged(out bool restoreFailed);
             Config.Load();
@@ -222,6 +225,7 @@ sealed partial class App : ApplicationContext
             }
             else if (restored != null) Post(() => tray.Balloon(Strings.Restored(restored)));
             else if (restoreFailed) Post(() => tray.Balloon(Strings.RestoreFailed));
+            var configMs = clock.ElapsedMilliseconds;
             Themes.Load();
             UiAccent.Use(Config.Data.UiAccent);
             Part(Strings.PartThemes, WatchThemes);
@@ -247,6 +251,7 @@ sealed partial class App : ApplicationContext
 
             // One environment for all widgets. --process-per-site lets every widget share one
             // renderer process, since they all live under *.widgets.local.
+            var setupMs = clock.ElapsedMilliseconds - configMs;
             LowResourceActive = Config.Data.LowResourceMode;
             var args = "--process-per-site" + (LowResourceActive ? " --disable-gpu" : "");
             Env = await CoreWebView2Environment.CreateAsync(null, Paths.WebViewDataDir, new CoreWebView2EnvironmentOptions(args));
@@ -255,6 +260,7 @@ sealed partial class App : ApplicationContext
                 if (!exiting) Log.Warn($"WebView2 browser process exited: {e.BrowserProcessExitKind}");
             };
             Log.Info($"WebView2 {Env.BrowserVersionString}, args: {args}");
+            var envMs = clock.ElapsedMilliseconds - configMs - setupMs;
 
             if (!Config.Data.FirstRunDone)
             {
@@ -265,8 +271,10 @@ sealed partial class App : ApplicationContext
             }
             // a preview's first start next to a stable FullWidget: ask whether to copy its settings
             if (OfferCopyFromStable) Post(() => OpenControlCenter(page: "settings"));
+            var widgetsFrom = clock.ElapsedMilliseconds;
             foreach (var inst in Config.Data.Instances.ToList()) Part(null, () => Open(inst), $"widget {inst.Id} ({inst.Widget})");
             Log.Info($"Started with {windows.Count} widget(s)");
+            var widgetsMs = clock.ElapsedMilliseconds - widgetsFrom;
             Part(Strings.PartShortcuts, () => { Keys = new Hotkeys(RunShortcut); ApplyKeys(); });
             if (!Part(Strings.PartAutomation, StartAutomation)) autoTimer.Stop();
 
@@ -278,6 +286,9 @@ sealed partial class App : ApplicationContext
             Part(Strings.PartUpdates, Updater.Start);
             Part(Strings.PartMarket, Market.Start);
             if (!string.IsNullOrEmpty(startupCommand)) Part(null, () => Execute(startupCommand), "the start-up command");
+            // one line per start: the stages add up to the total, which also counts the time before App started
+            Log.Info($"Startup: launch {(long)sinceLaunch.TotalMilliseconds} ms, config {configMs} ms, themes and widget scan {setupMs} ms, WebView2 env {envMs} ms, "
+                + $"widgets {widgetsMs} ms ({windows.Count}), the rest {clock.ElapsedMilliseconds - configMs - setupMs - envMs - widgetsMs} ms, total {(long)sinceLaunch.TotalMilliseconds + clock.ElapsedMilliseconds} ms");
             if (partsFailed.Count > 0) tray.Balloon(Strings.PartsFailed(string.Join(Strings.ListSep, partsFailed)));
         }
         catch (Exception ex)
