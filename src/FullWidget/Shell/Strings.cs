@@ -72,6 +72,8 @@ static class Strings
         "已开启鼠标穿透：点击会穿过“{0}”。\n要关闭，请在托盘图标 → 我的组件 中取消。",
         "Click-through is on: clicks pass through \"{0}\".\nTo turn it off, use the tray icon → My widgets.");
     public static string AlreadyRunning => T("FullWidget 已在運行，可在系統托盤找到它。", "FullWidget 已在运行，可在系统托盘找到它。", "FullWidget is already running. You'll find it in the system tray.");
+    public static string WidgetsRecovered => T("組件停止回應了，FullWidget 已自動重新啟動。", "组件停止响应了，FullWidget 已自动重新启动。", "The widgets stopped answering, so FullWidget restarted itself.");
+    public static string WidgetsStoppedAgain => T("組件又停止回應了。為了不一直重啟，這次沒有自動重新啟動：點這則通知重新啟動 FullWidget。", "组件又停止响应了。为了不一直重启，这次没有自动重新启动：点这条通知重新启动 FullWidget。", "The widgets stopped answering again. So as not to keep restarting, FullWidget didn't restart itself this time: click here to restart it.");
     public static string FirstRun => T("FullWidget 在這裏。左鍵點圖標打開控制中心，右鍵打開選單。", "FullWidget 在这里。左键点图标打开控制中心，右键打开菜单。", "FullWidget lives here. Click the icon for the Control Center, right-click for the menu.");
     public static string RestartNeeded => T("此設定需要重新啟動 FullWidget 才會生效。現在重新啟動嗎？", "此设置需要重新启动 FullWidget 才会生效。现在重新启动吗？", "FullWidget needs to restart for this setting. Restart now?");
     public static string NoWebView2 => T(

@@ -311,7 +311,7 @@ sealed class ControlBridge(App app, ControlCenter? window = null)
                 AutoStart.Enabled = On(); app.Config.SaveSoon(); break;
             case "app.startupSettings": Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true }); break;
             case "app.lowResource": app.SetLowResource(On()); break;
-            case "app.restart": app.Post(app.Restart); break;
+            case "app.restart": app.Post(() => app.Restart()); break;
             case "app.developer": app.SetDeveloperMode(On()); break;
             case "app.hideAll": app.SetHideAll(On()); break;
             case "app.pauseFullscreen": app.SetPauseOnFullscreen(On()); break;

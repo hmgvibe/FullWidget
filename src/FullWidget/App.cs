@@ -119,6 +119,7 @@ sealed partial class App : ApplicationContext
     void OnWake(string reason)
     {
         Log.Info($"Wake ({reason}): telling {windows.Count} widget(s)");
+        Health?.Quiet(TimeSpan.FromMinutes(1)); // pages may take a moment after a wake
         foreach (var w in windows.Values) w.Send("wake", new { reason });
         Market.OnWake();
         Updater.OnWake();
@@ -270,6 +271,7 @@ sealed partial class App : ApplicationContext
             if (!Part(Strings.PartAutomation, StartAutomation)) autoTimer.Stop();
 
             if (Config.Data.DeveloperMode) Part(Strings.PartHotReload, StartHotReload);
+            Part(null, StartHealthCheck, "the widgets' health check");
 
             Trim.Soon();
 
@@ -286,6 +288,19 @@ sealed partial class App : ApplicationContext
     }
 
     readonly List<string> partsFailed = new();
+
+    /// Checks that the widgets' pages still answer, and restarts FullWidget when none does (Shell/ChannelHealth.cs).
+    public ChannelHealth? Health { get; private set; }
+
+    void StartHealthCheck()
+    {
+        Health = new ChannelHealth(() => windows.Values, extra => Post(() => Restart(extra)), (text, click) => tray.Balloon(text, click));
+        if (ChannelHealth.RecoveredAt != null)
+        {
+            Log.Info("Started again because the widgets had stopped answering");
+            tray.Balloon(Strings.WidgetsRecovered);
+        }
+    }
 
     /// Starts a part FullWidget can do without: when it fails, that's written to the log, the
     /// user is told which part (named: null for housekeeping they wouldn't know of) and the rest
@@ -1066,7 +1081,7 @@ sealed partial class App : ApplicationContext
     {
         Backup.Stage(file);
         Log.Info($"Restoring {file}: restarting");
-        Post(Restart);
+        Post(() => Restart());
     }
 
     // ── a preview copy next to the stable FullWidget (Core/Channel.cs) ──
@@ -1091,7 +1106,7 @@ sealed partial class App : ApplicationContext
         Config.SaveNow();
         Backup.StageStable(from);
         Log.Info($"Copying the stable FullWidget's data from {from}: restarting");
-        Post(Restart);
+        Post(() => Restart());
     }
 
     public void SetHideAll(bool hide)
@@ -1350,9 +1365,10 @@ sealed partial class App : ApplicationContext
     /// Whether the running WebView2 was started in low-resource mode.
     public bool LowResourceActive { get; private set; }
 
-    public void Restart()
+    /// `extra`: more arguments for the new copy (--recovered=…, from Shell/ChannelHealth.cs).
+    public void Restart(string? extra = null)
     {
-        var args = $"--wait-pid={Environment.ProcessId}" + (dataDirArg != null ? $" \"--data-dir={dataDirArg}\"" : "");
+        var args = $"--wait-pid={Environment.ProcessId}" + (dataDirArg != null ? $" \"--data-dir={dataDirArg}\"" : "") + (extra != null ? " " + extra : "");
         Process.Start(Environment.ProcessPath!, args);
         ExitThread();
     }
@@ -1465,11 +1481,11 @@ sealed partial class App : ApplicationContext
     /// Unlocked, or back from sleep: the monitors may have come and gone meanwhile.
     void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
-        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect) Post(ScreensChanged);
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect) Post(() => { Health?.Quiet(TimeSpan.FromMinutes(1)); ScreensChanged(); });
     }
     void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume) Post(ScreensChanged);
+        if (e.Mode == PowerModes.Resume) Post(() => { Health?.Quiet(TimeSpan.FromMinutes(1)); ScreensChanged(); });
     }
 
     /// A widget window was moved by someone else (Windows, after a screen change): back to its
@@ -1583,6 +1599,7 @@ sealed partial class App : ApplicationContext
                 }
                 case "edit": SetEditMode(Arg(1) == "on"); break;
 #if DEBUG
+                case "test-channel": WidgetWindow.DropMessages = Arg(1) == "off"; break; // for testing the health check: "test-channel off" drops every widget's messages
                 case "test-hang": // for testing the UI watchdog: "test-hang 8" keeps the UI thread busy for 8 s
                     using (Watchdog.Doing("test-hang")) Thread.Sleep(TimeSpan.FromSeconds(double.Parse(Arg(1), System.Globalization.CultureInfo.InvariantCulture)));
                     break;
@@ -1688,6 +1705,7 @@ sealed partial class App : ApplicationContext
         if (exiting) return;
         exiting = true;
         Watchdog.Stop(); // closing every window keeps the UI thread busy, as it should
+        Health?.Dispose();
         Log.Info("Exiting");
         // A watchdog: the process ends once the message loop does, a moment from now. If the quit
         // gets lost (a loop of someone else's swallowing it), nothing would end it and the next

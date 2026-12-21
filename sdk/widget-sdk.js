@@ -73,6 +73,8 @@
         return;
       }
       const d = msg.d;
+      // FullWidget checking that the page still answers (Shell/ChannelHealth.cs)
+      if (msg.ev === "__ping") return send("__pong", d);
       switch (msg.ev) {
         case "settings":
           state.settings = d || {};

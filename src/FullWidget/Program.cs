@@ -15,6 +15,7 @@ static class Program
     ///   --wait-pid=N      wait for process N to exit first (used when restarting)
     ///   --apply-update=DIR   (the new version, unpacked) replace the copy in DIR with this one, then start it
     ///   --cleanup         remove autostart and the .fwz file type, then quit (before deleting the app)
+    ///   --recovered=UNIX  started again because the widgets had stopped answering (Shell/ChannelHealth.cs)
     ///   --dump=PID --dump-file=FILE   write a dump of process PID (the UI watchdog asks for one, Shell/Watchdog.cs)
     ///   FILE.fwz          install a widget package
     ///   FILE.fwtheme      install a theme
@@ -58,6 +59,9 @@ static class Program
                 case "wait-pid": waitPid = int.TryParse(value, out var p) ? p : null; break;
                 case "dump": dumpPid = int.TryParse(value, out var d) ? d : null; break;
                 case "dump-file": dumpFile = value.Trim('"'); break;
+                case "recovered":
+                    if (long.TryParse(value, out var at)) ChannelHealth.RecoveredAt = DateTimeOffset.FromUnixTimeSeconds(at);
+                    break;
             }
         }
 

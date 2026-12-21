@@ -757,6 +757,14 @@ sealed class WidgetWindow : NativeWindow
     /// Hidden for any reason: such widgets get no system updates.
     public bool IsHidden => hidden;
 
+    /// Its page is loaded and running, so it can answer the health check's ping (Shell/ChannelHealth.cs).
+    public bool CanAnswer => pageReady && !closing && !hidden && Preview == null && Web != null;
+
+#if DEBUG
+    /// For testing the health check ("test-channel off"): every widget's messages are dropped, as if the channel had stopped.
+    public static bool DropMessages;
+#endif
+
     /// Hidden by "hide all", a full-screen app, a rule, or a missing monitor (except in arrange
     /// mode); called up with a shortcut, it shows anyway, and in 一瞥 too unless its monitor is gone.
     bool HideNow => Preview == null && (userHidden || paused || ruleHidden || (Away != null && !app.EditMode)) && !peeking && !(glancing && Away == null);
@@ -1249,6 +1257,9 @@ sealed class WidgetWindow : NativeWindow
     async void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (!e.Source.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase)) return;
+#if DEBUG
+        if (DropMessages) return;
+#endif
         JsonElement msg;
         try { msg = JsonSerializer.Deserialize<JsonElement>(e.WebMessageAsJson); }
         catch { return; }
@@ -1257,6 +1268,12 @@ sealed class WidgetWindow : NativeWindow
 
         bool hasId = msg.TryGetProperty("id", out var id);
         var p = msg.TryGetProperty("p", out var pEl) ? pEl : default;
+        // the health check's ping, answered
+        if (mEl.GetString() == "__pong")
+        {
+            if (p.ValueKind == JsonValueKind.Number) app.Health?.Answer(p.GetInt64());
+            return;
+        }
         // the workshop's picker, which the host put in the page with its token
         if (mEl.GetString() == "__workshop")
         {
