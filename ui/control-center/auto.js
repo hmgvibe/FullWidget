@@ -399,7 +399,32 @@ function auEdit(id, change) {
   if (!r) return;
   change(r);
   render();
-  return api("rule.save", { rule: r });
+  const u = auUnsaved.get(id) || { n: 0 };
+  u.n++;
+  u.rule = structuredClone(r);
+  auUnsaved.set(id, u);
+  return api("rule.save", { rule: r }).then((clean) => {
+    if (--u.n) return clean;
+    auUnsaved.delete(id);
+    // the host's own copy of it (cleaned: a program's name in small letters, …)
+    const rules = auRules(), at = rules.findIndex((x) => x.id === id);
+    if (clean && at >= 0) { rules[at] = clean; render(); }
+    return clean;
+  }, (e) => { if (!--u.n) auUnsaved.delete(id); throw e; });
+}
+
+// Rules changed here whose save hasn't come back yet. The host sends the whole state after every
+// change, so a state sent for an earlier save (the name, kept a moment after typing) can arrive
+// after the next change here (the switch, pressed right then): it mustn't show the rule as it was
+// for an instant. Each state from the host passes through here (app.js) before it's drawn.
+const auUnsaved = new Map(); // rule id → { n: saves on the way, rule: as it is here }
+function auKeepUnsaved(state) {
+  const rules = state?.automation?.rules;
+  if (!auUnsaved.size || !rules) return;
+  for (let i = 0; i < rules.length; i++) {
+    const u = auUnsaved.get(rules[i].id);
+    if (u) rules[i] = structuredClone(u.rule);
+  }
 }
 
 function auNewRule(rule) {

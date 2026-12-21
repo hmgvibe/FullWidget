@@ -62,6 +62,7 @@ if (host) {
       clearTimeout(loadTimer);
       if (!S) try { sessionStorage.removeItem("fw-reload"); } catch { /* fine */ }
       S = msg.d;
+      if (typeof auKeepUnsaved === "function") auKeepUnsaved(S); // a rule changed here meanwhile stays as it is here (auto.js)
       LANG = S.lang || "zh-TW";
       try { render(); dropLayoutRows(); } catch (err) { console.error(err); loadFailed(); }
       offerStable();

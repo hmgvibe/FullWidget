@@ -209,8 +209,21 @@ await cc.eval(`(() => { const n = document.querySelector('[data-key="rule-${game
 await until("the name kept", async () => (await rules())[0].name === "打機");
 await click(`[data-key="rule-${gameId}"] .rule-tools .switch`);
 await until("off", async () => (await rules())[0].on === false);
-// (the name's save, sent a moment later, can come back after the switch's and show it on for an instant)
-check(await until("the card off", async () => await cc.eval(`document.querySelector('[data-key="rule-${gameId}"]').classList.contains('off')`), 3000).catch(() => false), "the card looks off");
+check(await cc.eval(`document.querySelector('[data-key="rule-${gameId}"]').classList.contains('off')`), "the card looks off");
+// A state the host sent before it got a change made here (the control center sends one 120 ms
+// after the last change, so one can cross the switch pressed right then) doesn't show the rule as
+// it was: while the switch's save is on its way, that rule stays as it is here.
+const crossed = await cc.eval(`(() => {
+  document.querySelector('[data-key="rule-${gameId}"] .rule-tools .switch').click();   // on, its save on the way
+  const old = structuredClone(S); old.automation.rules[0].on = false;                // what the host had a moment ago
+  auKeepUnsaved(old);
+  return { kept: old.automation.rules[0].on, waiting: auUnsaved.has('${gameId}') };
+})()`);
+check(crossed.kept === true && crossed.waiting, "a state from before the switch keeps the rule on while its save is on its way", crossed);
+await until("on, and kept", async () => (await rules())[0].on === true && await cc.eval(`!auUnsaved.size`));
+check(await cc.eval(`!document.querySelector('[data-key="rule-${gameId}"]').classList.contains('off')`), "the card is on");
+await click(`[data-key="rule-${gameId}"] .rule-tools .switch`);
+await until("off again", async () => (await rules())[0].on === false);
 await click(`[data-key="rule-${gameId}"] .au-del`);
 check((await rules()).length === 2, "one click only asks");
 await click(`[data-key="rule-${gameId}"] .au-del`);
