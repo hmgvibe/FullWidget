@@ -39,7 +39,8 @@ AppPublisherURL=https://github.com/hmgvibe/FullWidget
 AppSupportURL=https://github.com/hmgvibe/FullWidget/issues
 AppUpdatesURL=https://github.com/hmgvibe/FullWidget/releases
 VersionInfoVersion={#NumVersion}
-VersionInfoProductName={#AppTitle}
+; "FullWidget" for previews too: SignPath signs only files with the project's name (build/signpath/installer.xml)
+VersionInfoProductName=FullWidget
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription=FullWidget Setup
 VersionInfoCopyright=Copyright (C) 2026 hmgvibe. Licensed under the GPL-3.0.

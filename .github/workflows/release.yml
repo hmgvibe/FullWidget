@@ -1,17 +1,27 @@
-# Builds the two release zips and the installer on GitHub, signs FullWidget.exe and FullWidget.dll with SignPath, and
-# puts the zips into a draft release for a tag like v1.2.0 (publish it by hand on GitHub). A tag like v2.0.0-preview.1
-# (with that version in FullWidget.csproj) makes a draft pre-release: see src/FullWidget/Core/Channel.cs.
+# Builds the two release zips and the installer on GitHub, signs FullWidget.exe, FullWidget.dll and the installer with
+# SignPath, and puts them into a draft release for a tag like v1.2.0 (publish it by hand on GitHub). A tag like
+# v2.0.0-preview.1 (with that version in FullWidget.csproj) makes a draft pre-release: see src/FullWidget/Core/Channel.cs.
 #
-# Signing runs once the repository has these settings (Settings → Secrets and variables → Actions):
+# Signing needs these settings (Settings → Secrets and variables → Actions); see docs/簽章說明.md:
 #   variable SIGNPATH_ORGANIZATION_ID   from SignPath
-#   secret   SIGNPATH_API_TOKEN         a SignPath CI user's token
-# Without them the zips are built unsigned (handy for checking the build).
-# Run by hand (Actions → Release → Run workflow): builds and keeps the zips as a workflow artifact.
+#   secret   SIGNPATH_API_TOKEN         the token of SignPath's CI user
+#   variable SIGNPATH_RELEASE_SIGNING   "true" once SignPath has put in the real certificate; until then, tags are
+#                                       built unsigned. Leave it on after that: a signed FullWidget refuses to
+#                                       update to an unsigned one (Updater.CheckSigner).
+# A signed release asks for approval on app.signpath.io twice: the app's files first, then the installer made from them.
+# Run by hand (Actions → Release → Run workflow): builds and keeps the files as a workflow artifact, unsigned or signed
+# with SignPath's test certificate. Those are for testing only, never for a release.
 name: Release
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      signing:
+        description: Sign with SignPath's test certificate?
+        type: choice
+        options: [none, test-signing]
+        default: none
 permissions:
   contents: write # the draft release
   actions: read   # SignPath fetches the files to sign from this run
@@ -33,42 +43,73 @@ jobs:
           $v = $p.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but FullWidget.csproj says $v" }
 
+      # policy: release-signing, test-signing, or empty for no signing
+      - name: Choose how to sign
+        id: sign
+        shell: pwsh
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+          CHOSEN: ${{ inputs.signing }}
+          RELEASE_SIGNING: ${{ vars.SIGNPATH_RELEASE_SIGNING }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          [xml]$p = Get-Content src/FullWidget/FullWidget.csproj
+          $v = $p.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $policy = ''
+          if ($env:TAG -eq 'true') {
+            if ($env:RELEASE_SIGNING -eq 'true') { $policy = 'release-signing' }
+            else { Write-Host '::warning::SIGNPATH_RELEASE_SIGNING is not "true": this release is not signed' }
+          } elseif ($env:CHOSEN -eq 'test-signing') { $policy = 'test-signing' }
+          if ($policy -and -not $env:ORGANIZATION) { throw "$policy needs the variable SIGNPATH_ORGANIZATION_ID" }
+          Write-Host "FullWidget $v, signing: $(if ($policy) { $policy } else { 'none' })"
+          "version=$v", "policy=$policy" | Out-File $env:GITHUB_OUTPUT -Append
+
       - name: Build
         shell: pwsh
         run: ./build/publish.ps1 -Step build
 
       # Only our own files are signed; the .NET and WebView2 files are already signed by Microsoft.
       - name: Upload the files to sign
+        if: steps.sign.outputs.policy != ''
         id: unsigned
         uses: actions/upload-artifact@v4
         with:
           name: unsigned
+          retention-days: 7
           path: |
             dist/*/FullWidget/FullWidget.exe
             dist/*/FullWidget/FullWidget.dll
           if-no-files-found: error
 
-      - name: Sign with SignPath
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@v1
+      - name: Sign the app with SignPath
+        if: steps.sign.outputs.policy != ''
+        uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           project-slug: FullWidget
-          signing-policy-slug: release-signing
+          signing-policy-slug: ${{ steps.sign.outputs.policy }}
+          artifact-configuration-slug: app
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.sign.outputs.version }}"
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200 # release-signing waits for the approval
           output-artifact-directory: signed
 
       - name: Put the signed files back
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        if: steps.sign.outputs.policy != ''
         shell: pwsh
+        env:
+          POLICY: ${{ steps.sign.outputs.policy }}
         run: |
           Copy-Item signed/* dist/ -Recurse -Force
+          # Windows doesn't trust the test certificate, so there the signature only has to be there and fit the file
+          $ok = if ($env:POLICY -eq 'release-signing') { 'Valid' } else { 'Valid', 'UnknownError', 'NotTrusted' }
           foreach ($f in Get-ChildItem dist/*/FullWidget/FullWidget.exe, dist/*/FullWidget/FullWidget.dll) {
             $s = Get-AuthenticodeSignature $f.FullName
-            if ($s.Status -ne 'Valid') { throw "$($f.FullName): signature $($s.Status)" }
-            Write-Host "$($f.FullName): signed by $($s.SignerCertificate.Subject)"
+            if ($s.Status -notin $ok -or -not $s.SignerCertificate) { throw "$($f.FullName): signature $($s.Status)" }
+            Write-Host "$($f.FullName): $($s.Status), signed by $($s.SignerCertificate.Subject)"
           }
 
       - name: Zip
@@ -82,11 +123,53 @@ jobs:
           choco upgrade innosetup -y --no-progress | Out-Null
           ./build/publish.ps1 -Step installer
 
+      # signed as well: it's the file people download, and FullWidget only updates itself with a signed one
+      - name: Upload the installer to sign
+        if: steps.sign.outputs.policy != ''
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/FullWidget-${{ steps.sign.outputs.version }}-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Sign the installer with SignPath
+        if: steps.sign.outputs.policy != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: FullWidget
+          signing-policy-slug: ${{ steps.sign.outputs.policy }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.sign.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200 # release-signing waits for the approval
+          output-artifact-directory: signed-installer
+
+      - name: Put the signed installer back
+        if: steps.sign.outputs.policy != ''
+        shell: pwsh
+        env:
+          POLICY: ${{ steps.sign.outputs.policy }}
+        run: |
+          Copy-Item signed-installer/* dist/ -Force
+          # Windows doesn't trust the test certificate, so there the signature only has to be there and fit the file
+          $ok = if ($env:POLICY -eq 'release-signing') { 'Valid' } else { 'Valid', 'UnknownError', 'NotTrusted' }
+          foreach ($f in Get-ChildItem dist/*-setup.exe) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -notin $ok -or -not $s.SignerCertificate) { throw "$($f.FullName): signature $($s.Status)" }
+            Write-Host "$($f.FullName): $($s.Status), signed by $($s.SignerCertificate.Subject)"
+          }
+
       - name: Keep the zips (manual run)
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: actions/upload-artifact@v4
         with:
-          name: zips
+          name: ${{ steps.sign.outputs.policy == 'test-signing' && 'zips-test-signed' || 'zips' }}
           path: |
             dist/*.zip
             dist/*-setup.exe

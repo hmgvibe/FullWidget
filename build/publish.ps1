@@ -58,6 +58,7 @@ if ($Step -eq 'all' -or $Step -eq 'installer') {
     & $iscc /Q "/DAppVersion=$version" "/DSourceDir=$full" "/DOutputDir=$dist" (Join-Path $root 'build\installer\FullWidget.iss')
     if ($LASTEXITCODE -ne 0) { throw "installer failed" }
     $exe = Join-Path $dist "FullWidget-$version-setup.exe"
+    & (Join-Path $root 'build\installer\trim-version-info.ps1') -Path $exe -Version $version
     Write-Host "   $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 1)) MB)"
   }
 }

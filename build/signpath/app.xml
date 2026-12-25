@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "app": FullWidget.exe and FullWidget.dll of the two builds (the small one and the
+     -full one), 4 files. release.yml passes version (e.g. 2.3.0). Only our own files: Microsoft signs its own.
+     Kept here for reference; the one SignPath uses is in the FullWidget project on app.signpath.io. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="FullWidget" product-version="${version}">
+      <include path="*/FullWidget/FullWidget.exe" min-matches="2" max-matches="2" />
+      <include path="*/FullWidget/FullWidget.dll" min-matches="2" max-matches="2" />
+      <for-each>
+        <authenticode-sign description="FullWidget" description-url="https://github.com/hmgvibe/FullWidget" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
