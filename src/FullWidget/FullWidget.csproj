@@ -13,6 +13,8 @@
     <RootNamespace>FullWidget</RootNamespace>
     <Version>2.2.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- the product version is the plain version, without "+commit": SignPath checks it (build/signpath) -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>FullWidget</Product>
     <Company>FullWidget</Company>
     <AssemblyTitle>FullWidget</AssemblyTitle>
