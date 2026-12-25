@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SignPath artifact configuration "installer": the installer, made from the files that "app" signed.
      release.yml passes version (e.g. 2.3.0). Kept here for reference; the one SignPath uses is in the FullWidget
-     project on app.signpath.io. -->
+     project on app.signpath.io. No description on
+     authenticode-sign: the open source subscription sets its own and refuses another. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
     <pe-file path="FullWidget-${version}-setup.exe" product-name="FullWidget" product-version="${version}">
-      <authenticode-sign description="FullWidget Setup" description-url="https://github.com/hmgvibe/FullWidget" />
+      <authenticode-sign />
     </pe-file>
   </zip-file>
 </artifact-configuration>
