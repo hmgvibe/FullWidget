@@ -19,6 +19,7 @@ sealed class DocsWindow : Form
     readonly WebView2 web;
     string which;
     bool ready;
+    PageWatch? watch;
 
     public DocsWindow(App app, string which)
     {
@@ -63,6 +64,9 @@ sealed class DocsWindow : Form
                 a.Cancel = true;
                 OpenExternal(a.Uri);
             };
+            // F5 works here, and pressed before the page is there it stops the page (see PageLoad)
+            watch = new PageWatch("Docs", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
+            watch.Attach(core, $"https://{Host}/index.html");
             await UiAccent.AttachAsync(core);
             if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html");
@@ -71,6 +75,12 @@ sealed class DocsWindow : Form
         {
             Log.Error("Docs window failed to load", ex);
         }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        watch?.Dispose();
+        base.OnFormClosed(e);
     }
 
     /// Shows the other guide ("widget" or "plugin"), or the same one again.
@@ -104,6 +114,7 @@ sealed class DocsWindow : Form
         {
             case "ready":
                 ready = true;
+                watch?.Ready();
                 Send();
                 break;
             case "open": // a link to the other guide

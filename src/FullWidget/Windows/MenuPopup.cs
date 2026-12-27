@@ -89,7 +89,7 @@ sealed class MenuPopup : Form
             else ready = false; // a reload: a menu asked for now waits for the page again
         };
         watch = new PageWatch("Menu", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
-        watch.Attach(core);
+        watch.Attach(core, $"https://{Host}/index.html");
         await UiAccent.AttachAsync(core);
         core.Navigate($"https://{Host}/index.html");
     }

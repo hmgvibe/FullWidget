@@ -10,6 +10,7 @@
 //   await p.stop();
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +27,12 @@ export function check(ok, what, detail) {
 }
 // a script that stops on an error closes the copies it started, so the next run can start them
 const started = new Set();
+const lastOn = new Map(); // DevTools port → the profile this script last started on it
+/** Something listens on this port of 127.0.0.1. */
+const listening = (port) => new Promise((resolve) => {
+  const s = net.connect(port, "127.0.0.1", () => { s.destroy(); resolve(true); });
+  s.on("error", () => resolve(false));
+});
 const closeStarted = () => { for (const p of started) try { if (p.running()) p.cmd("exit"); } catch { /* gone */ } };
 for (const ev of ["uncaughtException", "unhandledRejection"])
   process.on(ev, (e) => { console.error(e); closeStarted(); process.exit(1); });
@@ -92,6 +99,15 @@ export class Profile {
   /** Starts it and waits until its widgets are up; returns the log written meanwhile. */
   async start(env = {}) {
     if (this.running()) throw new Error(`${this.name} is already running`);
+    // WebView2's browser outlives the app by some 7 s and keeps the DevTools port meanwhile: another
+    // profile started on it then has no DevTools at all ("no page …" for every page). The same
+    // profile started again goes on with the same browser.
+    if (lastOn.get(this.port) !== this.dir)
+      for (let i = 0; await listening(this.port); i++) {
+        if (i >= 80) throw new Error(`port ${this.port} is in use by another program (or a test copy still running)`);
+        await sleep(250);
+      }
+    lastOn.set(this.port, this.dir);
     started.add(this);
     const mark = this.log().length;
     spawn(this.exe, this.args, {

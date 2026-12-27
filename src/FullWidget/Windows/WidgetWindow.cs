@@ -70,6 +70,25 @@ sealed class WidgetWindow : NativeWindow
         Preview = preview;
         resizeTimer.Tick += ResizeTick;
         driftTimer.Tick += (_, _) => PutBackIfMoved();
+        load = new PageLoad(
+            navigate: () => OnWeb("open the page", w => w.Navigate(Origin + "/" + Manifest.Entry.Replace('\\', '/'))),
+            reload: () => OnWeb("reload", w => w.Reload()),
+            wait: ms => { loadTimer.Stop(); if (ms > 0 && !closing) { loadTimer.Interval = ms; loadTimer.Start(); } },
+            warn: what => Log.Warn($"[{Manifest.Id}] {what}"),
+            error: what => Log.Error($"[{Manifest.Id}] {what}"));
+        loadTimer.Tick += (_, _) => { loadTimer.Stop(); if (!closing) load.Waited(); };
+    }
+
+    readonly PageLoad load;
+    readonly System.Windows.Forms.Timer loadTimer = new();
+
+    /// Something asked of the web view, which may refuse at that moment: one widget that does
+    /// must not stop what is done to all of them (a new language, a changed SDK).
+    void OnWeb(string what, Action<CoreWebView2> ask)
+    {
+        if (closing || Web == null) return;
+        try { ask(Web); }
+        catch (Exception ex) { Log.Warn($"[{Manifest.Id}] couldn't {what}: {ex.Message}"); }
     }
 
     /// Set when this widget is a preview inside another window, not on the desktop.
@@ -172,6 +191,7 @@ sealed class WidgetWindow : NativeWindow
         closing = true;
         resizeTimer.Dispose();
         driftTimer.Dispose();
+        loadTimer.Dispose();
         app.Monitor.Unsubscribe(this);
         app.Audio.Unsubscribe(this);
         app.Media.Unsubscribe(this);
@@ -214,10 +234,24 @@ sealed class WidgetWindow : NativeWindow
             web.WebResourceRequested += OnResourceRequested;
             web.WebMessageReceived += OnWebMessage;
             web.NavigationStarting += OnNavigationStarting;
+            // posted: the web view is still busy with the navigation while it tells about it
+            web.ContentLoading += (_, e) => { if (!e.IsErrorPage && OnOwnPage) app.Post(load.Arrived); };
+            web.NavigationCompleted += (_, e) =>
+            {
+                if (e.IsSuccess) return;
+                var (id, why) = (e.NavigationId, e.HttpStatusCode > 0 ? $"HTTP {e.HttpStatusCode}" : e.WebErrorStatus.ToString());
+                app.Post(() => load.Failed(id, why));
+            };
             web.NewWindowRequested += (_, e) => e.Handled = true;
             web.ProcessFailed += OnProcessFailed;
+#if DEBUG
+            LoadFault.Attach(web, Reload);
+#endif
             if (Preview != null) await WatchErrorsAsync(web);
-            web.Navigate(Origin + "/" + Manifest.Entry.Replace('\\', '/'));
+            load.Start();
+#if DEBUG
+            if (LoadFault.Kind == "early") Reload();
+#endif
         }
         catch (Exception ex)
         {
@@ -813,11 +847,15 @@ sealed class WidgetWindow : NativeWindow
         }
     }
 
+    /// Loads the page again, or, while it hasn't loaded yet, once it has.
     public void Reload()
     {
         pageReady = false;
-        Web?.Reload();
+        load.Reload();
     }
+
+    /// The web view has the widget's page, not about:blank as before the first load.
+    bool OnOwnPage => Web?.Source.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase) == true;
 
     public void OpenDevTools() => Web?.OpenDevToolsWindow();
 
@@ -1016,7 +1054,7 @@ sealed class WidgetWindow : NativeWindow
 
     void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        if (e.Uri.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase)) { pageReady = false; return; }
+        if (e.Uri.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase)) { pageReady = false; load.Starting(e.NavigationId); return; }
         e.Cancel = true;
         Log.Warn($"[{Manifest.Id}] blocked navigation to {e.Uri}");
     }

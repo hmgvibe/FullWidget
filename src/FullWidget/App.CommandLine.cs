@@ -93,6 +93,7 @@ sealed partial class App
                 case "edit": SetEditMode(Arg(1) == "on"); break;
 #if DEBUG
                 case "test-channel": WidgetWindow.DropMessages = Arg(1) == "off"; break; // for testing the health check: "test-channel off" drops every widget's messages
+                case "test-load": LoadFault.Kind = Arg(1); break; // for testing pages that don't load: see Windows/LoadFault.cs
                 case "test-hang": // for testing the UI watchdog: "test-hang 8" keeps the UI thread busy for 8 s
                     using (Watchdog.Doing("test-hang")) Thread.Sleep(TimeSpan.FromSeconds(double.Parse(Arg(1), System.Globalization.CultureInfo.InvariantCulture)));
                     break;

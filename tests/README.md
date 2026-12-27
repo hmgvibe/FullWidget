@@ -32,6 +32,7 @@ node tests/e2e/automation.mjs        # 自動切換：按情境切方案、換�
 node tests/e2e/widget-place.mjs      # 組件被別的程式（或換螢幕時的 Windows）移走會自己回原位，鎖定的也是；自己拖的才算新位置；改大了超出螢幕會移回來，「定位」也會；新組件不放在控制中心底下
 node tests/e2e/ui-accent.mjs         # 主題色：控制中心、兩個工坊、開發文檔和選單一起換，組件不變；太暗的調亮、跟隨 Windows、重開還在
 node tests/e2e/startup.mjs           # 自動切換開著、讀真的網路照樣啟動；啟動失敗時按「確定」後程式真的結束
+node tests/e2e/page-load.mjs         # 頁面第一次沒載入：加組件時換語言、重新載入撞在一起、導覽被中斷，組件和 FullWidget 自己的頁都會自己補上；組件去不了別的網址
 node tests/e2e/lunar.mjs             # 農曆（sdk/lunar.js）：和香港天文台的日期比對、1901–2100 每一天；倒數日和月曆的 2027 春節；日期欄的年份
 node tests/e2e/calculator.mjs        # 計算機：輸入法打的全形符號、不認得的字元、焦點不在輸入框時打字
 node tests/e2e/recyclebin.mjs        # 回收站：只查本機固定磁碟、第一次讀取寫進記錄、同時查詢都有回應（issue #7）

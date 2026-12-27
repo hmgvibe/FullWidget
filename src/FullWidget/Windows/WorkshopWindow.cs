@@ -110,10 +110,11 @@ sealed partial class WorkshopWindow : Form
                 if (!a.Uri.StartsWith($"https://{StageHost}/", StringComparison.OrdinalIgnoreCase) && !a.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) a.Cancel = true;
             };
             watch = new PageWatch(Hand ? "Handshop" : "Workshop", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
-            watch.Attach(core);
+            string url = $"https://{Host}/index.html{(Hand ? "?hand=1" : "")}";
+            watch.Attach(core, url);
             await UiAccent.AttachAsync(core);
             if (IsDisposed) return;
-            core.Navigate($"https://{Host}/index.html{(Hand ? "?hand=1" : "")}");
+            core.Navigate(url);
         }
         catch (Exception ex) { Log.Error("Workshop failed to load", ex); }
     }

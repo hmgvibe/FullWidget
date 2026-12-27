@@ -77,7 +77,7 @@ sealed class ControlCenter : Form
                 else ready = false; // a reload: events wait for the page again
             };
             watch = new PageWatch("Control center", $"https://{Host}/", () => IsDisposed ? null : web.CoreWebView2);
-            watch.Attach(core);
+            watch.Attach(core, $"https://{Host}/index.html");
             await UiAccent.AttachAsync(core);
             if (IsDisposed) return;
             core.Navigate($"https://{Host}/index.html");

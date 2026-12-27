@@ -6,7 +6,7 @@ namespace FullWidget.Windows;
 /// Watches that one of FullWidget's own pages (control center, menu) starts. Now and then a page
 /// comes up without its bridge to FullWidget (window.chrome.webview) and so never says it is
 /// ready: the control center stays blank, a menu never opens (FullWidget#4). A reload brings the
-/// bridge back, which is what this does, after writing down what it saw.
+/// bridge back, which is what this does, after writing down what it saw. (Widgets: PageLoad.)
 sealed class PageWatch : IDisposable
 {
     const int Max = 3;
@@ -15,6 +15,7 @@ sealed class PageWatch : IDisposable
     readonly System.Windows.Forms.Timer timer = new() { Interval = 5000 };
     bool ready;
     int reloads;
+    string url = "";
 
     /// origin: the page's own address ("https://app.fullwidget.local/"); navigations elsewhere
     /// are cancelled by the window and don't count.
@@ -39,13 +40,18 @@ sealed class PageWatch : IDisposable
             }
             reloads++;
             Log.Warn($"{name}: the page loaded but didn't say it was ready within 5 s (bridge: {bridge}); reloading ({reloads}/{Max})");
-            try { c.Reload(); } catch (Exception ex) { Log.Warn($"{name}: reload failed: {ex.Message}"); }
+            // a first navigation that didn't arrive leaves about:blank: reloading that brings nothing
+            try { if (c.Source.StartsWith(origin, StringComparison.OrdinalIgnoreCase)) c.Reload(); else c.Navigate(url); } catch (Exception ex) { Log.Warn($"{name}: reload failed: {ex.Message}"); }
         };
     }
 
-    /// Hooks the page's navigation: call before Navigate.
-    public void Attach(CoreWebView2 c)
+    /// Hooks the page's navigation: call before Navigate. url: the page, for when it has to be asked for again.
+    public void Attach(CoreWebView2 c, string url)
     {
+        this.url = url;
+#if DEBUG
+        LoadFault.Attach(c);
+#endif
         bool ours = false;
         c.NavigationStarting += (_, e) =>
         {
