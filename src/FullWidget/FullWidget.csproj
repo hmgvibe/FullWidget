@@ -11,7 +11,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>FullWidget</AssemblyName>
     <RootNamespace>FullWidget</RootNamespace>
-    <Version>2.2.0</Version>
+    <Version>2.2.1</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- the product version is the plain version, without "+commit": SignPath checks it (build/signpath) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
